@@ -139,8 +139,10 @@
     // The invitation must really be this person's.
     if (!invite || String(invite.email || '').trim().toLowerCase() !== email) return { allowed: false, reason: 'no-invite', schoolId: '', schoolName: '' };
     const schoolId = typeof invite.schoolId === 'string' ? invite.schoolId : '';
-    const schools = schoolId && ID_RE.test(schoolId) ? { [schoolId]: await read(ws + '/schools/' + schoolId) } : {};
-    return nigriAccess({ isOwner: false, invite, schools });
+    // Only the one setting: the database lets a teacher read his own school's "Syncs to Nigri" and nothing else about a school, not even its name.
+    const flag = schoolId && ID_RE.test(schoolId) ? await read(ws + '/schools/' + schoolId + '/syncsToNigri') : undefined;
+    const schools = typeof flag === 'boolean' ? { [schoolId]: { name: schoolId, syncsToNigri: flag } } : {};
+    return Object.assign(nigriAccess({ isOwner: false, invite, schools }), { schoolName: '' });
   }
 
   const MESSAGES = {

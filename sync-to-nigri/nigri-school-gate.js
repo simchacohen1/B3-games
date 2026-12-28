@@ -85,7 +85,7 @@
     await ensure(() => !!window.firebase.auth, 'firebase-auth-compat.js');
     await ensure(() => !!window.firebase.database, 'firebase-database-compat.js');
     if (!window.firebase.apps.length && !window.B3_FIREBASE_CONFIG) await add(new URL('firebase-config.js', base).href);
-    if (!window.B3SchoolScope) await add(new URL('school-scope.js?v=20261107', base).href);
+    if (!window.B3SchoolScope) await add(new URL('school-scope.js?v=20261228-flag', base).href);
     return window.firebase.apps.length ? window.firebase.app() : window.firebase.initializeApp(window.B3_FIREBASE_CONFIG);
   }
 

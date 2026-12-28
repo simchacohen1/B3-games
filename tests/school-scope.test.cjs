@@ -84,7 +84,12 @@ test('counting teachers per school', () => {
 });
 
 function fakeDb(data) {
-  return { ref: path => ({ once: async () => ({ val: () => (path in data ? data[path] : null) }) }) };
+  // Like the real rules: one setting of a school can be read, the school's whole record cannot.
+  return { ref: path => ({ once: async () => {
+    if (/\/schools(\/[^/]+)?$/.test(path)) throw new Error('PERMISSION_DENIED');
+    const flag = /^(.*\/schools\/[^/]+)\/syncsToNigri$/.exec(path);
+    return { val: () => (flag ? data[flag[1]]?.syncsToNigri ?? null : path in data ? data[path] : null) };
+  } }) };
 }
 const WS = 'b3Games/workspaces/b3-2026';
 

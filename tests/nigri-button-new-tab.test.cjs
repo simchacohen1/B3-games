@@ -3,8 +3,8 @@
 // out for a moment, until the saved sign-in is put back. The school check answered "signed-out" once and nobody listened to its later answer.
 // These tests run the real files together: nigri-school-gate.js, school-scope.js, nigri-connect.js and nigri-quiz-marks.js. Only the
 // sign-in, the database and the network are stand-ins. All names are fictional.
-// The stand-in database has NO access rules: it lets a teacher read his own school record. The real rules did not on 28 Dec 2026, so these
-// tests do not prove that a real teacher sees the button; e2e-staging/quiz-nigri-button-real-gate.spec.ts checks that.
+// The stand-in database has NO access rules. Who may read the school setting is tested in nigri-own-school-rules-emulator.test.cjs, and the
+// whole page with real sign-ins in e2e-staging/quiz-nigri-button-real-gate.spec.ts.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -35,7 +35,7 @@ async function page({ data = records(), host = 'sols.tools', classId = 'testing'
   const calls = [], alerts = [], timers = [];
   let onAuth, held = null, fails = failReads, current = null;
   const db = { ref: p => ({
-    once: async () => { if (held) await held.promise; if (fails > 0 && /teacherInvites/.test(p)) { fails--; throw new Error('offline'); } return { val: () => (p in data ? data[p] : null) }; },
+    once: async () => { if (held) await held.promise; if (fails > 0 && /teacherInvites/.test(p)) { fails--; throw new Error('offline'); } const flag = /^(.*\/schools\/[^/]+)\/syncsToNigri$/.exec(p); return { val: () => (flag ? data[flag[1]]?.syncsToNigri ?? null : p in data ? data[p] : null) }; },
     child: () => ({ transaction: async fn => ({ committed: fn(null) !== undefined }), remove: async () => {} }), update: async () => {}
   }) };
   const auth = { onAuthStateChanged: fn => { onAuth = fn; } };
