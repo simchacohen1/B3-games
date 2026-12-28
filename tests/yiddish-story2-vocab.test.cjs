@@ -48,3 +48,16 @@ test('both readers: the same two colors and legend, and Story 2 colors without a
  const paint=html.slice(html.indexOf('function paintVocab()'),html.indexOf('// Without the class\'s own list'));
  assert.doesNotMatch(paint,/session|progress/i);
 });
+
+test('teacher colors: the class list is used even when the one-time sign-in signal answers too early',async()=>{
+ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+ const html=fs.readFileSync(path.join(__dirname,'../yiddish/story2/index.html'),'utf8').replace(/\r\n/g,'\n');
+ const start=html.indexOf('  async function teacherStory1Words() {'),src=html.slice(start,html.indexOf('\n  }\n',start)+4);
+ const teacher={getIdToken:async()=>'t'};
+ const run=async(first,later)=>{const lists=[],calls=[];const window={B3TeacherAccountReady:Promise.resolve(first),B3SiteSettings:{onAuthStateChanged:cb=>later.forEach(a=>cb(...a))},YiddishAPI:{call:async(action,data)=>{calls.push([action,data.classId]);return {story1Words:['a']}}}};
+  await vm.runInNewContext('('+src.trim()+')',{window,location:{search:''},URLSearchParams,setStory1Words:l=>lists.push(l)})();await new Promise(r=>setTimeout(r,20));return {lists,calls}};
+ const access={classIds:['alpha']},asked=[['teacherStory1Words','alpha']];
+ assert.deepEqual(await run({user:teacher,authorized:true,access},[]),{lists:[['a']],calls:asked});
+ assert.deepEqual(await run({authorized:false},[[null,false],[teacher,false],[teacher,true,access],[teacher,true,access]]),{lists:[null,['a']],calls:asked},'asked once, after he is confirmed');
+ assert.deepEqual(await run({authorized:false},[[null,false]]),{lists:[null],calls:[]},'not a teacher: the standard list, nothing asked');
+});

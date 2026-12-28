@@ -87,6 +87,9 @@ test('teacher and two boys with opposite progress see the same curriculum colors
   expect(await teacher.evaluate(() => sessionStorage.getItem('yiddishSession')), 'the teacher has no student session').toBeNull();
   for (const p of [strong, weak]) await expect.poll(() => p.$$eval('#lessonSelect option', a => a.map(o => (o as HTMLOptionElement).disabled))).toEqual([false, false, false, false, false, false, true, true]);
 
+  // The teacher's colors switch from the standard list to his class's own list once his sign-in is confirmed.
+  await expect.poll(async () => byWord(await colors(teacher))[REMOVED], { message: "taken out of the class's Story 1 lessons: not marked as introduced", timeout: 30000 }).toBeUndefined();
+  await expect(teacher.locator('#vocabLegend span')).toHaveText(LEGEND);
   const six = await colors(teacher), words = byWord(six);
   for (const yi of ['נעכטן', 'גוטע']) { expect(C.known[5]).not.toContain(id(yi)); expect(words[yi], yi).toEqual(['earlier']); }   // Story 1, not on the step's review list
   expect(paras.slice(C.steps[5].first, C.steps[5].last + 1).some(t => plain(t).split(/[^א-ת]+/).includes(REMOVED)), 'the removed word is in the text').toBe(true);
@@ -122,6 +125,13 @@ test('teacher and two boys with opposite progress see the same curriculum colors
   expect(await teacher.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
   const [legend, text] = [await teacher.locator('#vocabLegend').boundingBox(), await teacher.locator('#text').boundingBox()];
   expect(legend!.y + legend!.height).toBeLessThanOrEqual(text!.y + 1);
+
+  // The one-time teacher signal answers before his sign-in is ready ("not a teacher"): the class's own list still arrives.
+  const early = await teacher.context().newPage(); early.on('pageerror', e => errors.push(e.message)); await early.addInitScript(withClassWords, CLASS_WORDS);
+  await early.addInitScript(() => Object.defineProperty(window, 'B3TeacherAccountReady', { configurable: true, get: () => Promise.resolve({ authorized: false }), set: () => {} }));
+  await early.goto(SITE + '/yiddish/story2/index.html?part=5&class=TEST-ALEF', { waitUntil: 'domcontentloaded' });
+  await expect.poll(async () => { const w = byWord(await colors(early)); return [w[REMOVED], w['קעניג']]; }, { timeout: 45000 }).toEqual([undefined, ['earlier']]);
+  await expect(early.locator('#vocabLegend span')).toHaveText(LEGEND); await early.close();
 
   // The server does not give the class's list: the standard list, and the legend says so, for the teacher and the boys.
   for (const p of [teacher, strong]) {

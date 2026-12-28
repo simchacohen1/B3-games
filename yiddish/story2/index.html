@@ -179,12 +179,19 @@ main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:v
   }
   // A teacher has no student session: the same list, for the class being shown (words only, no boys' records).
   async function teacherStory1Words() {
-    try {
-      const account = await window.B3TeacherAccountReady, asked = new URLSearchParams(location.search).get('class');
-      const classId = asked || (account?.access?.classIds || [])[0];
-      if (!account?.user || !account.authorized || typeof classId !== 'string') return setStory1Words(null);
-      setStory1Words((await window.YiddishAPI.call('teacherStory1Words', { classId, idToken: await account.user.getIdToken() })).story1Words);
-    } catch (e) { setStory1Words(null); }
+    const load = async account => {
+      try {
+        const classId = new URLSearchParams(location.search).get('class') || (account.access?.classIds || [])[0];
+        if (typeof classId !== 'string') return setStory1Words(null);
+        setStory1Words((await window.YiddishAPI.call('teacherStory1Words', { classId, idToken: await account.user.getIdToken() })).story1Words);
+      } catch (e) { setStory1Words(null); }
+    };
+    const account = await window.B3TeacherAccountReady;
+    if (account?.user && account.authorized) return load(account);
+    setStory1Words(null);
+    // That signal answers only once, sometimes before his sign-in is ready: ask for the list as soon as he is known as a teacher.
+    let done = false;
+    window.B3SiteSettings?.onAuthStateChanged?.((user, authorized, access) => { if (!done && user && authorized) { done = true; load({ user, access }); } });
   }
   lessons.forEach((part,i) => {
     const option = document.createElement('option');
