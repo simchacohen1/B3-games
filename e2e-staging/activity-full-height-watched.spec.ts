@@ -118,7 +118,7 @@ test('an uploaded game keeps its full height and a worksheet its place while the
       await answer.pressSequentially(String(round));   // he keeps writing without clicking again
       if (round === 2) {
         // What the teacher's page was given: the worksheet itself, and nothing private.
-        const shown = await t.evaluate(() => {
+        const onScreen = () => t.evaluate(() => {
           const read = (d: Document | null | undefined, depth = 0): string => {
             if (!d || depth > 4) return '';
             let out = d.documentElement?.outerHTML || '';
@@ -128,8 +128,10 @@ test('an uploaded game keeps its full height and a worksheet its place while the
           };
           return Array.from(document.querySelectorAll('.board-tile .board-mirror iframe')).map(f => read((f as HTMLIFrameElement).contentDocument)).join(' | ');
         });
-        expect(shown, 'the teacher still sees the worksheet').toContain('SHEET-MARK');
-        for (const secret of SECRETS) expect(shown.includes(secret), 'nothing private on the teacher\'s screen').toBe(false);
+        // The tile is drawn anew after "Back to gallery", so this waits for it; every look is also searched for private words.
+        const looks: string[] = [];
+        await expect.poll(async () => { looks.push(await onScreen()); return looks[looks.length - 1].includes('SHEET-MARK'); }, { timeout: 30000, message: 'the teacher still sees the worksheet' }).toBe(true);
+        for (const secret of SECRETS) expect(looks.some(l => l.includes(secret)), 'nothing private on the teacher\'s screen').toBe(false);
       }
       await t.getByRole('button', { name: /^My Whiteboard/ }).first().click();
       for (const [p] of pages) await expect.poll(async () => (await state(p)).recording, { timeout: 40000, message: 'nobody looks: nothing is recorded' }).toBe(false);
