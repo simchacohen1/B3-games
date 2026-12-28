@@ -112,11 +112,11 @@ for (const [name, api, auth] of [['live', live, T], ['staging', staging, TS]]) {
     addSent(store, sent(1, 1, 2000));
     let a = (await list(store)).find(x => x.id === id);
     assert.equal(Object.values(a.itemsLeft)[0].left, 'Reading 1/1 · Translate 1/1 · Understand (Chumash Chidon) 0/1');
-    addTry(store, 'ChayeiSarah_23_1', 'q1', tryRec(1, 1, 2500, { questionResults: { 0: { correct: true } }, questionScore: '100%' }));
+    addTry(store, 'ChayeiSarah_23_1', 'q1', tryRec(1, 1, 2500, { questionResults: { 0: { verdict: 'correct' } }, questionTotal: 1, questionScore: '100%' }));
     a = (await list(store)).find(x => x.id === id);
     assert.equal(a.status, 'approved');
     const { store: s2, id: id2 } = await setup([posuk(1, 1, ['translate'])]);
-    addTry(s2, 'ChayeiSarah_23_1', 't1', tryRec(1, 1, 2500, { translationScore: '80%' }));
+    addTry(s2, 'ChayeiSarah_23_1', 't1', tryRec(1, 1, 2500, { translationChunkResults: { 0: { correct: true } }, translationScore: '80%' }));
     assert.equal((await list(s2)).find(x => x.id === id2).status, 'approved');
   });
 
@@ -183,6 +183,92 @@ for (const [name, api, auth] of [['live', live, T], ['staging', staging, TS]]) {
     assert.ok(!store.reads.includes('posukPractice/submissions') && !store.reads.includes('posukPractice'), 'no whole-tree read');
   });
 
+  // ---- review on #1576: stale measurements, shared boys, untrusted practice tries ----
+  // A store whose next save of a homework record first lets "someone else" act (the teacher), as if at the same moment.
+  const raceBefore = (store, act) => { const tx = store.tx; let fired = false;
+    store.tx = async (p, fn) => { if (!fired && /\/assignments\//.test(p)) { fired = true; await act(); } return tx(p, fn); }; };
+  const recOf = (store, id) => store.data.assignmentCenter.workspaces['b3-2026'].classes.et.students.s1.assignments[id];
+  const defOf = (store, id) => store.data.assignmentCenter.workspaces['b3-2026'].classes.et.definitions[id];
+
+  test(name + ': a teacher un-tick landing while the site is checking is not undone by the older work', async () => {
+    const { store, id } = await setup([posuk(1, 1), { type: 'other', details: {}, note: 'Ask a parent' }]);
+    addSent(store, sent(1, 1, 2000));
+    let a = (await list(store)).find(x => x.id === id);
+    const itemId = a.items[0].id;
+    await api.homeworkApi(store, auth, { action: 'markDone', classId: 'et', assignmentId: id, studentId: 's1', itemId, done: false }, 7000, newId);
+    // Pretend a check started before the un-tick: it measured with no cut-off, then the un-tick lands, then it saves.
+    const rec = recOf(store, id); delete rec.itemsUnmarked;
+    raceBefore(store, () => { recOf(store, id).itemsUnmarked = { [itemId]: 7000 }; });
+    await api.homeworkApi(store, {}, { action: 'syncTools', ...S1 }, 7100, newId);
+    assert.equal(recOf(store, id).itemsDone?.[itemId], undefined, 'the un-tick wins');
+  });
+
+  test(name + ': itemDone measured before a teacher un-tick does not tick with the older work', async () => {
+    const { store, id } = await setup([posuk(1, 1)]);
+    await list(store);
+    addSent(store, sent(1, 1, 2000));
+    const itemId = defOf(store, id).items[0].id;
+    raceBefore(store, () => { recOf(store, id).itemsUnmarked = { [itemId]: 6050 }; });
+    await assert.rejects(api.homeworkApi(store, {}, { action: 'itemDone', assignmentId: id, itemId, ...S1 }, 6100, newId), /Not finished yet|try again/i);
+    assert.equal(recOf(store, id).itemsDone?.[itemId], undefined);
+  });
+
+  test(name + ': the teacher widening the pesukim while the site is checking does not leave a tick for the old range', async () => {
+    const { store, id } = await setup([posuk(1, 1)]);
+    await list(store);
+    addSent(store, sent(1, 1, 2000));
+    raceBefore(store, () => { const d = defOf(store, id); d.items[0].details.to = 3; d.editedAt = 6050; });
+    await api.homeworkApi(store, {}, { action: 'syncTools', ...S1 }, 6100, newId);
+    const rec = recOf(store, id);
+    assert.deepEqual(rec.itemsDone || {}, {}, 'tick for 1:1 undone once 1:1–3 is asked');
+    assert.notEqual(rec.status, 'approved');
+    const a = (await list(store)).find(x => x.id === id);
+    assert.equal(Object.values(a.itemsLeft)[0].left, 'Reading 1/3');
+  });
+
+  test(name + ': the homework withdrawn while the site is checking is not ticked', async () => {
+    const { store, id } = await setup([posuk(1, 1)]);
+    await list(store);
+    addSent(store, sent(1, 1, 2000));
+    raceBefore(store, () => { const d = defOf(store, id); d.audience = ['s2']; });
+    await api.homeworkApi(store, {}, { action: 'syncTools', ...S1 }, 6100, newId);
+    assert.deepEqual(recOf(store, id).itemsDone || {}, {});
+  });
+
+  test(name + ': a boy in two classes: work without a class counts for neither; work sent in this class counts', async () => {
+    const { store, id } = await setup([posuk(1, 1, ['reading', 'understand'])]);
+    store.data.b3Games.students.s1.memberships.m2 = { workspaceId: 'b3-2026', classId: 'wt' };
+    addSent(store, sent(1, 1, 2000, { classId: undefined }));
+    addTry(store, 'ChayeiSarah_23_1', 'q1', tryRec(1, 1, 2100, { questionResults: { 0: {} }, questionTotal: 1 }));
+    let a = (await list(store)).find(x => x.id === id);
+    assert.match(Object.values(a.itemsLeft)[0].left, /^Reading 0\/1 · Understand \(Chumash Chidon\) 0\/1 · some older work has no class/);
+    addSent(store, sent(1, 1, 3000));
+    addTry(store, 'ChayeiSarah_23_1', 'q2', tryRec(1, 1, 3100, { questionResults: { 0: {} }, questionTotal: 1, classId: 'et' }));
+    a = (await list(store)).find(x => x.id === id);
+    assert.equal(a.status, 'approved');
+  });
+
+  test(name + ': a boy in one class keeps his older work without a class (unchanged)', async () => {
+    const { store, id } = await setup([posuk(1, 1)]);
+    addSent(store, sent(1, 1, 2000, { classId: undefined }));
+    assert.equal((await list(store)).find(x => x.id === id).status, 'approved');
+  });
+
+  test(name + ': practice tries never give Reading, and only a whole Translate or every Understand question counts', async () => {
+    const { store, id } = await setup([posuk(1, 1, ['reading', 'translate', 'understand'])]);
+    addTry(store, 'ChayeiSarah_23_1', 'a', tryRec(1, 1, 2000, { hebrewFinalScore: 100, hebrewScore: 100 }));           // Reading only from a sent recording
+    addTry(store, 'ChayeiSarah_23_1', 'b', tryRec(1, 1, 2001, { translationScore: '0%' }));                           // a score alone, not finished
+    addTry(store, 'ChayeiSarah_23_1', 'c', tryRec(1, 1, 2002, { questionResults: { 0: {} }, questionTotal: 4, questionScore: '25%' })); // 1 of 4
+    addTry(store, 'ChayeiSarah_23_1', 'd', tryRec(1, 1, 2003, { comprehensionScore: 100 }));                          // old field
+    addTry(store, 'ChayeiSarah_23_1', 'e', tryRec(1, 1, 99999999, { questionResults: { 0: {}, 1: {} }, questionTotal: 2 })); // dated in the future
+    let a = (await list(store)).find(x => x.id === id);
+    assert.equal(Object.values(a.itemsLeft)[0].left, 'Reading 0/1 · Translate 0/1 · Understand (Chumash Chidon) 0/1');
+    addTry(store, 'ChayeiSarah_23_1', 'f', tryRec(1, 1, 2100, { translationChunkResults: { 0: { correct: true } }, translationScore: '100%' }));
+    addTry(store, 'ChayeiSarah_23_1', 'g', tryRec(1, 1, 2200, { questionResults: { 0: {}, 1: {}, 2: {}, 3: {} }, questionTotal: 4 }));
+    a = (await list(store)).find(x => x.id === id);
+    assert.equal(Object.values(a.itemsLeft)[0].left, 'Reading 0/1 · Translate 1/1 · Understand (Chumash Chidon) 1/1');
+  });
+
   test(name + ': syncTools needs his own passcode and only touches his own class', async () => {
     const { store } = await setup([posuk(1, 1)]);
     await assert.rejects(api.homeworkApi(store, {}, { action: 'syncTools', ...S1, pin: '9999' }, 6000, newId));
@@ -212,4 +298,6 @@ test('Posuk Practice asks Homework to look after it saves work, on the normal pa
   assert.equal((page.match(/combinedSubmitted:true, submittedAt:Date\.now\(\) \}\)\.catch\(\(\) => \{\}\);\s*homeworkSync\(\);/g) || []).length, 2);
   assert.match(mode, /syncTools: function \(\) \{ return syncTools\(\); \}[\s\S]*if \(!active\) return;/);
   assert.match(mode, /action: 'syncTools'/);
+  // New practice tries say which class they were for (Reading, Understand, Translate saves), so a boy in two classes is credited once.
+  assert.equal((page.match(/classId: \(await studentClassIdForHelp\(\)\) \|\| null,/g) || []).length, 5);
 });

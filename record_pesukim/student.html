@@ -4644,6 +4644,7 @@ async function autosaveHebrew(){
       sefer: currentSefer,
       parsha: currentParshaName || null,
       perek: currentPerekNum,
+      classId: (await studentClassIdForHelp()) || null, // #1574: which class this practice was for (homework counts it there only)
       posukStart: currentPosukNum,
       posukEnd: currentPosukEndNum || currentPosukNum,
       isRange: currentIsRange,
@@ -4684,6 +4685,7 @@ async function autosaveComprehension(){
       sefer: currentSefer,
       parsha: currentParshaName || null,
       perek: currentPerekNum,
+      classId: (await studentClassIdForHelp()) || null, // #1574: which class this practice was for (homework counts it there only)
       posukStart: currentPosukNum,
       posukEnd: currentPosukEndNum || currentPosukNum,
       isRange: currentIsRange,
@@ -5452,6 +5454,7 @@ async function autosaveComprehensionQuestions(){
       sefer: currentSefer,
       parsha: currentParshaName || null,
       perek: currentPerekNum,
+      classId: (await studentClassIdForHelp()) || null, // #1574: which class this practice was for (homework counts it there only)
       posukStart: currentPosukNum,
       posukEnd: currentPosukEndNum || currentPosukNum,
       isRange: currentIsRange,
@@ -6615,6 +6618,7 @@ async function saveTranslationChunkEvidence(index, level){
     timestamp: now,
     parsha: currentParshaName || null,
     perek: currentPerekNum,
+    classId: (await studentClassIdForHelp()) || null, // #1574: which class this practice was for (homework counts it there only)
     posukStart: currentPosukNum,
     posukEnd: currentPosukEndNum || currentPosukNum,
     isRange: currentIsRange,
@@ -6668,6 +6672,7 @@ async function autosaveTranslation(level){
       sefer: currentSefer,
       parsha: currentParshaName || null,
       perek: currentPerekNum,
+      classId: (await studentClassIdForHelp()) || null, // #1574: which class this practice was for (homework counts it there only)
       posukStart: currentPosukNum,
       posukEnd: currentPosukEndNum || currentPosukNum,
       isRange: currentIsRange,
