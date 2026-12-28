@@ -18,6 +18,7 @@ function fakeDb(initial){
     async set(v){ write(p, v); },
     async update(v){ for(const [k, x] of Object.entries(v)) write(p + '/' + k, x); },
     async transaction(fn){
+      await new Promise(setImmediate);
       const cur = read(p), next = fn(cur === undefined ? null : structuredClone(cur));
       if(next === undefined) return { committed: false, snapshot: snap(cur) };
       write(p, next);
@@ -33,25 +34,27 @@ function setup(){
   // "both" is a boy in two classes; "other" is only in class beis.
   const db = fakeDb({
     b3Games: {
-      workspaces: { 'b3-2026': { classes: { alef: cls('Alef', ['boyA', 'both']), beis: cls('Beis', ['other', 'both']) } } },
+      workspaces: { 'b3-2026': { classes: { alef: cls('Alef', ['boyA', 'both']), beis: cls('Beis', ['other', 'both']) },
+        teachers: { teacherAlef: { active: true, classIds: { alef: true } }, teacherBeis: { active: true, classIds: { beis: true } } } } },
       students: Object.fromEntries(['boyA', 'both', 'other'].map(id => [id, { profile: { name: id } }]))
     }
   });
   const stored = new Map();
+  const saves = [], hooks = {};
   let failSaves = 0, probe = { seconds: 12, hasAudio: true, hasVideo: false }, clock = Date.parse('2026-12-28T15:00:00Z');
   const service = core.createTeacherEvidence({
     rtdb: db, now: () => clock++,
-    probeAudio: async () => { if(probe instanceof Error) throw probe; return probe; },
+    probeAudio: async () => { await hooks.probe?.(); if(probe instanceof Error) throw probe; return probe; },
     files: {
-      async save(path, data){ if(failSaves){ failSaves--; throw new Error('network'); } stored.set(path, data); },
-      async read(path){ return stored.get(path); }
+      async save(path, data, meta){ await hooks.save?.(); if(failSaves){ failSaves--; throw new Error('network'); } saves.push(meta); stored.set(path, data); },
+      async read(path){ await hooks.read?.(); return stored.get(path); }
     }
   });
-  return { db, service, stored, setProbe: p => { probe = p; }, failNextSave: () => { failSaves = 1; }, now: () => clock };
+  return { db, service, stored, saves, hooks, setProbe: p => { probe = p; }, failNextSave: () => { failSaves = 1; }, now: () => clock };
 }
 
-const alef = { uid: 'teacherAlef', role: 'teacher', classIds: ['alef'] };
-const beis = { uid: 'teacherBeis', role: 'teacher', classIds: ['beis'] };
+const alef = { uid: 'teacherAlef', role: 'teacher' };
+const beis = { uid: 'teacherBeis', role: 'teacher' };
 const owner = { uid: 'owner1', role: 'admin' };
 const pick = { sefer: 'Bereishis', perek: 18, start: 1, end: 3 };
 const wav = (fill = 0) => { const b = Buffer.alloc(64, fill); b.write('RIFF', 0); b.write('WAVE', 8); return b; };
@@ -200,8 +203,108 @@ test('edits and removal keep a history, and a stale page cannot overwrite a newe
 test('bad grades, pesukim and dates are refused', async () => {
   const s = setup();
   for(const extra of [{ grade: 11 }, { grade: 7.5 }, { grade: null }, { grade: true }, { sefer: 'Iyov' }, { perek: 51 },
-    { start: 4, end: 2 }, { start: 1, end: 60 }, { heardOn: '2026-12-29' }, { heardOn: '2026-02-30' }, { requestId: '../x' }])
+    { start: 4, end: 2 }, { perek: 1, start: 89 }, { perek: 1, start: 30, end: 32 }, { sefer: 'Devarim', perek: 35 }, { heardOn: '2026-12-29' }, { heardOn: '2026-02-30' }, { requestId: '../x' }])
     await assert.rejects(() => heard(s, extra), e => e.code === 400, JSON.stringify(extra));
+});
+
+const listAlef = s => s.service.list({ actor: alef, classId: 'alef', studentId: 'boyA' });
+const stored = s => Object.values(s.db.root.posukTeacherEvidence.records.alef.boyA);
+const u1 = { actor: alef, classId: 'alef', studentId: 'boyA', recordId: 'u1' };
+const gate = () => { let open; const wait = new Promise(r => { open = r; }); return { open, wait }; };
+
+test('pesukim are checked against the real length of each perek', () => {
+  const chazara = require('../chazara-cycle/cycle-core.js');
+  for(const [sefer, counts] of Object.entries(core.PESUKIM)){
+    counts.forEach((n, i) => assert.equal(chazara.pesukimIn(sefer, i + 1), n, `${sefer} ${i + 1}`));
+    assert.equal(chazara.pesukimIn(sefer, counts.length + 1), 0);
+  }
+  assert.equal(core.cleanSelection({ sefer: 'Bamidbar', perek: 7, start: 89 }).endPosuk, 89);
+  assert.equal(core.cleanSelection({ sefer: 'Bereishis', perek: 1, start: 31 }).startPosuk, 31);
+  assert.throws(() => core.cleanSelection({ sefer: 'Bereishis', perek: 1, start: 32 }), /has 31 pesukim/);
+});
+
+test('a retry must match the first request exactly; a later edit does not turn it into a conflict', async () => {
+  const s = setup();
+  await heard(s, { note: 'a', heardOn: '2026-12-27' });
+  for(const change of [{ grade: 9 }, { note: 'b' }, { heardOn: '2026-12-26' }, { heardOn: undefined }, { end: 4 }, { actor: owner }])
+    await assert.rejects(() => heard(s, { note: 'a', heardOn: '2026-12-27', ...change }), e => e.code === 409, JSON.stringify(change));
+  await s.service.edit({ ...u1, recordId: 'r1', expectedVersion: 1, grade: 3, note: 'changed' });
+  const again = await heard(s, { note: 'a', heardOn: '2026-12-27' });
+  assert.deepEqual([again.duplicate, again.record.grade, again.record.note], [true, 3, 'changed']);
+  await s.service.remove({ ...u1, recordId: 'r1', expectedVersion: 2 });
+  await assert.rejects(() => heard(s, { note: 'a', heardOn: '2026-12-27' }), e => e.code === 409);
+});
+
+test('two uploads of the same file at the same moment make one record', async () => {
+  const s = setup();
+  const results = await Promise.all([upload(s), upload(s, { requestId: 'u2' })]);
+  assert.equal(stored(s).length, 1);
+  assert.equal(s.stored.size, 1);
+  assert.equal(results[0].record.id, results[1].record.id);
+  assert.deepEqual(results.map(r => r.duplicate).sort(), [false, true]);
+  await assert.rejects(() => upload(s, { requestId: 'u3', grade: 4 }), e => e.code === 409);   // same file, other details
+});
+
+test('after a failed upload, picking the file again finishes the same record', async () => {
+  const s = setup();
+  s.failNextSave();
+  await assert.rejects(() => upload(s), /network/);
+  const retry = await upload(s, { requestId: 'fresh' });          // page reloaded, so a new request id
+  assert.deepEqual([retry.record.id, retry.record.hasAudio, stored(s).length], ['u1', true, 1]);
+});
+
+test('removing while the file is still saving stays removed', async () => {
+  const s = setup();
+  const reached = gate(), release = gate();
+  s.hooks.save = async () => { reached.open(); await release.wait; };
+  const pending = upload(s);
+  await reached.wait;
+  await s.service.remove({ ...u1, expectedVersion: 1 });
+  release.open();
+  await assert.rejects(pending, e => e.code === 409);
+  assert.equal((await listAlef(s)).records.length, 0);
+  await assert.rejects(() => s.service.playback(u1), e => e.code === 404);
+  s.hooks.save = null;
+  await assert.rejects(() => upload(s), e => e.code === 409);
+  assert.equal((await upload(s, { requestId: 'again' })).record.hasAudio, true);
+});
+
+test('access taken away during a slow step is noticed before anything is saved or played', async () => {
+  const revocations = [
+    root => { root.b3Games.workspaces['b3-2026'].classes.alef.members.boyA.active = false; },
+    root => { root.b3Games.workspaces['b3-2026'].teachers.teacherAlef.classIds.alef = false; },
+    root => { root.b3Games.workspaces['b3-2026'].teachers.teacherAlef.active = false; }
+  ];
+  for(const revoke of revocations){
+    let s = setup();
+    s.hooks.probe = () => revoke(s.db.root);
+    await assert.rejects(() => upload(s), e => e.code === 403);
+    assert.equal(s.db.root.posukTeacherEvidence, undefined);
+    assert.equal(s.stored.size, 0);
+
+    s = setup();
+    s.hooks.save = () => revoke(s.db.root);
+    await assert.rejects(() => upload(s), e => e.code === 403);
+    assert.equal(stored(s)[0].state, 'uploading');                // never became playable
+
+    s = setup();
+    await upload(s);
+    s.hooks.read = () => revoke(s.db.root);
+    await assert.rejects(() => s.service.playback(u1), e => e.code === 403);
+  }
+});
+
+test('removal during playback sends nothing, and recordings are never public or cached', async () => {
+  const s = setup();
+  await upload(s);
+  assert.equal(s.saves[0].cacheControl, 'private, no-store');
+  const sound = await s.service.playback(u1);
+  assert.equal(sound.headers['Cache-Control'], 'private, no-store');
+  assert.equal(sound.headers['X-Content-Type-Options'], 'nosniff');
+  s.hooks.read = () => s.service.remove({ ...u1, expectedVersion: 1 });
+  await assert.rejects(() => s.service.playback(u1), e => e.code === 404);
+  const source = fs.readFileSync(require.resolve('../backend/functions/posuk-teacher-evidence-core.cjs'), 'utf8');
+  assert.doesNotMatch(source, /getSignedUrl|getDownloadURL|makePublic|firebaseStorageDownloadTokens|publicRead/);
 });
 
 test('the draft is not connected to any live function or page', () => {

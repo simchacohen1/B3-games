@@ -23,8 +23,16 @@ const TOOL = 'posuk-practice-scroll';
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;   // under the 32 MB request limit of a Cloud Function
 const MAX_AUDIO_SECONDS = 15 * 60;
 const MAX_RANGE = 40;
-const MAX_PASUK = 89;                       // the longest perek in Chumash (Bamidbar 7)
-const PERAKIM = Object.freeze({ Bereishis: 50, Shemos: 40, Vayikra: 27, Bamidbar: 36, Devarim: 34 });
+// Pesukim in each perek, from Sefaria. The same table as chazara-cycle/cycle-core.js (a test compares them).
+const PESUKIM = Object.freeze({
+  Bereishis: [31, 25, 24, 26, 32, 22, 24, 22, 29, 32, 32, 20, 18, 24, 21, 16, 27, 33, 38, 18, 34, 24, 20, 67, 34, 35, 46, 22, 35, 43, 54, 33, 20, 31, 29, 43, 36, 30, 23, 23, 57, 38, 34, 34, 28, 34, 31, 22, 33, 26],
+  Shemos: [22, 25, 22, 31, 23, 30, 29, 28, 35, 29, 10, 51, 22, 31, 27, 36, 16, 27, 25, 23, 37, 30, 33, 18, 40, 37, 21, 43, 46, 38, 18, 35, 23, 35, 35, 38, 29, 31, 43, 38],
+  Vayikra: [17, 16, 17, 35, 26, 23, 38, 36, 24, 20, 47, 8, 59, 57, 33, 34, 16, 30, 37, 27, 24, 33, 44, 23, 55, 46, 34],
+  Bamidbar: [54, 34, 51, 49, 31, 27, 89, 26, 23, 36, 35, 16, 33, 45, 41, 35, 28, 32, 22, 29, 35, 41, 30, 25, 18, 65, 23, 31, 39, 17, 54, 42, 56, 29, 34, 13],
+  Devarim: [46, 37, 29, 49, 30, 25, 26, 20, 29, 22, 32, 31, 19, 29, 23, 22, 20, 22, 21, 20, 23, 29, 26, 22, 19, 19, 26, 69, 28, 20, 30, 52, 29, 12]
+});
+// Whoever serves or stores a recording must use these: nothing public, nothing cached, no download token.
+const PLAYBACK_HEADERS = Object.freeze({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' });
 const NOTE_MAX = 300;
 const LABELS = Object.freeze({ heard: 'Heard by teacher', upload: 'Uploaded by teacher' });
 
@@ -48,10 +56,11 @@ function sniffAudio(buf){
 }
 
 function cleanSelection({ sefer, perek, start, end }){
-  if(!Object.hasOwn(PERAKIM, sefer)) fail('Choose a Chumash.');
+  if(!Object.hasOwn(PESUKIM, sefer)) fail('Choose a Chumash.');
   const p = Number(perek), a = Number(start), b = Number(end ?? start);
-  if(!Number.isInteger(p) || p < 1 || p > PERAKIM[sefer]) fail('Choose a perek of ' + sefer + '.');
-  if(!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < a || b > MAX_PASUK) fail('Choose a pasuk or a range of pesukim.');
+  if(!Number.isInteger(p) || p < 1 || p > PESUKIM[sefer].length) fail('Choose a perek of ' + sefer + '.');
+  const last = PESUKIM[sefer][p - 1];
+  if(!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < a || b > last) fail(sefer + ' perek ' + p + ' has ' + last + ' pesukim. Choose a pasuk or a range inside it.');
   if(b - a + 1 > MAX_RANGE) fail('A range can have at most ' + MAX_RANGE + ' pesukim.');
   return { sefer, perek: p, startPosuk: a, endPosuk: b };
 }
@@ -68,42 +77,72 @@ function cleanGrade(value, required){
 
 // deps:
 //   rtdb       Realtime Database (Admin)
-//   files      { save(path, buffer, contentType), read(path) -> buffer } on the private bucket
-//   probeAudio (buffer, ext) -> { seconds, hasAudio, hasVideo }; decodes the file (ffmpeg in the function)
+//   files      { save(path, buffer, { contentType, cacheControl }), read(path) -> buffer } on the private bucket
+//   probeAudio (buffer, ext) -> { seconds, hasAudio, hasVideo }; posuk-teacher-evidence-probe.cjs
 function createTeacherEvidence({ rtdb, files, probeAudio, now = () => Date.now() }){
   const get = async path => (await rtdb.ref(path).get()).val();
   const recordsPath = (classId, studentId) => `${ROOT}/records/${classId}/${studentId}`;
 
-  // actor: { uid, role: 'admin'|'teacher', classIds } from the verified Google sign-in, never from the request body.
+  // actor: { uid, role: 'admin'|'teacher' } from the verified Google sign-in, never from the request body.
+  // The teacher's classes are read again on every check, so removing one takes effect during a slow upload.
   async function authorize(actor, classId, studentId){
     if(!actor || !validKey(actor.uid) || !['admin', 'teacher'].includes(actor.role)) fail('Teacher sign-in required.', 401);
     if(!validKey(classId)) fail('Choose a class.', 403);
     if(!validKey(studentId)) fail('Choose a student.');
-    const scope = await teacherClassScope.roster(get, { authorized: true, role: actor.role, classIds: actor.classIds }, classId, TOOL);
+    let classIds = [];
+    if(actor.role === 'teacher'){
+      const row = await get('b3Games/workspaces/b3-2026/teachers/' + actor.uid);
+      if(!row || row.active === false) fail('This teacher account is not active.', 403);
+      classIds = Object.keys(row.classIds || {}).filter(id => row.classIds[id] === true);
+    }
+    const scope = await teacherClassScope.roster(get, { authorized: true, role: actor.role, classIds }, classId, TOOL);
     if(!Object.hasOwn(scope.students, studentId)) fail('This student is not in the selected class.', 403);
   }
 
-  function newRecord({ actor, classId, studentId, id, source, selection, heardOn, note, grade }){
-    const t = now(), day = heardOn == null || heardOn === '' ? nyDay(t) : String(heardOn);
+  // request: a fingerprint of exactly what was first asked for. Later edits never change it, so a late retry of
+  // the original still matches, and the same request with any other detail is refused.
+  function newRecord({ actor, classId, studentId, id, source, selection, heardOn, note, grade, fileHash = null }){
+    const t = now(), asked = heardOn == null || heardOn === '' ? null : String(heardOn), day = asked || nyDay(t);
     if(!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) fail('Choose the date.');
     if(day > nyDay(t)) fail('The date cannot be in the future.');
-    return { id, classId, studentId, source, ...selection, heardOn: day, note: cleanNote(note), grade,
+    const text = cleanNote(note);
+    const request = sha256(JSON.stringify([source, selection.sefer, selection.perek, selection.startPosuk, selection.endPosuk, asked, text, grade, fileHash]));
+    return { id, classId, studentId, source, ...selection, heardOn: day, note: text, grade, request,
       createdAt: t, createdBy: actor.uid, gradedAt: grade === null ? null : t, gradedBy: grade === null ? null : actor.uid, version: 1,
       // The history lives in the record, so a change and its history line are one write.
       history: [{ action: 'create', by: actor.uid, at: t, after: { grade } }] };
   }
 
-  // The same request sent twice (double tap, lost reply, retry) is one record.
-  const sameRequest = (old, rec) => ['source', 'sefer', 'perek', 'startPosuk', 'endPosuk'].every(k => old[k] === rec[k]);
+  const sameFile = (a, b) => !!a.audio && a.audio.sha256 === b.audio.sha256 &&
+    ['sefer', 'perek', 'startPosuk', 'endPosuk'].every(k => a[k] === b[k]);
 
+  // One atomic write over this boy's records decides which record a request belongs to, so two requests
+  // arriving together cannot both create one.
   async function claim(rec){
-    const ref = rtdb.ref(`${recordsPath(rec.classId, rec.studentId)}/${rec.id}`);
-    const tx = await ref.transaction(cur => cur ? undefined : rec);
-    if(tx.committed) return { ref, saved: rec, created: true };
-    const old = (await ref.get()).val();
-    if(!old) fail('Could not save. Please try again.', 409);
-    if(!sameRequest(old, rec) || (old.audio?.sha256 || '') !== (rec.audio?.sha256 || '')) fail('This was already saved with different details.', 409);
-    return { ref, saved: old, created: false };
+    const ref = rtdb.ref(recordsPath(rec.classId, rec.studentId));
+    let found = null, refused = '';
+    const tx = await ref.transaction(cur => {
+      found = null; refused = '';
+      const rows = cur || {}, own = rows[rec.id];
+      if(own){
+        if(own.removedAt) refused = 'This was removed. Add it again.';
+        else if(own.request !== rec.request || own.createdBy !== rec.createdBy) refused = 'This was already saved with different details.';
+        else found = own;
+        return undefined;
+      }
+      // The same file for the same pesukim, under another request id (picked again, or sent twice at once).
+      const twin = rec.audio && Object.values(rows).find(r => r && !r.removedAt && sameFile(r, rec));
+      if(twin){
+        if(twin.request !== rec.request) refused = 'This file is already attached to these pesukim. Change that one instead.';
+        else found = twin;
+        return undefined;
+      }
+      return { ...rows, [rec.id]: rec };
+    });
+    if(refused) fail(refused, 409);
+    if(found) return { saved: found, created: false };
+    if(!tx.committed) fail('Could not save. Please try again.', 409);
+    return { saved: rec, created: true };
   }
 
   async function addHeard({ actor, classId, studentId, requestId, sefer, perek, start, end, grade, heardOn, note }){
@@ -125,29 +164,33 @@ function createTeacherEvidence({ rtdb, files, probeAudio, now = () => Date.now()
     if(!type) fail('This is not an audio file the site can play (M4A, MP3, OGG, WebM or WAV).', 415);
     let probe;
     try{ probe = await probeAudio(data, type.ext); }
-    catch{ fail('The audio file is damaged and could not be read.', 415); }
+    catch{ fail('The audio file could not be read.', 415); }
     if(!probe || probe.hasVideo || !probe.hasAudio) fail('Choose a file with sound only, not a video.', 415);
     if(!(probe.seconds > 0)) fail('The audio file is empty.', 415);
     if(probe.seconds > MAX_AUDIO_SECONDS) fail('The recording is too long (15 minutes at most).', 413);
 
     const hash = sha256(data);
-    // The same file already attached to the same pesukim of this boy: hand back that record.
-    const existing = Object.values((await get(recordsPath(classId, studentId))) || {}).find(r =>
-      r && r.id !== requestId && !r.removedAt && r.state === 'ready' && r.audio?.sha256 === hash &&
-      sameRequest(r, { source: 'upload', ...selection }));
-    if(existing) return { ok: true, duplicate: true, record: view(existing) };
-
     const path = `${ROOT}/${classId}/${studentId}/${requestId}/${hash.slice(0, 16)}.${type.ext}`;
-    const rec = newRecord({ actor, classId, studentId, id: requestId, source: 'upload', selection, heardOn, note, grade: score });
     // The original file name is not kept: it often carries a contact name or phone number.
-    const { ref, saved } = await claim({ ...rec, state: 'uploading',
-      audio: { path, sha256: hash, bytes: data.length, seconds: Math.round(probe.seconds), contentType: type.contentType } });
-    if(saved.removedAt) fail('This recording was removed.', 409);
+    const rec = { ...newRecord({ actor, classId, studentId, id: requestId, source: 'upload', selection, heardOn, note, grade: score, fileHash: hash }),
+      state: 'uploading', audio: { path, sha256: hash, bytes: data.length, seconds: Math.round(probe.seconds), contentType: type.contentType } };
+    await authorize(actor, classId, studentId);   // decoding takes time; access may have changed
+    const { saved } = await claim(rec);
     if(saved.state === 'ready') return { ok: true, duplicate: true, record: view(saved) };
     // A first try, or a retry after the file did not finish saving.
-    await files.save(saved.audio.path, data, saved.audio.contentType);
-    await ref.update({ state: 'ready' });
-    return { ok: true, duplicate: false, record: view({ ...saved, state: 'ready' }) };
+    await files.save(saved.audio.path, data, { contentType: saved.audio.contentType, cacheControl: PLAYBACK_HEADERS['Cache-Control'] });
+    await authorize(actor, classId, studentId);   // and again before it becomes playable
+
+    // Only an upload that is still wanted becomes ready: a removal while saving stays removed.
+    const ref = rtdb.ref(`${recordsPath(classId, studentId)}/${saved.id}`);
+    const tx = await ref.transaction(cur => {
+      if(cur === null) return null;
+      return cur.removedAt || cur.state !== 'uploading' ? undefined : { ...cur, state: 'ready' };
+    });
+    const latest = (await ref.get()).val();
+    if(!latest || latest.removedAt) fail('This recording was removed.', 409);
+    if(latest.state !== 'ready') fail('The upload did not finish. Attach the file again.', 409);
+    return { ok: true, duplicate: !tx.committed, record: view(latest) };
   }
 
   async function load(actor, classId, studentId, recordId){
@@ -211,7 +254,9 @@ function createTeacherEvidence({ rtdb, files, probeAudio, now = () => Date.now()
   async function playback({ actor, classId, studentId, recordId }){
     const { rec } = await load(actor, classId, studentId, recordId);
     if(!rec.audio || rec.state !== 'ready') fail('There is no recording here.', 404);
-    return { ok: true, contentType: rec.audio.contentType, data: await files.read(rec.audio.path) };
+    const data = await files.read(rec.audio.path);
+    await load(actor, classId, studentId, recordId);   // still allowed, and not removed while reading
+    return { ok: true, contentType: rec.audio.contentType, headers: { ...PLAYBACK_HEADERS }, data };
   }
 
   // What a page gets back: never the storage path or the file's hash.
@@ -226,4 +271,4 @@ function createTeacherEvidence({ rtdb, files, probeAudio, now = () => Date.now()
   return { addHeard, addUpload, edit, remove, list, playback };
 }
 
-module.exports = { createTeacherEvidence, sniffAudio, cleanSelection, ROOT, LABELS, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, PERAKIM };
+module.exports = { createTeacherEvidence, sniffAudio, cleanSelection, ROOT, LABELS, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, PESUKIM, PLAYBACK_HEADERS };

@@ -1,6 +1,6 @@
 # Posuk Practice: teacher-entered grades and attached recordings (issue #1589)
 
-**State:** draft. Only the server logic and its tests exist. No Cloud Function, page, rules change or deploy.
+**State:** draft. Only the server logic, the audio decoder and their tests exist. No Cloud Function, page, rules change or deploy.
 
 ## What the teacher will do
 
@@ -21,7 +21,9 @@ the weekly Nigri marks. The code writes only under `posukTeacherEvidence/`, and 
 
 Every call (add, list, edit, remove, play) names one class. The teacher must be assigned to it, the class must have
 Posuk Practice, and the boy must be an active member of it. Records are stored per class, so a boy in two classes never
-shows one class's recording to the other's teacher. Leaving the class stops access.
+shows one class's recording to the other's teacher. Leaving the class stops access. The teacher's classes are read from
+the database on every check. Access is checked again after decoding, after saving and after reading, so a removal during
+a slow step is noticed. A change made in the instant between the last check and the write cannot be ruled out.
 
 ## Data
 
@@ -29,19 +31,27 @@ shows one class's recording to the other's teacher. Leaving the class stops acce
   note, who and when, version, history (every create, edit and removal), and for a recording its path, size, length,
   type and checksum. The original file name is not kept (it often holds a contact name or phone number).
 - Storage: `posukTeacherEvidence/<classId>/<studentId>/<recordId>/<checksum>.<type>`.
-- Remove hides the record and stops playback. The file and history are kept.
+- Remove hides the record and stops playback, also while it is still uploading. The file and history are kept.
+- Pasuk numbers are checked against each perek's real length (the same table as Chazara).
+- A repeated request must match the first one exactly (boy, pesukim, date as sent, note, grade, file, teacher), or it is
+  refused. Later edits do not change that. One atomic write per boy decides, so two requests at once make one record.
 
 ## Files accepted
 
 M4A, MP3, OGG (WhatsApp voice notes), WebM, WAV. The first bytes of the file decide the type, then ffmpeg must decode
-it: sound only, at most 15 minutes and 15 MB. A retry of a failed upload, a double tap or the same file picked again
-gives one record.
+it: sound only, at most 15 minutes and 15 MB. A video track or cover picture is refused, whatever the file is called.
+The decode is one thread, stops just past 15 minutes of sound and is killed after 60 seconds. A retry of a failed upload,
+a double tap or the same file picked again gives one record. The same file with a different grade, note or date is
+refused: change the existing record instead.
 
 ## Still to build
 
 1. **Cloud Function `posukTeacherEvidence`**, a new function of its own, so the live rewards function is not touched.
    - Verifies the Google sign-in and builds `{uid, role, classIds}` the same way `requireTeacher` does.
-   - `probeAudio` with `ffmpeg-static` (already a dependency); `files.save` / `files.read` with the Admin SDK.
+   - `probeAudio` = `createProbe` with `ffmpeg-static` (already a dependency), tested so far with ffmpeg 9 only.
+   - `files.save` / `files.read` with the Admin SDK: private object, `Cache-Control: private, no-store`, no download
+     token, never public. The playback response sends the headers the core returns.
+   - Concurrency 1 per instance, a small `maxInstances`, 512 MiB, 120 s timeout.
    - Upload is the file in the request body (15 MB stays under the 32 MB limit). Playback returns the audio bytes.
    - Same code copied to `backend/functions-staging`, with a test that the copies match.
 2. **Page**: the Add form and the list in `record_pesukim/teacher.html`, in its own small script file.
