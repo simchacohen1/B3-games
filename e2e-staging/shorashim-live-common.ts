@@ -29,18 +29,21 @@ async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls:
   await pick.or(p.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 }); if (await pick.isVisible()) await pick.click();
   await expect(p.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 }
+/* the game of this class, taken away by the teacher who opened it: deleting the temp class cannot (the rules give it to its host), and a game left open would be picked up by the next run */
+export const clearGames = (t: Page, cls: string) => t.evaluate(async base => { const db = (window as any).firebase.database(), v = (await db.ref(base + '/games/shorashim-live/rooms').once('value')).val() || {}; for (const k of Object.keys(v)) { await db.ref(base + '/games/shorashim-live/rooms/' + k).remove(); await db.ref(base + '/rooms/shorashim-live-' + k).remove(); } }, `multiplayerCenter/workspaces/${WS}/classes/${cls}`);
+const clearLast = async (t: Page | undefined, cls: string) => { if (t) await Promise.race([clearGames(t, cls), new Promise(r => setTimeout(r, 15000))]).catch(e => console.error('the game was not cleared', String(e).slice(0, 160))); };
 /* a teacher on the live game page and two boys waiting; what boy A's page asks to have read aloud goes to heard */
 export async function openClass(browser: Browser, slug: string) {
   const id = 'TEST-' + slug.toUpperCase(); try { tempClass('delete', id); } catch (_) { /* nothing left over */ }
   const cls = tempClass('create', '--name', slug, '--student', A, '--student', B, '--teacher', teacher.uid), ctx: BrowserContext[] = [], heard: string[] = [], errors: string[] = [];
-  const close = async () => { await Promise.all(ctx.map(c => c.close())); tempClass('delete', cls); };
+  let last: Page | undefined; const close = async () => { await clearLast(last, cls); await Promise.all(ctx.map(c => c.close())); tempClass('delete', cls); };
   try {
     for (let i = 0; i < 3; i++) ctx.push(await browser.newContext({ viewport: VIEW }));
     await ctx[0].exposeFunction('__heard', (t: string) => { heard.push(t); });
     await ctx[0].addInitScript(() => { let v: any; Object.defineProperty(window, 'SolsVoice', { configurable: true, get: () => v, set: x => { x.speak = (t: string) => { (window as any).__heard(String(t)); }; v = x; } }); });
-    const [a, b, t] = await Promise.all(ctx.map(c => c.newPage())); for (const p of [a, b, t]) { p.on('pageerror', e => errors.push(String(e))); p.on('dialog', d => d.accept().catch(() => undefined)); }
+    const [a, b, t] = await Promise.all(ctx.map(c => c.newPage())); for (const p of [a, b, t]) { p.on('pageerror', e => errors.push(String(e))); p.on('dialog', d => d.accept().catch(() => undefined)); p.setDefaultTimeout(60000); } last = t;
     await signInBoy(a, boyA!, cls); await signInBoy(b, boyB!, cls); await signInAdult(t, teacher, SITE);
-    await t.goto(SITE + '/shorashim/revamp/live-teacher.html?class=' + cls, { waitUntil: 'domcontentloaded' }); await expect(t.locator('#l-body')).toBeVisible({ timeout: 60000 });
+    await t.goto(SITE + '/shorashim/revamp/live-teacher.html?class=' + cls, { waitUntil: 'domcontentloaded' }); await expect(t.locator('#l-body')).toBeVisible({ timeout: 60000 }); await clearGames(t, cls); await expect(t.locator('#lOpen')).toBeVisible();
     for (const p of [a, b]) { await p.goto(SITE + '/shorashim/revamp/live.html', { waitUntil: 'domcontentloaded' }); await expect(p.locator('#liveBox')).toContainText('no game open right now', { timeout: 60000 }); }
     const rooms = `multiplayerCenter/workspaces/${WS}/classes/${cls}/games/shorashim-live/rooms`;
     const room = async () => t.evaluate(async r => Object.values((await (window as any).firebase.database().ref(r).once('value')).val() || {})[0], rooms) as Promise<any>;
