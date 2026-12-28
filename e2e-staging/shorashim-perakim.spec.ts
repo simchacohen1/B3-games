@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials } from './staging-common';
-import { openMore } from './shorashim-nav';
+import { openMore, setSource } from './shorashim-nav';
 // Shorashim Perakim (owner 2026-12-21): one Perakim button, he picks a perek of Bereishis and practices our words that are in it, on the same cards and
 // progress as My Path. My Path stays the default.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
@@ -100,10 +100,10 @@ test('Perakim: pick a perek, practice its words, one progress with My Path', asy
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home').or(s.locator('#v-pintro')).locator('visible=true')).toBeVisible({ timeout: 45000 });
   };
-  const tab = s.locator('.tab[data-tab="perek"]');
+  const perek = async (n: number) => { setSource(CLASS, 'c-perek' + n); await open(); await expect(s.locator('#v-home')).toBeVisible(); await expect(s.locator('#lvlTag')).toHaveText('Perek ' + n); };   // the teacher chose it
   try {
     await signInBoy(s, boyA2!, CLASS);
-    await open();
+    setSource(CLASS, 'vocab1'); await open();
     await mine('clean');
     // two words of perek 23 already mastered: one on My Path (house of the main bank), one only on its Booklet card
     const onPath = data.perakim['23'].find((id: string) => id.startsWith('cv-') && !data.words[id].same);
@@ -111,37 +111,16 @@ test('Perakim: pick a perek, practice its words, one progress with My Path', asy
     const twinBk = data.words[twin].same.find((x: string) => x.startsWith('bk-'));
     await mine('master', [onPath, twinBk]);
     await open();
-    await expect(s.locator('.tab.on')).toHaveText('My Path');   // the default
-    await expect(tab).toHaveCount(1); await expect(tab).toContainText('Perakim');
-    await shot(s, 'my-path-is-the-default-with-one-perakim-button');
-
-    // ---- all 50 perakim on one screen, at every size
-    await tab.click();
-    await expect(s.locator('#perakimBox .pkb')).toHaveCount(50);
-    const p23 = s.locator('#perakimBox [data-perek="23"]');
-    await expect(p23).toHaveAttribute('aria-label', 'Perek 23, 2 of 74 words mastered');
-    for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 1366, height: 650 }, { width: 1024, height: 768 }]) {
-      await s.setViewportSize(size); await s.waitForTimeout(1000);
-      const what = `perakim ${size.width}x${size.height}`;
-      await noScroll(s, what); await expect.poll(() => overlaps(s), { message: 'nothing overlaps: ' + what, timeout: 6000 }).toEqual([]);
-      expect(await s.evaluate(() => { const c = document.querySelector('.perakimcard')!.getBoundingClientRect(); return Array.from(document.querySelectorAll('.pkb')).filter((b: any) => { const r = b.getBoundingClientRect(); return r.bottom > Math.min(c.bottom, innerHeight) + 1 || r.right > c.right + 1 || b.scrollWidth > b.clientWidth + 1 || r.height < 34; }).length; }), what + ': every perek is whole').toBe(0);
-      await shot(s, `pick-a-perek-${size.width}x${size.height}`);
-    }
-    await s.setViewportSize({ width: 1366, height: 768 });
-    await s.locator('#perakimBack').click(); await expect(p23).toBeHidden();
-    await tab.click();
-
-    // ---- perek 23: its words only
-    await p23.click();
-    await expect(s.locator('#v-home')).toBeVisible();
-    await expect(s.locator('.tab.on')).toContainText('Perakim: 23');
+    await expect(s.locator('[data-tab], #perakimBox')).toHaveCount(0); await shot(s, 'the-regular-path-nothing-to-choose');
+    // ---- the teacher chose perek 23: its words only
+    await perek(23);
     await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '1');
     expect(await s.locator('#tiles .tile[data-id]').evaluateAll(l => l.map(x => (x as HTMLElement).dataset.id))).toEqual(data.perakim['23'].slice(0, 5));
     await noScroll(s, 'perek 23'); expect(await overlaps(s), 'nothing overlaps in perek 23').toEqual([]);
     await shot(s, 'perek-23-its-own-words');
     const learningId = data.perakim['23'].find((id: string) => id !== onPath && id !== twin);   // one word he is still learning
     await mine('learn', [learningId]);
-    await open(); await tab.click(); await p23.click(); await openMore(s); await expect(s.locator('#allWordsBtn')).toBeVisible();
+    await open(); await openMore(s); await expect(s.locator('#allWordsBtn')).toBeVisible();
     // ---- View all words: the whole perek in one list, mastered last, sound only from Hear it, nothing saved
     // his sound is counted, not heard; pictures are given to the page in the browser, so the shared staging list is never changed
     const before = await mine('words');
@@ -179,30 +158,24 @@ test('Perakim: pick a perek, practice its words, one progress with My Path', asy
     await s.setViewportSize({ width: 1366, height: 768 });
     await s.locator('#allBack').click(); await expect(s.locator('#v-home')).toBeVisible();
     expect(await mine('words'), 'looking at the list saves nothing').toBe(before);
-    await mine('forget', [learningId]); await open(); await tab.click(); await p23.click(); await expect(s.locator('#v-home')).toBeVisible();
+    await mine('forget', [learningId]); await open(); await expect(s.locator('#v-home')).toBeVisible();
     await s.locator('#knowBtn').click(); await expect(s.locator('#v-know')).toBeVisible(); await shot(s, 'perek-23-words-by-level'); await s.locator('#knowBack').click();
 
     // ---- he plays: the new word he meets is one of perek 23 and is saved on the same card My Path uses
     await s.locator('#startBtn').click();
     await expect(s.locator('#v-meet')).toBeVisible({ timeout: 30000 });
     await shot(s, 'perek-23-first-new-word');
-    await tab.click(); await expect(s.locator('#v-perakim')).toBeHidden();   // not in the middle of a round
     await s.locator('#v-meet button.primary').first().click();
     await expect.poll(async () => Object.keys(JSON.parse(await mine('words'))).length, { timeout: 20000 }).toBeGreaterThan(2);
     const saved = Object.keys(JSON.parse(await mine('words'))).filter(id => id !== onPath && id !== twinBk);
     for (const id of saved) expect(data.perakim['23'], id + ' is a word of perek 23').toContain(id);
     expect(saved, 'looking at a perek never copies the twin card').not.toContain(twin);
 
-    // ---- after a reload: My Path first, his perek marked, the new word still there
-    await open();
-    await expect(s.locator('.tab.on')).toHaveText('My Path');
-    await tab.click(); await expect(p23).toHaveClass(/last/);
-    await expect(p23).toHaveAttribute('aria-label', 'Perek 23, 2 of 74 words mastered');
-    await s.locator('#perakimBox [data-perek="50"]').click();
-    await expect(s.locator('.tab.on')).toContainText('Perakim: 50');
-    await shot(s, 'perek-50');
+    // ---- after a reload: still perek 23, the new word still there; then the teacher's next choices
+    await open(); await expect(s.locator('#lvlTag')).toHaveText('Perek 23');
+    await perek(50); await shot(s, 'perek-50');
     await expect(s.locator('.tab[data-tab="booklet"]')).toHaveCount(0); await expect(s.locator('#solsLink')).toHaveAttribute('href', /sols-shoroshim\/index\.html$/);
-    await s.locator('.tab[data-tab="vocab1"]').click(); await expect(s.locator('.tab.on')).toHaveText('My Path');
+    const kept = await mine('words'); setSource(CLASS, 'vocab1'); await open(); await expect(s.locator('#lvlTag')).toHaveText(''); expect(await mine('words'), 'every word is still there').toBe(kept);
     expect(errors, 'no page errors').toEqual([]);
   } finally {
     await mine('clean').catch(e => console.warn('cleanup failed', e));

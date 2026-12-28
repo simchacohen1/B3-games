@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials } from './staging-common';
-import { openMore } from './shorashim-nav';
+import { openMore, setSource } from './shorashim-nav';
 // Shorashim, going up faster (owner 2026-12-22): levels of 5 words; a new word right the first 2 times in 2 types is mastered at once; My Path and Perakim.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
 const SITE = String(process.env.FTT_SHORASHIM_PREVIEW || '').replace(/\/$/, '');
@@ -96,13 +96,13 @@ test('levels of 5: right the first 2 times masters a word, 5 words finish a leve
     throw new Error('no level was finished');
   };
   try {
-    await signInBoy(s, boyA2!, CLASS); await open(); await mine('clean'); await mine('start'); await open();
-    await expect(s.locator('#levelTitle')).toHaveText('Level 1'); await expect(s.locator('#levelCount')).toHaveText('0 of 5 mastered, 5 more to finish'); await expect(s.locator('#tiles .tile')).toHaveCount(5);
+    await signInBoy(s, boyA2!, CLASS); setSource(CLASS, 'vocab1'); await open(); await mine('clean'); await mine('start'); await open();
+    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '1'); await expect(s.locator('#levelTitle')).toHaveText('My words now'); await expect(s.locator('#levelCount')).toHaveText('0 of 5 mastered, 5 more to finish'); await expect(s.locator('#tiles .tile')).toHaveCount(5);
     await fits('my-path-a-level-of-5');
 
     // ---- fast-track: right the first 2 times
     const answers = await playRight(); console.log('Level 1 finished after ' + answers + ' right answers');
-    await expect(s.locator('#luText')).toContainText('Level 1 complete!'); await s.waitForTimeout(700); await shot(s, 'level-1-complete');
+    await expect(s.locator('#luText')).toContainText('You finished a set of words!'); await s.waitForTimeout(700); await shot(s, 'level-1-complete');
     const d = await mine('all'), today = await s.evaluate(() => (window as any).ShorashimStore.schoolDay()), next = await s.evaluate(t => (window as any).ShorashimEngine.addDays(t, 1), today);
     let onTwo = 0;
     for (const id of bank.levels[0].ids) {
@@ -112,19 +112,19 @@ test('levels of 5: right the first 2 times masters a word, 5 words finish a leve
     }
     console.log(onTwo + ' of 5 words mastered on the first 2 answers'); expect(onTwo, 'the fast-track').toBeGreaterThanOrEqual(3);
     expect(Object.values(d.profile.completed)).toEqual([1.5]); expect(d.profile.start, 'the saved start is not touched').toBe(1);
-    await open(); await expect(s.locator('#levelTitle')).toHaveText('Level 2'); await expect(s.locator('#v-levelup')).toBeHidden(); await shot(s, 'opened-again-on-level-2');
+    await open(); await expect(s.locator('#levelTitle')).toHaveText('My words now'); await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '2'); await expect(s.locator('#v-levelup')).toBeHidden(); await shot(s, 'opened-again-on-level-2');
 
     // ---- Words I know: every word on one screen, no levels (owner 2026-12-26); My Words Wall keeps its level picker
     await s.locator('#knowBtn').click(); await expect(s.locator('#knowLv button')).toHaveCount(3); await expect(s.locator('#knowBox .ktile')).toHaveCount(bank.entries.length); await fits('words-i-know');
     await s.locator('#knowBack').click();
     await mine('master', bank.levels.slice(0, 24).flatMap((l: any) => l.ids)); await open();
-    await expect(s.locator('#levelTitle')).toHaveText('Level 25'); await fits('my-path-level-25');
-    await openMore(s); await s.locator('#wallBtn').click(); await expect(s.locator('#wallFilter button').first()).toHaveText('All'); await fits('my-words-level-picker'); await s.locator('#wallBack').click();
+    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '25'); await fits('my-path-level-25');
+    await openMore(s); await s.locator('#wallBtn').click(); await expect(s.locator('#wallFilter button')).toHaveCount(0); await fits('my-words-level-picker'); await s.locator('#wallBack').click();
 
     // ---- a perek
-    await s.locator('.tab[data-tab="perek"]').click(); await s.locator('#perakimBox [data-perek="19"]').click(); await expect(s.locator('#v-home')).toBeVisible();
+    setSource(CLASS, 'c-perek19'); await open(); await expect(s.locator('#lvlTag')).toHaveText('Perek 19');
     await expect(s.locator('#levelCount')).toHaveText(/^\d of [4-7] mastered/); expect(await s.locator('#tiles .tile').count()).toBeLessThanOrEqual(7); await fits('perek-19');
-    const was = await s.locator('#levelTitle').innerText(); await playRight(); await expect(s.locator('#luText')).toContainText(was + ' complete!'); await shot(s, 'perek-19-level-complete');
+    await playRight(); await expect(s.locator('#luText')).toContainText('You finished a set of words!'); await shot(s, 'perek-19-level-complete');
     expect(errors, 'no page errors').toEqual([]);
   } finally {
     await mine('clean').catch(e => console.warn('cleanup failed', e));

@@ -29,7 +29,7 @@ export function allPics() {
   return Object.fromEntries(bank.entries.map((e: any) => [e.id, { url: P.emojiUrl((sug[e.id]?.p || [])[0]) || P.emojiUrl('⭐'), at: 1 }]));
 }
 
-export async function setUp(page: Page, context: any, game = '', opts: { words?: Record<string, any>; rounds?: number; met?: string[]; pics?: boolean; cards?: boolean } = {}) {
+export async function setUp(page: Page, context: any, game = '', opts: { words?: Record<string, any>; rounds?: number; met?: string[]; pics?: boolean; cards?: boolean; key?: string } = {}) {
   const seeds = seedWords(game);
   if (isShoresh(game)) opts = { ...opts, words: { ...masteredLevels(4), ...(opts.words || {}) } };
   await wire(context, 'student');
@@ -40,10 +40,10 @@ export async function setUp(page: Page, context: any, game = '', opts: { words?:
   // the teacher's open/close gate and the screen-share script need the real server: here the tool is simply open
   await page.route('**/game-gate.js*', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.route('**/activity-share.js*', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
-  await page.addInitScript(({ ids, words, rounds, met, pics }: { ids: string[]; words: Record<string, any>; rounds: number; met: string[] | null; pics: Record<string, any> | null }) => {
+  await page.addInitScript(({ ids, words, rounds, met, pics, key }: { key: string; ids: string[]; words: Record<string, any>; rounds: number; met: string[] | null; pics: Record<string, any> | null }) => {
     const w = window as any, mem: Record<string, any> = {};
     localStorage.setItem('shorashimRounds:s1', String(rounds || 0)); if (met) localStorage.setItem('shorashimMet:s1', JSON.stringify(met));
-    mem['shorashimPath/b3-2026/tc/settings'] = { enabled: true, listKey: 'vocab1' };
+    mem['shorashimPath/b3-2026/tc/settings'] = { enabled: true, listKey: key };
     mem['shorashimPath/b3-2026/tc/students/s1/profile'] = { start: 1, startBy: 'test', placedAt: 1 };
     mem['shorashimPath/b3-2026/tc/students/s1/points'] = { total: 9999, unlocked: {} };
     if (pics) mem['shorashimPictures/approved'] = pics;
@@ -56,5 +56,5 @@ export async function setUp(page: Page, context: any, game = '', opts: { words?:
     const fb = w.firebase; const db: any = () => ({ ref: (p?: string) => ref(p || '') });
     db.ServerValue = { TIMESTAMP: 0 }; if (fb) fb.database = db;
     sessionStorage.setItem('b3Games_studentId', 's1'); sessionStorage.setItem('b3Games_studentName', 'Test Student'); sessionStorage.setItem('b3Games_studentClass', 'tc');
-  }, { ids: seeds, words: opts.words || {}, rounds: opts.rounds || 0, met: opts.met || null, pics: opts.pics ? allPics() : null });
+  }, { ids: seeds, words: opts.words || {}, rounds: opts.rounds || 0, met: opts.met || null, pics: opts.pics ? allPics() : null, key: opts.key || 'vocab1' });
 }

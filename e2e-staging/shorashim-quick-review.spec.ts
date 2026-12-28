@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials } from './staging-common';
+import { setSource } from './shorashim-nav';
 // Shorashim, Quick review (owner 2026-12-22): after every 3 rounds, 10 to 15 old words, one tap each, 5 seconds a word. One wrong tap on a mastered word
 // keeps it mastered; missing it again in a later round sends it back to learning.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
@@ -90,7 +91,6 @@ test('Quick review: comes by itself after 3 rounds, one miss keeps a mastered wo
     await s.setViewportSize(sizes[0]);
     const missed = await tap(false); await shot(s, 'one-wrong-tap'); await at(6, 15);
     await shot(s, 'time-bar'); await at(7, 15);   // he does not tap: the time runs out and it goes on by itself
-    await s.locator('.tab[data-tab="perek"]').click(); await expect(s.locator('#status')).toContainText('Quick review'); expect(await s.locator('#status').evaluate(e => e.scrollWidth - e.clientWidth), 'the message is not cut off').toBeLessThanOrEqual(1);
     for (let i = 7; i <= 15; i++) { await at(i, 15); await tap(true); }
     await expect(s.locator('#rvTitle')).toHaveText(/^13 of 15 in \d+ seconds!$/); await expect(s.locator('#rvPts')).toHaveText('+40 ⭐');
     for (const z of sizes) { await s.setViewportSize(z); await s.waitForTimeout(500); const w = `end-${z.width}x${z.height}`; await noScroll(s, w); expect(await overlaps(s), 'nothing overlaps: ' + w).toEqual([]); await shot(s, w); }
@@ -106,8 +106,7 @@ test('Quick review: comes by itself after 3 rounds, one miss keeps a mastered wo
     await expect(s.locator('#v-rvdone')).toBeVisible(); await expect.poll(async () => (await mine('word', missed)).s).toBe('learning');
 
     // Perakim: the words of his perek
-    await mine('master', perek.slice(0, 20)); await rounds(9); await open();
-    await s.locator('.tab[data-tab="perek"]').click(); await s.locator('#perakimBox [data-perek="23"]').click(); await expect(s.locator('#v-home')).toBeVisible();
+    await mine('master', perek.slice(0, 20)); await rounds(9); setSource(CLASS, 'c-perek23'); await open(); await expect(s.locator('#lvlTag')).toHaveText('Perek 23');
     await s.locator('#startBtn').click(); await at(1, 15); await shot(s, 'perek-23');
     await s.locator('#rvSkip').click(); await expect(s.locator('#v-q, #v-intro, #v-meet').locator('visible=true').first()).toBeVisible();
     expect(errors).toEqual([]);

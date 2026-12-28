@@ -71,9 +71,9 @@ test('the whole day: cards, a matching check, cards, a multiple choice check, st
   expect(errors).toEqual([]);
 });
 
-test('a boy who knows no words yet starts with new words; New words skips the cards; a word without an approved picture shows none', async ({ context, page }) => {
+test('a boy who knows no words yet starts with new words; a boy who knows words cannot skip his review; a word without an approved picture shows none', async ({ context, page }) => {
   await page.setViewportSize(SIZES[0]); await setUp(page, context, '', { cards: true }); await open(page); await page.locator('#startBtn').click(); await expect(page.locator('#v-meet')).toBeVisible({ timeout: 10_000 });
   const p = await context.newPage(); await p.setViewportSize(SIZES[0]); await setUp(p, context, '', { cards: true, words: known(60) }); await open(p); await p.locator('#startBtn').click();
   await expect(p.locator('#cdCount')).toHaveText('🔁 Review 1 of 50'); await expect(p.locator('#cdPic')).toBeHidden(); expect(await problems(p)).toEqual([]);
-  await p.locator('#cdSkip').click(); await expect(p.locator('#v-meet, #v-q').locator('visible=true').first()).toBeVisible({ timeout: 10_000 });
+  await expect(p.locator('#v-cards').getByRole('button', { name: /new words/i })).toHaveCount(0); await p.locator('#cdStop').click(); await expect(p.locator('#v-home')).toBeVisible(); await p.locator('#startBtn').click(); await expect(p.locator('#cdCount')).toHaveText('🔁 Review 1 of 50');   // "Stop for now", then the review again (owner 2026-12-28)
 });

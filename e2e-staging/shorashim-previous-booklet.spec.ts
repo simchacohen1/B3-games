@@ -5,7 +5,7 @@ import path from 'node:path';
 import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
 import { problems } from '../e2e/helpers/shorashim-layout';
-import { openMore } from './shorashim-nav';
+import { openMore, setSource } from './shorashim-nav';
 // Shorashim "My previous booklet words" (owner 2026-12-27): SOLS Shoroshim owns the weekly booklet. A boy who saved booklet words here still sees all of them and
 // practices only those in the weeks his class has open; nothing new opens; the locks work as before. A boy without such words sees no entry.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
@@ -136,7 +136,7 @@ test('previous booklet words: history, only allowed practice, class locks and th
     await lock('shorashim', 'Open'); await open(s); await openOld(); await expect(s.locator('#oldCount')).toContainText('6 words saved');
 
     // ---- a class still assigned the old list: the entry is there for every boy, and Continue Learning goes by the week as before
-    await teacherPage(); await t.locator('#changeList').click(); await t.locator('#builtinRows .rowitem', { hasText: '3rd grade booklet' }).click(); await t.locator('#pickUse').click(); await expect(t.locator('#listName')).toHaveText(/3rd grade booklet/, { timeout: 30000 }); await t.waitForTimeout(1500);
+    setSource(CLASS, 'booklet'); await teacherPage(); await expect(t.locator('#listName')).toHaveText(/3rd grade booklet/, { timeout: 30000 }); await t.waitForTimeout(1500);
     await open(o); await expect(o.locator('#lvlTag')).toHaveText('Week 4'); await openMore(o); await o.locator('#oldBtn').click(); await expect(o.locator('#oldGo')).toHaveText('Continue Learning'); await fits(o, 'class on the old list', 'class-still-on-the-old-list'); await o.locator('#oldGo').click(); await expect(o.locator('#v-home')).toBeVisible();
     expect(errors, 'no page errors').toEqual([]);
   } finally {

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
-import { openMore } from './shorashim-nav';
+import { openMore, setSource } from './shorashim-nav';
 // Shorashim Booklet by week (owner 2026-12-23): the teacher sets the week, the boys do that week's words first and then all the earlier ones; it moves up on Sunday.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
 const SITE = String(process.env.FTT_SHORASHIM_PREVIEW || '').replace(/\/$/, '');
@@ -105,7 +105,7 @@ test('the Booklet goes by week: the teacher sets it, the boy does this week firs
   const teacherPage = async () => { await t.goto(SITE + '/shorashim/revamp/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' }); await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 }); };
   try {
     await signInAdult(t, teacherAccount, SITE); await teacherPage(); await week(null).catch(() => undefined); await teacherPage();
-    await expect(t.locator('#weekSel')).toBeHidden(); await t.locator('#changeList').click(); await t.locator('#builtinRows .rowitem', { hasText: '3rd grade booklet' }).click(); await t.locator('#pickUse').click(); await expect(t.locator('#listName')).toHaveText(/3rd grade booklet/, { timeout: 30000 }); await t.waitForTimeout(1500);
+    await expect(t.locator('#weekSel')).toBeHidden(); await t.locator('#changeList').click(); await expect(t.locator('#builtinRows .rowitem')).toHaveCount(1); await t.locator('#pickCancel').click(); setSource(CLASS, 'booklet'); await teacherPage(); await expect(t.locator('#listName')).toHaveText(/3rd grade booklet/, { timeout: 30000 }); await t.waitForTimeout(1500);
     await signInBoy(s, boyA2!, CLASS); await open(); await mine('clean'); await mine('start');
 
     // ---- not set yet

@@ -151,12 +151,11 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
 
     // ---- home: tabs, side panel, no Not sure anywhere outside the test
     await expect(s.locator('#v-home')).toBeVisible();
-    await expect(s.locator('#tabs .tab')).toHaveCount(3); await expect(s.locator('#tabs [data-tab]')).toHaveCount(2);   // My Path, Perakim, and the link to SOLS Shoroshim
-    await expect(s.locator('#tabs .tab.on')).toHaveText('My Path');
+    await expect(s.locator('#tabs .tab')).toHaveCount(1); await expect(s.locator('[data-tab]')).toHaveCount(0);   // only the link to SOLS Shoroshim: the teacher chooses the words
     // the level shows once on home (owner 2026-12-13): the level card, no side panel repeating it
     await expect(s.locator('#side')).toBeHidden();
     await expect(s.locator('#levelCount')).toContainText('of 5 mastered');
-    expect((await s.locator('#levelTitle').textContent())?.trim(), 'the level card shows the same level as the top').toBe('Level ' + await s.locator('#lvlTag').getAttribute('data-level'));
+    await expect(s.locator('#levelTitle')).toHaveText('My words now');
     await noScroll(s, 'home'); expect(await overlaps(s), 'home overlaps').toEqual([]);
     await shot(s, 'home-tabs-and-side-panel');
 
@@ -260,7 +259,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
       await step(s, false); await s.waitForTimeout(250);
     }
     if (!leveled && !(await s.locator('#v-levelup:not(.hidden)').count())) { /* the level is completed by the engine when a review is answered */ }
-    if (await s.locator('#v-levelup:not(.hidden)').count()) { await expect(s.locator('#luText')).toContainText('Level'); await expect(s.locator('#luGo')).toHaveText(/Start Level \d+|Continue/); await noScroll(s, 'level up'); await shot(s, 'level-up-celebration'); await s.locator('#luGo').click(); }
+    if (await s.locator('#v-levelup:not(.hidden)').count()) { await expect(s.locator('#luText')).toContainText('You finished a set of words!'); await expect(s.locator('#luGo')).toHaveText(/More words|Continue/); await noScroll(s, 'level up'); await shot(s, 'level-up-celebration'); await s.locator('#luGo').click(); }
 
     // ---- pictures: the spot stays empty for boys until the owner approves one
     const firstWord = vocab.entries.find((e: any) => e.id === 'cv-l1-001');
@@ -286,7 +285,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     // ---- teacher view still shows the list, the level and retake controls
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
-    await expect(t.locator('#listName')).toContainText('Vocab Levels 1-3');
+    await expect(t.locator('#listName')).toContainText('Regular path');
     await expect(t.locator('table tr').filter({ hasText: 'Test Student A1' })).toHaveCount(1);
     await expect(t.locator('.startsel').first()).toBeVisible();
     await expect(t.locator('.retake').or(t.getByText('retake asked')).first()).toBeVisible();

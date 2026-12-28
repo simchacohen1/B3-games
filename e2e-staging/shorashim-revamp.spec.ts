@@ -285,7 +285,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await s.reload({ waitUntil: 'domcontentloaded' });
     const a = await takePlacement(s, bank, 1, true);
     expect(a.asked).toBe(5);
-    await expect(s.locator('#pdoneText')).toHaveText('You start at Level 1.');
+    await expect(s.locator('#pdoneText')).toHaveText('Your words are ready!');
     await s.locator('#pgoBtn').click();
     await expect(s.locator('#v-home')).toBeVisible();
     await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '1');
@@ -300,7 +300,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     const b = await takePlacement(s2, bank, 6, true);
     expect(b.asked).toBeLessThanOrEqual(30);
     expect(b.sure).toBeGreaterThanOrEqual(8);
-    await expect(s2.locator('#pdoneText')).toHaveText('You start at Level 6.');
+    await expect(s2.locator('#pdoneText')).toHaveText('Your words are ready!');
     await expect(s2.locator('#pdoneSub')).toContainText('come back once in review');
     const bWords = await readNode(s2, CLASS, 'words');
     const placed = Object.values(bWords || {}) as any[];
@@ -392,7 +392,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await s2.reload({ waitUntil: 'domcontentloaded' });
     const b2 = await takePlacement(s2, bank, 3, false);
     expect(b2.asked).toBeLessThanOrEqual(20);
-    await expect(s2.locator('#pdoneText')).toHaveText('You start at Level 3.');
+    await expect(s2.locator('#pdoneText')).toHaveText('Your words are ready!');
     await s2.reload({ waitUntil: 'domcontentloaded' });
     await expect(s2.locator('#v-home')).toBeVisible({ timeout: 45000 });   // the retake is done: not asked again
     await t.reload({ waitUntil: 'domcontentloaded' });

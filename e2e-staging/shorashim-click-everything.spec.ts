@@ -145,13 +145,9 @@ test('every button and card on the boy home and game screens does something; Ski
     const leftOver = async () => (await s.evaluate(() => Array.from(document.querySelectorAll('#stage button, #stage a[href], #stage [tabindex], header a[href], #tabs a[href], #tabs button')).filter((e: any) => {
       const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && !e.closest('.hidden') && !e.disabled && !e.dataset.e2eClicked;
     }).map((e: any) => e.id || e.className || e.tagName))).sort();
-    // ---- tabs: My Path says where he is, Perakim opens the list of perakim, My Path comes back; the weekly booklet is a link to SOLS Shoroshim (owner 2026-12-26)
+    // ---- tabs: nothing to choose (the teacher chooses the words, owner 2026-12-28); the weekly booklet is a link to SOLS Shoroshim (owner 2026-12-26)
     const tabs = s.locator('#tabs .tab');
-    await expect(tabs).toHaveCount(3);
-    await doesSomething(tabs.nth(0), 'My Path tab'); await expect(s.locator('#status')).toContainText('My Path');
-    await expect(s.locator('.tab[data-tab="booklet"]')).toHaveCount(0); await expect(s.locator('#solsLink')).toHaveAttribute('href', /sols-shoroshim\/index\.html$/);
-    await tabs.nth(1).click(); await expect(s.locator('#v-perakim')).toBeVisible({ timeout: 15000 });
-    await tabs.nth(0).click(); await expect(s.locator('.tab.on')).toHaveText('My Path', { timeout: 15000 });
+    await expect(tabs).toHaveCount(1); await expect(s.locator('[data-tab]')).toHaveCount(0); await expect(s.locator('#solsLink')).toHaveAttribute('href', /sols-shoroshim\/index\.html$/);
     await expect(s.locator('#v-home')).toBeVisible();
     await mark('#tabs .tab');
 

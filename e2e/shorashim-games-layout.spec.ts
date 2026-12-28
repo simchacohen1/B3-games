@@ -390,7 +390,7 @@ const NEARLY = { s: 'learning', right: { heb_to_meaning: 2, meaning_to_heb: 1, m
 const hebOnly = (t: string) => !/[a-z]/i.test(t.replace(/New words this round/, ''));
 
 for (const size of SIZES) {
-  test(`levels at ${size.width}x${size.height}: one clear bar "Level N: m of 5 mastered, k more to finish", the same level everywhere, a short level map`, async ({ context, page }) => {
+  test(`levels at ${size.width}x${size.height}: one clear bar "m of 5 mastered, k more to finish", and no level anywhere`, async ({ context, page }) => {
     const ids: string[] = BANK().levels[0].ids, ids2: string[] = BANK().levels[1].ids;
     // 3 of Level 1's words and 4 more from Level 2: 7 mastered in all, each number shown once
     await page.setViewportSize(size); await setUp(page, context, 'mc', { words: Object.fromEntries(ids.slice(0, 3).concat(ids2.slice(0, 4)).map(i => [i, MASTERED])) });
@@ -399,7 +399,7 @@ for (const size of SIZES) {
     await expect(page.locator('#lvlTag'), 'no level at the top of the page').toHaveText(''); expect(await page.locator('#v-home').innerText(), 'and none on the home page').not.toMatch(/Level/);
     await expect(page.locator('#tally .mastered')).toHaveAttribute('data-n', '7');
     await openMore(page);
-    await expect(page.locator('#levelTitle')).toHaveText('Level 1');
+    await expect(page.locator('#levelTitle')).toHaveText('My words now'); expect(await page.locator('body').innerText(), 'no level on the More screen').not.toMatch(/level/i);
     await expect(page.locator('#levelCount')).toHaveText('3 of 5 mastered, 2 more to finish');
     // the level progress shows ONCE on home (owner 2026-12-13): no side panel repeating it, no My journey repeating the mastered count
     await expect(page.locator('#side')).toBeHidden();
@@ -409,12 +409,12 @@ for (const size of SIZES) {
     expect(seen.join(' '), 'no My journey or streak card on home').not.toMatch(/My journey|Start a streak/);
     await expect(page.locator('#mwTotal')).toHaveText('7 words mastered in all'); await expect(page.locator('#homeStars')).toBeVisible();
     expect(await page.locator('body').innerText(), 'no "8 of 10 opens the next level" rule any more').not.toMatch(/8 of 10|are open too/);
-    await expect(page.locator('#lvMap .lv.now')).toContainText('1'); expect(await page.locator('#lvMap .lv').count(), 'a short map').toBeLessThanOrEqual(6);
+    await expect(page.locator('#lvMap')).toBeHidden();
     const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `levels-home-${size.width}x${size.height}.png`) });
     expect(bad, bad.join('\n')).toEqual([]);
   });
 
-  test(`level finished at ${size.width}x${size.height}: a big celebration with "Start Level 2"`, async ({ context, page }) => {
+  test(`level finished at ${size.width}x${size.height}: a big celebration, with no level`, async ({ context, page }) => {
     test.setTimeout(120_000);
     const ids: string[] = BANK().levels[0].ids, last = ids[4];
     await page.setViewportSize(size); await setUp(page, context, 'intro', { words: Object.fromEntries(ids.map(i => [i, i === last ? { ...NEARLY, sp: 2 } : MASTERED]).concat(BANK().levels[1].ids.map((i: string) => [i, { ...NEARLY, right: { heb_to_meaning: 3 } }]))) }   /* Level 2's words are met already, so the last word of Level 1 is asked first */);
@@ -425,9 +425,9 @@ for (const size of SIZES) {
     await page.locator('#startBtn').click();
     await page.locator(`#choices .choice[data-id="${last}"]`).click({ timeout: 20_000 });
     await page.locator('#v-levelup:not(.hidden)').waitFor({ timeout: 20_000 });
-    await expect(page.locator('#luText')).toContainText('Level 1 complete!');
-    await expect(page.locator('#luGo')).toHaveText('Start Level 2 →');
-    await expect(page.locator('#luMap .lvdone')).toContainText('1 level done');
+    await expect(page.locator('#luText')).toContainText('You finished a set of words!');
+    await expect(page.locator('#luGo')).toHaveText('More words →');
+    await expect(page.locator('#luMap')).toBeHidden();
     const clip = await page.evaluate(() => { const c = document.querySelector('#v-levelup .card')!.getBoundingClientRect(); return Array.from(document.querySelectorAll('#luMap > *')).filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < c.left || r.right > c.right); }).map(e => (e as HTMLElement).innerText); });
     expect(clip, 'the level map fits inside the card').toEqual([]);
     await page.waitForTimeout(600);
@@ -478,8 +478,8 @@ for (const size of SIZES) {
     expect(new Set(met).size, 'five different new words').toBe(5);
     await page.locator('#v-q:not(.hidden)').waitFor({ timeout: 20_000 });
     await expect(page.locator('#sideNew')).toBeVisible();
-    // in a game the side panel has My level (the only place the level shows then) and the new words: no streak or journey repeats
-    await expect(page.locator('#side .sidecard:visible')).toHaveCount(2); await expect(page.locator('#sideLvlSub')).toContainText('of 5 mastered');
+    // in a game the side panel has only the new words: no level (owner 2026-12-28), no streak or journey repeats
+    await expect(page.locator('#side .sidecard:visible')).toHaveCount(1); await expect(page.locator('#side')).not.toContainText(/level/i);
     const t = await page.locator('#sideNewWords').innerText(); expect(hebOnly(t), 'Hebrew only, never the meaning: ' + t).toBe(true);
     await expect(page.locator('#sideNewWords .he')).toHaveCount(5);
     const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `new-words-side-${size.width}x${size.height}.png`) });
@@ -604,15 +604,17 @@ for (const [name, words, my, perek] of [
   ['closed', done23(1), '🔒 Shoresh games', '🔒 Shoresh games 1 word to go'],
   ['open', { ...done23(), ...masteredLevels(2) }, '🔍 Shoresh games', '🔍 Shoresh games'],
 ] as [string, Record<string, any>, string, string][]) {
-  test(`the Shoresh games button, ${name}: fits at every size on My Path and in Perakim`, async ({ context, page }) => {
+  test(`the Shoresh games button, ${name}: fits at every size on the regular path and in a perek`, async ({ context, page: first }) => {
+    let page = first;
     test.setTimeout(120_000);
     await setUp(page, context, 'intro', { words });
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
-    const btn = page.locator('#shoreshBtn'), bad: string[] = [];
+    let btn = page.locator('#shoreshBtn'); const bad: string[] = [];
     const sweep = async (where: string) => { for (const s of HOME_SIZES) { await page.setViewportSize(s); await page.waitForTimeout(250); const at = `${where} ${s.width}x${s.height}: `; bad.push(...(await problems(page)).map(x => at + x), ...(await headFits(page)).map(x => at + 'does not fit ' + x)); await page.screenshot({ path: path.join(SHOTS, `shoresh-button-${name}-${where}-${s.width}x${s.height}.png`) }); } };
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 }); await openMore(page); await expect(btn).toContainText(my); await sweep('my-path');
     await page.setViewportSize(SIZES[0]);
-    await page.locator('.tab[data-tab="perek"]').click(); await page.locator('#perakimBox [data-perek="23"]').click();
+    page = await context.newPage(); await page.setViewportSize(SIZES[0]); await setUp(page, context, 'intro', { words, key: 'c-perek23' }); await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });   // the teacher chose perek 23
+    btn = page.locator('#shoreshBtn'); await expect(page.locator('#lvlTag')).toHaveText('Perek 23', { timeout: 20_000 });
     await openMore(page); await expect(btn).toHaveText(perek); await sweep('perek');
     expect(bad, bad.join('\n')).toEqual([]);
     await page.setViewportSize(SIZES[0]); await btn.click();

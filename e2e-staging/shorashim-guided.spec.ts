@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
+import { setSource } from './shorashim-nav';
 import { problems } from '../e2e/helpers/shorashim-layout';
 // Shorashim guided redesign, Phase 1 (owner 2026-12-26): simple home, Words I know as review words, the same in a perek, Dictionary, print cards, and the
 // teacher page without the booklet week. Old progress stays. Fictional staging accounts and the run's OWN temporary class.
@@ -45,7 +46,7 @@ test('guided home, Words I know, Dictionary, print cards; old progress stays', a
     const pick = s.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5) });
     await pick.or(s.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 }); if (await pick.isVisible()) await pick.click();
     await expect(s.locator('#studentBar')).toBeVisible({ timeout: 45000 });
-    await open(); await mine('clean');
+    setSource(CLASS, 'vocab1'); await open(); await mine('clean');
     const get = async (f: string) => (await fetch(SITE + '/shorashim/revamp/' + f + '?t=' + Date.now())).json(), bank = await get('bank.json'), perakim = await get('perakim.json');
     const old = bank.entries.slice(0, 3).map((e: any) => e.id); await mine('master', old); await open();
     if (await s.locator('#v-pintro').isVisible()) {   // his first time: he starts at the beginning
@@ -66,7 +67,7 @@ test('guided home, Words I know, Dictionary, print cards; old progress stays', a
     let now = await mine('load'); mark.forEach((id: string) => expect(now.words[id].s, 'marking never masters').toBe('learning')); old.forEach((id: string) => expect(now.words[id], 'old progress as it was').toEqual(before.words[id])); expect(now.points).toEqual(before.points);
     await s.locator('#knowBack').click(); await expect(s.locator('#tally .review')).toHaveAttribute('data-n', '6'); await shot(s, 'home-6-to-review');
     // ---- the same in a perek, in the order of the perek
-    await s.locator('.tab[data-tab="perek"]').click(); await s.locator('#perakimBox [data-perek="23"]').click(); await expect(s.locator('#lvlTag')).toHaveText('Perek 23');
+    setSource(CLASS, 'c-perek23'); await open(); await expect(s.locator('#lvlTag')).toHaveText('Perek 23');
     await s.locator('#knowBtn').click(); expect(await s.locator('#knowBox .ktile').evaluateAll(l => l.map(x => (x as HTMLElement).dataset.id))).toEqual(perakim.perakim['23']); await fits(s, 'perek 23, Words I know'); await shot(s, 'perek-23-words-i-know'); await s.locator('#knowBack').click();
     // ---- Dictionary: nothing saved, sound only from its button
     now = await mine('load'); await s.evaluate(() => { (window as any).__said = []; document.addEventListener('sols-voice', (e: any) => { (window as any).__said.push(e.detail.text); }); });
@@ -75,7 +76,7 @@ test('guided home, Words I know, Dictionary, print cards; old progress stays', a
     expect(await s.evaluate(() => (window as any).__said)).toEqual([]); await s.locator('#dictBox .dictrow .say').first().click(); await expect.poll(() => s.evaluate(() => (window as any).__said.length)).toBe(1);
     await s.locator('#dictBack').click();
     // ---- print cards: the preview and the real pages
-    await s.locator('#printBtn').click(); await s.locator('#prNone').click(); await s.locator('#prWhat').selectOption('p23'); for (let i = 0; i < 11; i++) await s.locator('#prList .prword').nth(i).click();
+    await s.locator('#printBtn').click(); await s.locator('#prNone').click(); expect(await s.locator('#prWhat option').evaluateAll(l => l.map(x => (x as HTMLOptionElement).value)).then(v => v.filter(x => /^(p\d+|vocab1|booklet|perek)/.test(x))), 'only the perek of his class').toEqual(['p23']); await s.locator('#prWhat').selectOption('p23'); for (let i = 0; i < 11; i++) await s.locator('#prList .prword').nth(i).click();
     await expect(s.locator('#prCount')).toHaveText('11 cards, 2 sheets of paper'); await fits(s, 'Print cards'); await shot(s, 'print-cards-preview');
     await s.evaluate(() => { window.print = () => { (window as any).__printed = true; }; }); await s.locator('#prGo').click(); await expect.poll(() => s.evaluate(() => (window as any).__printed)).toBe(true);
     const pdf = await s.pdf({ preferCSSPageSize: true, printBackground: true, path: path.join(SHOTS, 'print-cards.pdf') }); expect((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, 'front, back, front, back').toBe(4); expect(pdf.toString('latin1')).toMatch(/MediaBox\s*\[\s*0 0 612 792\s*\]/);
@@ -87,7 +88,7 @@ test('guided home, Words I know, Dictionary, print cards; old progress stays', a
     for (const i of [0, 1]) { n += 1; await s.locator('#printArea .psheet').nth(i).screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + (i ? '-printed-back.png' : '-printed-front.png')) }); }
     await s.emulateMedia({ media: null }); await s.setViewportSize({ width: 1366, height: 768 });
     expect((await mine('load')).words, 'the Dictionary and Print cards save nothing').toEqual(now.words);
-    await s.locator('#prBack').click(); await s.locator('.tab[data-tab="vocab1"]').click(); await s.locator('#moreActs').click(); await expect(s.locator('#v-more')).toBeVisible(); await fits(s, 'More'); await shot(s, 'more'); await s.locator('#moreBack').click();
+    await s.locator('#prBack').click(); setSource(CLASS, 'vocab1'); await open(); await s.locator('#moreActs').click(); await expect(s.locator('#v-more')).toBeVisible(); await fits(s, 'More'); await shot(s, 'more'); await s.locator('#moreBack').click();
     // ---- Continue Learning: a word he did not mark
     await s.locator('#startBtn').click(); await expect(s.locator('#v-meet')).toBeVisible({ timeout: 30000 }); const he = (await s.locator('#meetHe').innerText()).trim();
     expect(bank.entries.filter((e: any) => mark.includes(e.id) || old.includes(e.id)).map((e: any) => e.he)).not.toContain(he); await shot(s, 'continue-learning-a-new-word');

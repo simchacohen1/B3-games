@@ -104,7 +104,7 @@ test('review cards first and one race over 5 words: what he sees and what is sav
     await expect(s.locator('#cdMain')).toBeVisible({ timeout: 10000 });
     await expect.poll(async () => (await mine('points')) - p0, { timeout: 15000 }).toBe(5 * 3 + 1);
     const w1 = await mine('words'); expect(w1[six[0]].s, 'one miss: still mastered').toBe('mastered'); expect(w1[six[0]].wrong.match).toBe(1); for (const id of six.slice(1)) expect(w1[id].right.match, id + ' once').toBe(1);
-    await s.locator('#cdSkip').click(); await expect(s.locator('#v-q, #v-intro, #v-meet').locator('visible=true').first()).toBeVisible(); await s.locator('a.back').first().click();
+    await expect(s.locator('#v-cards')).not.toContainText('New words'); await s.locator('#cdStop').click(); await expect(s.locator('#v-home')).toBeVisible();   // no way past the review (owner 2026-12-28)
 
     // ---- one race over 5 words
     await mine('clean'); await mine('start'); await mine('learn', ids.slice(0, 12)); await open();
