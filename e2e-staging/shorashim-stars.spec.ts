@@ -23,8 +23,7 @@ const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ pat
 
 test('a boy keeps his stars and rewards: reload, every source, the word check, and an old tab left open', async ({ browser }) => {
   test.setTimeout(10 * 60 * 1000);
-  try { tempClass('delete', 'TEST-SHORASHIM-STARS'); } catch (_) { /* nothing left over */ }
-  const C = tempClass('create', '--name', 'shorashim-stars', '--student', A, '--teacher', teacherAccount.uid);
+  const C = tempClass('create', '--name', 'shorashim-stars-' + Date.now().toString(36),   /* a new name each time: a boy's profile stays behind when a class is deleted, and this needs a boy with no level yet */ '--student', A, '--teacher', teacherAccount.uid);
   const [c1, c2] = await Promise.all([1, 2].map(() => browser.newContext({ viewport: VIEW }))), a = await c1.newPage(), t = await c2.newPage();
   for (const p of [a, t]) { p.setDefaultTimeout(45000); p.on('dialog', d => d.accept().catch(() => undefined)); }
   const bank = JSON.parse(fs.readFileSync('shorashim/revamp/bank.json', 'utf8')), ids: string[] = bank.entries.slice(0, 20).map((e: any) => e.id), LIST = 'c-starlist' + Date.now().toString(36).slice(-5);
@@ -57,7 +56,7 @@ test('a boy keeps his stars and rewards: reload, every source, the word check, a
 
     // ---- a boy who never had a level: he is on the booklet, then his teacher chooses the regular path
     setSource(C, 'booklet'); await load(); await shows(a, HAD, 'booklet');
-    setSource(C, 'vocab1'); await load(); console.log('BOY WITH NO LEVEL SEES: ' + (await a.locator('#v-pintro').isVisible() ? 'word check' : 'home') + ', ' + await a.locator('#topPts').innerText()); await shows(a, HAD, 'the first screen on the regular path'); await shot(a, 'no-level-yet-first-screen');
+    setSource(C, 'vocab1'); await load(); await expect(a.locator('#v-pintro'), 'a boy with no level gets the word check').toBeVisible(); console.log('BOY WITH NO LEVEL SEES: ' + (await a.locator('#v-pintro').isVisible() ? 'word check' : 'home') + ', ' + await a.locator('#topPts').innerText()); await shows(a, HAD, 'the first screen on the regular path'); await shot(a, 'no-level-yet-first-screen');
     expect.soft(await total(), 'saved, after that screen').toBe(HAD);
 
     // ---- reload, and every source the teacher can choose
