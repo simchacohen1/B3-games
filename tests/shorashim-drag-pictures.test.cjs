@@ -63,4 +63,10 @@ test('a new word: say it 3 times, one button, no mic and no checking', () => {
   assert.match(app, /'I said it 3 times ✓'/); assert.doesNotMatch(app + html, /getUserMedia|SpeechRecognition/);
   assert.match(app, /if \(batch\) r = null;/);
 });
-test('the level test never shows a picture on the Hebrew word', () => { assert.match(app, /const helpPic = \(id, act\) => \(st\.mode === 'place' \|\|/); });
+test('questions and games show the Hebrew alone; pictures are only beside the English, on every meaning or on none (owner 2026-12-28)', () => {
+  const games = read('games.js'); assert.doesNotMatch(app + games + read('style.css'), /\bhpic\b|hebPic|hepic/);
+  assert.match(app, /const hebChoice = c => `<div class="cw"><button type="button" class="choice he" data-id="\$\{esc\(c\.id\)\}" dir="rtl" lang="he">\$\{esc\(c\.label\)\}<\/button><\/div>`;/);
+  for (const id of ['speedPrompt', 'rvPrompt']) assert.match(app, new RegExp("\\$\\('" + id + "'\\)\\.innerHTML = '<span class=\"he\" dir=\"rtl\" lang=\"he\">' \\+ esc\\(ent\\(id\\)\\.he\\) \\+ '<\\/span>';"));
+  assert.match(app, /const boardPics = \(ids, act\) => \(!Pics \|\| ids\.some\(id => masters\(id, act\)\) \? null : Pics\.choicePics\(st\.pictures, ids\)\);/);
+  assert.equal((app.match(/helpPic\(/g) || []).length, 2, 'only the flashcard and the tracing sheet (beside its English)');
+});

@@ -354,7 +354,7 @@
     sp.cur = { id, q }; sp.locked = false;
     $('speedCount').textContent = 'Word ' + (sp.i + 1) + ' of ' + sp.ids.length;
     $('speedBar').style.width = Math.round(100 * sp.i / sp.ids.length) + '%';
-    $('speedPrompt').innerHTML = '<span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>' + hebPicHTML(id, 'heb_to_meaning');
+    $('speedPrompt').innerHTML = '<span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>';
     const pics = choicePics(q);
     $('speedChoices').innerHTML = q.choices.map(c => enChoice(c, pics)).join(''); markPics($('speedChoices'), pics);
     $('speedChoices').querySelectorAll('.choice').forEach(b => { b.onclick = () => speedAnswer(b.dataset.id); });
@@ -564,7 +564,7 @@
     const id = rv.ids[rv.i], q = Q.build({ bank: st.bank, words: st.words, id, activity: 'heb_to_meaning', rand: Math.random }), pics = choicePics(q);
     rv.cur = { id, q }; rv.locked = false;
     $('rvCount').textContent = (rv.i + 1) + ' of ' + rv.ids.length;
-    $('rvPrompt').innerHTML = '<span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>' + hebPicHTML(id, 'heb_to_meaning');
+    $('rvPrompt').innerHTML = '<span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>';
     $('rvChoices').innerHTML = q.choices.map(c => enChoice(c, pics)).join(''); markPics($('rvChoices'), pics);
     $('rvChoices').querySelectorAll('.choice').forEach(b => { b.onclick = () => reviewAnswer(b.dataset.id); });
     show('v-review'); reviewClock();
@@ -680,7 +680,7 @@
     const cd = st.cd; if (!cd) return; if (i >= ids.length) return checkOver();
     const id = ids[i], q = Q.build({ bank: st.bank, words: st.words, id, activity: 'heb_to_meaning', rand: Math.random }), pics = choicePics(q); let done = false;
     $('cdAsk').textContent = 'What does this word mean? ' + (i + 1) + ' of ' + ids.length; $('cdMsg').textContent = '';
-    $('cdBoard').innerHTML = '<div class="prompt"><span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>' + hebPicHTML(id, 'heb_to_meaning') + '</div><div class="choices">' + q.choices.map(c => enChoice(c, pics)).join('') + '</div>';
+    $('cdBoard').innerHTML = '<div class="prompt"><span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>' + '</div><div class="choices">' + q.choices.map(c => enChoice(c, pics)).join('') + '</div>';
     const box = $('cdBoard').querySelector('.choices'); markPics(box, pics);
     box.querySelectorAll('.choice').forEach(b => { b.onclick = () => {
       if (done || st.cd !== cd) return; done = true; const ok = b.dataset.id === q.answer;
@@ -691,12 +691,12 @@
   }
   /* 6 pairs, 12 mixed tiles: 6 Hebrew, and 6 English with the word's own picture and a 🔊. The first wrong tap on a word is its answer; he still finds its pair. */
   function checkPairs(ids) {
-    const cd = st.cd, miss = new Set(), left = new Set(ids); let sel = null;
+    const cd = st.cd, miss = new Set(), left = new Set(ids), pics = Pics ? Pics.choicePics(st.pictures, ids) : null; let sel = null;
     $('cdAsk').textContent = 'Match each Hebrew word to its meaning.';
     const tiles = E.shuffle(ids.map(id => ({ id, he: true })).concat(ids.map(id => ({ id, he: false }))), Math.random);
-    $('cdBoard').innerHTML = tiles.map(t => { const e = ent(t.id), pic = t.he ? '' : pictureOf(t.id);
+    $('cdBoard').innerHTML = tiles.map(t => { const e = ent(t.id);
       return t.he ? '<div class="cw"><button type="button" class="choice he' + (e.he.includes('/') ? ' longhe' : '') + '" data-id="' + esc(t.id) + '" dir="rtl" lang="he">' + esc(e.he).replace(/\//g, '/<wbr>') + '</button></div>'
-        : '<div class="cw hasSay"><button type="button" class="choice cdtile' + (e.en.length > 9 ? ' long' : '') + '" data-id="' + esc(t.id) + '">' + (pic ? Pics.choicePicHTML(pic) : '') + '<span class="ctext">' + esc(e.en).replace(/\//g, '/<wbr>') + '</span></button>' + say(e.en) + '</div>'; }).join('');
+        : '<div class="cw hasSay"><button type="button" class="choice cdtile' + (e.en.length > 9 ? ' long' : '') + '" data-id="' + esc(t.id) + '">' + enPic(pics, t.id) + '<span class="ctext">' + esc(e.en).replace(/\//g, '/<wbr>') + '</span></button>' + say(e.en) + '</div>'; }).join(''); markPics($('cdBoard'), pics);
     $('cdBoard').querySelectorAll('.choice').forEach(b => { b.onclick = () => {
       if (st.cd !== cd || b.classList.contains('done') || !left.size) return;
       const isHe = x => x.classList.contains('he');
@@ -776,29 +776,26 @@
 
   const Pics = window.ShorashimPics;
   const pictureOf = id => Pics ? Pics.approvedOf(st.pictures, id) : '';   // only an owner-approved picture; a word without one shows none
-  /* The picture on a Hebrew word (owner 2026-12-23): a help while the word is new, in every activity; gone for the question that would master it (engine
-     needsPicture), back after a miss. Never in the level test and never in the Shoresh mode. act = the activity the answer will be saved as. */
-  const helpPic = (id, act) => (st.mode === 'place' || (st.round && st.round.sh && !st.round.extra) || !E.needsPicture(st.words[id], act, E.gapSince(st.hist, id)) ? '' : pictureOf(id));
-  const hebPicHTML = (id, act) => { const u = Pics ? helpPic(id, act) : ''; return u ? Pics.choicePicHTML(u).replace('class="cpic', 'class="hpic cpic') : ''; };
-  /* Hebrew answers (he sees the English and picks the Hebrew): a picture on every one, or on none, so a lone picture never points at the right answer */
-  function hebPics(q) {
-    if (!Pics || !q || !helpPic(q.target, q.activity)) return null;
-    const pics = Pics.choicePics(st.pictures, q.choices.map(c => c.id)); if (!pics) return null;
-    return Object.keys(pics).reduce((o, id) => { o[id] = Pics.choicePicHTML(pics[id]).replace('class="cpic', 'class="hpic cpic'); return o; }, {});
-  }
-  // a picture that does not load leaves just the word; among Hebrew answers all of them go, so what is left never gives the answer away
-  document.addEventListener('error', ev => { const p = ev.target && ev.target.closest && ev.target.closest('.hpic'); if (!p) return; const set = p.closest('#choices, .choices.rc, #arena'); (set ? set.querySelectorAll('.hpic') : [p]).forEach(x => x.remove()); }, true);
+  /* Where a picture may be (owner 2026-12-28): beside the Hebrew only on the cards that TEACH a word (the new-word screen, the review flashcards, the flashcard game).
+     In every question and game the Hebrew stands alone, and pictures are only beside the English answers. act = the activity the answer will be saved as. */
+  const gapNow = id => E.gapSince(st.hist, id);
+  const helpPic = (id, act) => (st.mode === 'place' || (st.round && st.round.sh && !st.round.extra) || !E.needsPicture(st.words[id], act, gapNow(id)) ? '' : pictureOf(id));
+  // the one question that would make this word mastered has no pictures at all: he shows he knows it by himself
+  const masters = (id, act) => st.mode !== 'place' && E.statusOf(st.words[id]) !== 'mastered' && !E.needsPicture(st.words[id], act, gapNow(id));
+  /* the English side of a board (match, drag, memory flip): a picture on every meaning, or on none */
+  const boardPics = (ids, act) => (!Pics || ids.some(id => masters(id, act)) ? null : Pics.choicePics(st.pictures, ids));
+  const enPic = (pics, id) => (pics && pics[id] ? Pics.choicePicHTML(pics[id]) : '');
   // the Dictionary and the printed cards: a picture whose file is gone leaves just the word, never a broken-picture box
   const dropPic = img => { const box = img && img.closest && img.closest('.ppic, .dictrow .wpic'); if (!box) return; if (box.classList.contains('ppic')) { box.closest('.pc').classList.add('nopic'); box.remove(); } else { box.classList.add('none'); box.textContent = ''; } };
   document.addEventListener('error', ev => dropPic(ev.target), true);
   const flashData = (id, buttons) => { const e = ent(id); return { he: e.he, en: e.en, deco: st.deco[id] || '', pic: helpPic(id, 'flash'), onDeco: url => { st.deco[id] = url; }, buttons }; };
-  const gameCtx = onDone => ({ say, onDone, B, heb: id => hebPicHTML(id, st.act), hebPics, points: () => st.pointsTotal, choicePics, enChoice, markPics });
+  const gameCtx = onDone => ({ say, onDone, B, boardPics: ids => boardPics(ids, st.act), enPic, points: () => st.pointsTotal, choicePics, enChoice, markPics });
 
   /* Pictures on the English answers (owner 2026-12-20): in every Hebrew-to-English multiple choice (word check, rounds, word race, speed run)
      each answer shows the approved picture of ITS OWN word beside the meaning, all the same size, with its own 🔊 that only speaks (never answers).
      All or nothing: one answer without an approved picture, or one picture that does not load, and the whole question shows none,
      so a picture can never give the answer away. The English and the 🔊 always stay. Nothing about the words asked or the scoring changes. */
-  function choicePics(q) { if (q && q.type === 'heb_to_meaning' && helpPic(q.target, q.activity)) return null;   // the picture is on the Hebrew word: the same picture on its answer would leave nothing to read
+  function choicePics(q) { if (q && q.type === 'heb_to_meaning' && masters(q.target, q.activity)) return null;   // the question that would master the word
     return Pics && q && q.type === 'heb_to_meaning' && Array.isArray(q.choices) ? Pics.choicePics(st.pictures, q.choices.map(c => c.id)) : null; }
   function enChoice(c, pics) {
     const pic = pics && pics[c.id] ? Pics.choicePicHTML(pics[c.id]) : '';
@@ -838,9 +835,9 @@
     meet(item, r, () => { item.shown = true; introCounted(item); next(); }, { pos: pos + 1, of: batch.length, last });
   }
 
-  const hebrewPrompt = q => q.prompt.he ? `<span class="he" dir="rtl" lang="he">${esc(q.prompt.he)}</span>${hebPicHTML(q.target, q.activity)}` : `<span class="en">${esc(q.prompt.en)}</span><button type="button" class="btn ghost speak" id="again" data-say="${esc(q.prompt.en)}" aria-label="Hear ${esc(q.prompt.en)}">🔊 Hear it</button>`;
-  const hebChoice = (c, hp) => `<div class="cw"><button type="button" class="choice he${hp && hp[c.id] ? ' hepic' : ''}" data-id="${esc(c.id)}" dir="rtl" lang="he">${esc(c.label)}${(hp && hp[c.id]) || ''}</button></div>`;   // a Hebrew answer: no 🔊; pictures only while the word is new
-  const choiceHTML = (q, pics) => { const hp = q.type !== 'heb_to_meaning' ? hebPics(q) : null; return q.choices.map(c => q.type !== 'heb_to_meaning' ? hebChoice(c, hp) : enChoice(c, pics)).join(''); };
+  const hebrewPrompt = q => q.prompt.he ? `<span class="he" dir="rtl" lang="he">${esc(q.prompt.he)}</span>` : `<span class="en">${esc(q.prompt.en)}</span><button type="button" class="btn ghost speak" id="again" data-say="${esc(q.prompt.en)}" aria-label="Hear ${esc(q.prompt.en)}">🔊 Hear it</button>`;
+  const hebChoice = c => `<div class="cw"><button type="button" class="choice he" data-id="${esc(c.id)}" dir="rtl" lang="he">${esc(c.label)}</button></div>`;   // a Hebrew answer: only the word, no picture and no 🔊
+  const choiceHTML = (q, pics) => q.choices.map(c => q.type !== 'heb_to_meaning' ? hebChoice(c) : enChoice(c, pics)).join('');
   function showChoices(q, label) {
     st.q = q; st.act = q.activity; $('qText').textContent = label + q.text;
     const pics = choicePics(q);
@@ -907,7 +904,7 @@
     } else {   // flash, trace: practice (points and practice credit, never right or wrong)
       st.q = { type: game }; st.act = game; $('qText').textContent = meta.icon + ' ' + meta.name;
       const e = ent(item.id); board.classList.remove('hidden');
-      if (game === 'trace') st.stopGame = G.trace(board, { he: e.he, en: e.en, pic: hebPicHTML(item.id, 'trace') }, gameCtx(fin));
+      if (game === 'trace') st.stopGame = G.trace(board, { he: e.he, en: e.en, pic: enPic({ x: helpPic(item.id, 'trace') }, 'x') }, gameCtx(fin));
       else st.stopGame = G.flash(board, flashData(item.id, [{ label: 'I knew it ✓', cls: 'primary', res: { effort: true, points: 3 } }, { label: 'Still learning', cls: 'ghost', res: { effort: true, points: 3 } }]), gameCtx(fin));
     }
     $('v-q').dataset.game = game;   // for the browser tests
@@ -957,8 +954,9 @@
 
   function renderMatch(q) {
     const get = id => q.pairs.find(p => p.id === id);
-    $('matchHe').innerHTML = q.hebOrder.map(id => `<button type="button" class="choice he${hebPicHTML(id, 'match') ? ' hepic' : ''}" data-k="${esc(id)}" dir="rtl" lang="he">${esc(get(id).he)}${hebPicHTML(id, 'match')}</button>`).join('');
-    $('matchEn').innerHTML = q.enOrder.map(id => `<div class="cw hasSay"><button type="button" class="choice" data-k="${esc(id)}">${esc(get(id).en)}</button>${say(get(id).en)}</div>`).join('');
+    $('matchHe').innerHTML = q.hebOrder.map(id => `<button type="button" class="choice he" data-k="${esc(id)}" dir="rtl" lang="he">${esc(get(id).he)}</button>`).join('');
+    const pics = boardPics(q.enOrder, 'match');
+    $('matchEn').innerHTML = q.enOrder.map(id => `<div class="cw hasSay"><button type="button" class="choice${pics ? ' withpic' : ''}" data-k="${esc(id)}">${enPic(pics, id)}<span class="ctext">${esc(get(id).en)}</span></button>${say(get(id).en)}</div>`).join(''); markPics($('matchEn'), pics);
     let sel = null, left = q.pairs.length, wrong = false; const missed = new Set();
     const all = () => $('matchBoard').querySelectorAll('.choice');
     all().forEach(b => b.onclick = () => {

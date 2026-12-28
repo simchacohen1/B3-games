@@ -661,9 +661,9 @@ const place = async (page: Page, id: string, slotId: string) => {
 for (const pics of [true, false]) test('drag and drop ' + (pics ? 'with' : 'without') + ' pictures: fits every window, a wrong drop goes back and is a miss for that word, 5 right ones finish it', async ({ context, page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize(FIT[0]); await setUp(page, context, 'drag', { pics }); await toGame(page, 'drag', FIT[0]);
-  for (const size of FIT) { await page.setViewportSize(size); await page.waitForTimeout(400); const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `drag-${pics ? 'pics' : 'plain'}-${size.width}x${size.height}.png`) }); expect.soft(bad, `drag ${size.width}x${size.height}: ` + bad.join(' | ')).toEqual([]); expect.soft(await page.locator('.ddword').evaluateAll(els => Math.min(...els.map(e => Math.min(e.getBoundingClientRect().height, e.getBoundingClientRect().width)))), 'big enough to grab').toBeGreaterThanOrEqual(56); }
+  for (const size of FIT) { await page.setViewportSize(size); await page.waitForTimeout(400); const bad = await problems(page); const dragShot = await page.screenshot({ path: path.join(SHOTS, `drag-${pics ? 'pics' : 'plain'}-${size.width}x${size.height}.png`) }); if (pics) await test.info().attach('drag-' + size.width, { body: dragShot, contentType: 'image/png' }); expect.soft(bad, `drag ${size.width}x${size.height}: ` + bad.join(' | ')).toEqual([]); expect.soft(await page.locator('.ddword').evaluateAll(els => Math.min(...els.map(e => Math.min(e.getBoundingClientRect().height, e.getBoundingClientRect().width)))), 'big enough to grab').toBeGreaterThanOrEqual(56); }
   await page.setViewportSize(FIT[0]); await page.waitForTimeout(300);
-  expect(await page.locator('.ddword .hpic').count()).toBe(pics ? 5 : 0);
+  await expect(page.locator('.ddslot .cpic'), 'a picture by every meaning, or none').toHaveCount(pics ? 5 : 0); await expect(page.locator('.ddword .cpic, .ddword img'), 'the Hebrew stands alone').toHaveCount(0);
   const ids = await page.locator('.ddword').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.id!)); expect(ids.length).toBe(5);
   await place(page, ids[0], ids[1]); await expect(page.locator('.tfmsg')).toContainText('Not that one'); await page.waitForTimeout(700);
   await expect(page.locator(`.ddword[data-id="${ids[0]}"]`)).toBeVisible(); await expect(page.locator('.ddslot.ok')).toHaveCount(0);
@@ -685,7 +685,7 @@ test('drag and drop with a finger', async ({ browser }) => {
   await expect(page.locator(`.ddslot[data-id="${id}"].ok`)).toBeVisible(); await context.close();
 });
 const learning = (sp: number, right: Record<string, number>) => ({ s: 'learning', right, wrong: {}, rightDays: ['2026-12-01'], recheck: 0, sp, due: '2020-01-01', gap: 1, recent: [1], first: '2020-01-01', last: '2020-01-01', lastAct: '', m: 0, src: 'new' });
-for (const game of ['mc', 'mc2', 'match', 'race', 'shoot', 'whack', 'catch', 'truefalse', 'flash', 'trace', 'memory']) test('the picture on a new word in ' + game + ', and none in its last round', async ({ context, page }) => {
+for (const game of ['mc', 'mc2', 'match', 'race', 'shoot', 'whack', 'catch', 'truefalse', 'flash', 'trace', 'memory']) test('pictures in ' + game + ': never on the Hebrew, beside the English while the word is new, none in its last round', async ({ context, page }) => {
   test.setTimeout(90_000);
   const ids = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')).levels.slice(0, game === 'match' || game === 'memory' ? 999 : 2).flatMap((l: any) => l.ids);   // memory may add a word from further on: a new word rightly has its picture, so all of them are set
   for (const last of [false, true]) {
@@ -693,12 +693,13 @@ for (const game of ['mc', 'mc2', 'match', 'race', 'shoot', 'whack', 'catch', 'tr
     // last round: a right answer now would master the word (2 steps done, 2 kinds of question)
     await setUp(p, context, game, { pics: true, words: Object.fromEntries(ids.map((id: string) => [id, last ? learning(2, { heb_to_meaning: 1, meaning_to_heb: 1 }) : learning(0, {})])) });
     await toGame(p, game, FIT[1]); await p.waitForTimeout(game === 'trace' ? 2300 : 900);
-    // memory flip: count at the moment a Hebrew card is face up (two cards that do not match turn back by themselves)
-    const up = game !== 'memory' ? -1 : await p.evaluate(async () => { for (let i = 0; i < 40; i++) { const h = document.querySelector('.mc.up.he'); if (h) return h.querySelectorAll('.hpic').length; const d = Array.from(document.querySelectorAll('.mc.down')) as HTMLElement[]; d[i % d.length]?.click(); await new Promise(r => setTimeout(r, 250)); } return -2; });
-    expect(up, 'a Hebrew card was turned over').not.toBe(-2);
-    await p.screenshot({ path: path.join(SHOTS, `picture-${game}-${last ? 'last-round-none' : 'new'}.png`) });
-    const n = up >= 0 ? up : await p.locator('#v-q .hpic, #fcPic:not(.hidden)').count();
-    if (last) expect(n, game + ': no picture in the last round').toBe(0); else expect(n, game + ': picture while new').toBeGreaterThan(0);
+    // memory flip: count at the moment an English card is face up (two cards that do not match turn back by themselves)
+    const up = game !== 'memory' ? -1 : await p.evaluate(async () => { for (let i = 0; i < 40; i++) { const h = document.querySelector('.mc.up:not(.he)'); if (h) return h.querySelectorAll('.cpic').length; const d = Array.from(document.querySelectorAll('.mc.down')) as HTMLElement[]; d[i % d.length]?.click(); await new Promise(r => setTimeout(r, 250)); } return -2; });
+    expect(up, 'an English card was turned over').not.toBe(-2);
+    const pictureShot = await p.screenshot({ path: path.join(SHOTS, `picture-${game}-${last ? 'last-round-none' : 'new'}.png`) }); if (!last) await test.info().attach('picture-' + game, { body: pictureShot, contentType: 'image/png' });
+    const n = up >= 0 ? up : await p.locator('#v-q .cpic:visible, #fcPic:not(.hidden)').count(), englishSide = ['mc', 'match', 'flash', 'trace', 'memory'].includes(game) || (game === 'race' && await p.locator('.rcword .he').count() > 0);
+    expect(await p.locator('#v-q .he .cpic, #v-q .he img, #v-q .he + .cpic').count(), game + ': the Hebrew stands alone').toBe(0);
+    if (last || !englishSide) expect(n, game + ': no picture').toBe(0); else expect(n, game + ': pictures beside the English while the word is new').toBeGreaterThan(0);
     const bad = await problems(p); expect.soft(bad, game + ' ' + last + ': ' + bad.join(' | ')).toEqual([]);
   }
 });
