@@ -68,9 +68,7 @@
 .boards-tiles-card button:first-child{width:100%;min-height:52px;font-size:17px;font-weight:800}
 .boards-tiles-count,.boards-tiles-note{margin:0;color:#475569;font-size:14px;font-weight:650}
 .boards-tiles-note:empty{display:none}
-.boards-tiles-words{display:grid;direction:rtl;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 12px;max-height:clamp(110px,calc(100vh - 560px),230px);overflow:auto}
-/* While words are checked, the rows that do not belong to it step aside, so all the words fit. */
-:is(.boards-tiles-row,strong):has(~.boards-tiles-activities>.boards-tiles-editor:not([hidden])){display:none}
+.boards-tiles-words{display:grid;direction:rtl;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 12px;max-height:230px;overflow:auto}
 .boards-tiles-word{display:grid;grid-template-columns:minmax(64px,auto) minmax(0,1fr);align-items:center;gap:6px;font-size:20px}
 .boards-tiles-word input{width:100%;box-sizing:border-box;padding:4px 6px;font-size:14px;border:1px solid #94a3b8;border-radius:7px}
 .boards-tiles-own{display:grid;grid-template-columns:1fr 1.6fr 1.4fr;gap:10px}

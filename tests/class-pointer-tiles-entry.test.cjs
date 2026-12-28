@@ -10,6 +10,7 @@ test('My Whiteboard has its own Hebrew tiles button, only there, and it only ope
   const d=read('teacher-dashboard.js');
   assert.match(d,/tilesBtn\.addEventListener\('click',\(\)=>window\.ClassPointerBoards\?\.pickWords\?\.\(\)\)/);
   assert.match(read('teacher-dashboard.css'),/body:has\(#boardsView:not\(\[hidden\]\)\) \.cp-tiles-btn\{display:none\}/,'never beside the Student Whiteboards button');
+  assert.doesNotMatch(read('student-boards.css'),/:has\(~\.boards-tiles-activities/,'teacher-only rules stay off the students’ pages');
   assert.match(d,/tilesBtn\.hidden=!onTeach\|\|!window\.ClassPointerBoards\?\.pickWords/);
 });
 
