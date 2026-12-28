@@ -83,7 +83,7 @@ test('days saved in the older Student Rewards class show in Daily points and Att
   const shown = (await row('points', 'Leibel').locator('td').allInnerTexts()).map(t => Number((t.match(/-?\d+/) || ['0'])[0]));
   expect(shown[0]).toBe(shown.slice(1).reduce((a, b) => a + b, 0));
   await expect(row('points', 'Meir').locator('td').last()).toHaveText('—');
-  await expect(row('points', 'Meir').locator('td').first()).toHaveText('—5 days not recorded');
+  await expect(row('points', 'Meir').locator('td').first()).toHaveText('— · 5 days not recorded');
   await expect(grid('points').locator('caption')).toContainText('no school, or not filled in');
   await shot(page, '1-daily-points-last-week');
   await status('problems');
@@ -101,11 +101,11 @@ test('days saved in the older Student Rewards class show in Daily points and Att
   await expect(rows('attendance')).toHaveCount(12);
   for (const n of ['Hillel', 'Itche']) {
     await expect(row('attendance', n).locator('td').last(), n + ': not recorded, not present').toHaveText('—');
-    await expect(row('attendance', n).locator('td').first(), n + ': 0 absences recorded, 1 day missing').toHaveText('01 day not recorded');
+    await expect(row('attendance', n).locator('td').first(), n + ': 0 absences recorded, 1 day missing').toHaveText('0 · 1 day not recorded');
     await expect(row('attendance', n).locator('td.rg-ok')).toHaveCount(LAST.length - 1);
   }
   await expect(row('attendance', 'Gershon').locator('td').last()).toHaveText('✓');
-  await expect(row('attendance', 'Meir').locator('td').first()).toHaveText('—5 days not recorded');
+  await expect(row('attendance', 'Meir').locator('td').first()).toHaveText('— · 5 days not recorded');
   await shot(page, '4-attendance-last-week');
   await time('week');
   await expect(grid('attendance').locator('thead th')).toHaveCount(2 + THIS.length);

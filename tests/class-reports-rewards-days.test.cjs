@@ -95,7 +95,7 @@ function draw(tool, saved, problems) {
   const R = { tool, filters: () => ({ classId: 'x', roster: {}, problems: !!problems }), inDay: () => true, inClass: () => true, sameName: () => true, keep: () => true, shortDay: d => d, text: () => '', emptyText: () => 'No problems here' };
   const html = new Function('window', 'state', 'esc', src + ';return reportGrid()')({ B3Report: R, B3RewardsClassDays: D }, { root }, String);
   assert.equal(JSON.stringify(root), before, 'nothing saved is changed');
-  const words = h => h.replace(/<small[^>]*>/g, ' | ').replace(/<[^>]*>/g, '');
+  const words = h => h.replace(/<small[^>]*> · /g, ' | ').replace(/<[^>]*>/g, '');
   const rows = Object.fromEntries([...html.matchAll(/<tr><th scope="row">(.*?)<\/th>(.*?)<\/tr>/g)].map(m => [m[1], [...m[2].matchAll(/<td([^>]*)>(.*?)<\/td>/g)].map(c => words(c[2]) + (/rg-bad/.test(c[1]) ? ' !' : ''))]));
   return { html, rows, note: (html.match(/<caption[^>]*>(.*?)<\/caption>/) || [])[1] || '' };
 }
@@ -132,6 +132,7 @@ test('only problems: a saved absence or saved points of 0 or less; days not reco
   for (const g of [p, a]) assert.match(g.note, /Not listed: 2 boys have no recorded problem, but some days not recorded/);
   assert.match(draw('points', { good: saved.good, gap: saved.gap }, true).html, /No problems were recorded, but 1 boy has days with nothing recorded, so this is not certain/);
   assert.match(draw('points', { good: saved.good }, true).html, /No problems here/);
+  assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '../class-reports/core.js'), 'utf8'), /id: 'points'.*problems: 'absent, or 0 points or less saved'/, 'the line above the grid says the same rule');
 });
 test('the history and the CSV keep a minus as saved', () => {
   assert.deepEqual(D.savedDays(one({ status: 'present' }, { points: -3 }), 'avi', X), [{ date: DAY, status: 'present', points: -3 }]);
