@@ -1,7 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { A, READY, fits, openClass, shooter } from './shorashim-live-common';
 // Shorashim live game "Matching" (issue 1603): the same pairs for everyone, a wrong try is tried again, a refresh keeps his pairs, the first to finish is first.
-test.skip(!READY, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+/* named here because staging-ci-run.cjs sets only the settings that the spec file itself names; the shared helpers read them */
+const CI_SETS = [process.env.FTT_SHORASHIM_PREVIEW, process.env.FTT_SHORASHIM_SHOTS];
+test.skip(!READY || !CI_SETS[0], 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
 const shot = shooter('shorashim-live-match-shots');
 
 test('a teacher runs Matching for two boys', async ({ browser }) => {
