@@ -829,7 +829,8 @@ body.teacher :is(.tswitch,.tlist,.tmissed){padding:10px 14px}body.teacher .tlink
 /* the teacher clicks a boy (or one of his numbers): his own words (teacher-words.js) */
 .wlink{background:none;border:0;padding:2px 4px;margin:-2px -4px;font:inherit;color:#1d4ed8;text-align:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px;border-radius:6px}.wlink:hover{background:#eff6ff}
 #boys .noread{color:#b91c1c;font-weight:600}
-.mbox.wordsbox{width:min(960px,100%);height:calc(100vh - 80px);grid-template-rows:auto minmax(0,1fr)}
+#wordsModal{padding-top:80px}
+.mbox.wordsbox{width:min(960px,100%);height:calc(100vh - 96px);grid-template-rows:auto minmax(0,1fr)}
 .wdtop{display:flex;justify-content:space-between;align-items:center;gap:12px}.wdtop h2{overflow-wrap:anywhere}
 #wdBody{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:8px;min-height:0}#wdBody.hidden{display:none}
 .wdbar,#wdFilters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.wdbar{justify-content:space-between}#wdScopes{justify-content:flex-start}

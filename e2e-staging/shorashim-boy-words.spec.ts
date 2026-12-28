@@ -35,6 +35,7 @@ test("a teacher opens one boy's words: numbers, filters, search, another source,
   const fits = async (what: string) => { for (const z of [{ width: 1093, height: 614 }, { width: 1280, height: 720 }, VIEW]) { await t.setViewportSize(z); const bad = await t.evaluate(() => {
     const out: string[] = [], els = Array.from(document.querySelectorAll('.wordsbox h2, .wordsbox button:not(.hidden), .wordsbox input, #wdNote, #wdRows')).filter(e => (e as HTMLElement).offsetParent), nm = (e: Element) => e.id || e.textContent;
     els.forEach((p, i) => { const r = p.getBoundingClientRect(); if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push('OUTSIDE ' + nm(p)); els.slice(i + 1).forEach(q => { const s = q.getBoundingClientRect(); if (Math.min(r.right, s.right) - Math.max(r.left, s.left) > 1 && Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 1) out.push('OVERLAP ' + nm(p) + ' / ' + nm(q)); }); });
+    const strip = document.getElementById('fttTeacherQuickStrip'); if (strip && strip.offsetParent !== null && strip.getBoundingClientRect().bottom > document.querySelector('.wordsbox')!.getBoundingClientRect().top + 1) out.push('UNDER THE TEACHER BAR ' + strip.getBoundingClientRect().bottom);
     document.querySelectorAll('#wdRows li').forEach(e => { if (e.scrollWidth > e.clientWidth + 1) out.push('CUT OFF ' + e.textContent); }); if (document.documentElement.scrollHeight > innerHeight + 1) out.push('PAGE SCROLLS'); return out; }); expect.soft(bad, what + ' ' + z.width).toEqual([]); } };
   try {
     setSource(C, 'vocab1');
