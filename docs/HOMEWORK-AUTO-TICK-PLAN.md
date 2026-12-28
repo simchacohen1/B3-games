@@ -29,6 +29,19 @@ It never un-ticks anything. A part the teacher un-ticked comes back only with wo
 stored as such (`itemsAuto`). Teacher grading (points, mistakes, redo) stays separate and is not touched. Until a part is
 finished, the boy sees exactly what is left (for example "Still to do: Reading 2/3").
 
+Safety details (review on #1576):
+
+- **No tick without a fresh measurement.** If the teacher un-ticks a part, or changes its pesukim, skills, start date or who it is
+  for, while the server is checking, that check cannot tick it. The boy is asked to try again, and the next check measures afresh.
+  This also covers a part that was ticked when the check started (so nothing was measured) and un-ticked before the save.
+- **Work saved without a class** (older recordings, older practice tries) counts only when his membership list shows exactly
+  this one class. A boy in two classes, or one whose classes cannot be read, gets no automatic tick from it. The teacher can still
+  tick by hand. New practice tries record the class he signed in to.
+- **Only the boy's own send counts.** A grade the teacher enters after hearing him, or a recording the teacher attaches for him
+  (queued in #1589: "Heard by teacher", "Uploaded by teacher"), is not his submission and never ticks homework by itself. Such
+  records must carry `source` (anything other than `student`) or `enteredBy` / `uploadedBy`, and the homework server skips them.
+  Whether a teacher grade should also tick homework is a separate decision for the owner, to be made in #1589.
+
 ## Tool by tool
 
 | Part | Saved work the server can trust | What is needed | Order |

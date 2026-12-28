@@ -157,22 +157,24 @@ function untickedParts(def, rec) {
 }
 // Work counts from when the homework was given; a part the teacher un-ticked counts only work saved after that.
 const sinceFor = (def, rec, item) => Math.max(Number(def.assignedAt ?? def.createdAt) || 0, Number(rec?.itemsUnmarked?.[item.id]) || 0);
-// How many classes the boy is in (his membership list, the same one sign-in uses). Older work saved without a class counts only
-// for a boy in one class, so a boy in two classes is never credited twice for it.
-async function classCountOf(store, sid) {
+// His only class, from his membership list (the same one sign-in uses), or null when that list is missing, empty or names more
+// than one class. Older work saved without a class counts only when this is exactly the homework's class: a boy in two classes is
+// never credited twice for it, and a boy whose classes cannot be read gets no automatic tick from it (the teacher can still tick).
+async function soleClassOf(store, sid) {
   const m = (await store.get('b3Games/students/' + sid + '/memberships')) || {};
-  return new Set(Object.values(m).filter(x => x && x.active !== false && x.workspaceId === WS && key(x.classId)).map(x => x.classId)).size || 1;
+  const ids = new Set(Object.values(m).filter(x => x && x.active !== false && x.workspaceId === WS && key(x.classId)).map(x => x.classId));
+  return ids.size === 1 ? [...ids][0] : null;
 }
 // The boy's sent recordings first (small, written only by the server); his practice tries only when they are still needed.
 // Each result keeps the cut-off ("since") it was measured with, so the save can refuse it if the teacher un-ticked since.
 function toolEvidence(store, sid, now) {
-  const ev = { submissions: null, attempts: null, classCount: null };
+  const ev = { submissions: null, attempts: null, soleClass: undefined };
   return {
     async measure(def, rec, item, classId) {
       if (ev.submissions === null) ev.submissions = (await store.get('posukPractice/submissions/' + sid)) || {};
-      if (ev.classCount === null) ev.classCount = await classCountOf(store, sid);
+      if (ev.soleClass === undefined) ev.soleClass = await soleClassOf(store, sid);
       const since = sinceFor(def, rec, item);
-      const args = { item, since, now, classId, classCount: ev.classCount, submissions: ev.submissions, attempts: ev.attempts };
+      const args = { item, since, now, classId, soleClass: ev.soleClass, submissions: ev.submissions, attempts: ev.attempts };
       let r = TE.posukProgress(args);
       if (!r.complete && ev.attempts === null) { ev.attempts = (await store.get('posukPractice/attempts/' + sid)) || {}; r = TE.posukProgress({ ...args, attempts: ev.attempts }); }
       return { ...r, since };
@@ -843,8 +845,9 @@ async function studentDo(store, body, now, ip, newId) {
       before = cur; stale = false; autoTick = false;
       const itemsDone = { ...(rec.itemsDone || {}) }, itemsAuto = { ...(rec.itemsAuto || {}) };
       if (!itemsDone[item.id]) {
-        // The teacher un-ticked it after the measurement: that measurement no longer counts.
-        if (measured && sinceFor(def, rec, item) > measured.since) { stale = true; return undefined; }
+        // A part the site can see is never ticked without a measurement: it was ticked when we looked (so nothing was measured)
+        // and the teacher un-ticked it since, or the teacher un-ticked it after the measurement. Either way: ask him to try again.
+        if (TE.tracked(item) && (!measured || sinceFor(def, rec, item) > measured.since)) { stale = true; return undefined; }
         itemsDone[item.id] = now;
         if (measured) { itemsAuto[item.id] = now; autoTick = true; }
       }

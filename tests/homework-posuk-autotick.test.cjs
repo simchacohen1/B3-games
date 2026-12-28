@@ -213,6 +213,76 @@ for (const [name, api, auth] of [['live', live, T], ['staging', staging, TS]]) {
     assert.equal(recOf(store, id).itemsDone?.[itemId], undefined);
   });
 
+  // Review 8135613993: itemDone found the part already ticked (so it measured nothing), then the teacher un-ticked it before the
+  // save. The save must not tick it again with no evidence: it asks him to try again, and the retry measures afresh.
+  test(name + ': itemDone that saw the part ticked, then the teacher un-ticks before the save, does not re-tick it without work', async () => {
+    const { store, id } = await setup([posuk(1, 1), { type: 'other', details: {}, note: 'Ask a parent' }]);
+    await list(store);
+    const itemId = defOf(store, id).items[0].id;
+    await api.homeworkApi(store, auth, { action: 'markDone', classId: 'et', assignmentId: id, studentId: 's1', itemId, done: true }, 5500, newId);
+    assert.ok(recOf(store, id).itemsDone[itemId], 'ticked by the teacher at first');
+    raceBefore(store, () => api.homeworkApi(store, auth, { action: 'markDone', classId: 'et', assignmentId: id, studentId: 's1', itemId, done: false }, 6050, newId));
+    await assert.rejects(api.homeworkApi(store, {}, { action: 'itemDone', assignmentId: id, itemId, ...S1 }, 6100, newId), /try again/i);
+    assert.equal(recOf(store, id).itemsDone?.[itemId], undefined, 'the un-tick wins; no tick without saved work');
+    assert.equal(recOf(store, id).itemsAuto?.[itemId], undefined);
+    // The retry measures: no work yet, so still not done; work sent after the un-tick then ticks it.
+    await assert.rejects(api.homeworkApi(store, {}, { action: 'itemDone', assignmentId: id, itemId, ...S1 }, 6200, newId), /Not finished yet: Reading 0\/1/);
+    addSent(store, sent(1, 1, 6300));
+    const r = await api.homeworkApi(store, {}, { action: 'itemDone', assignmentId: id, itemId, ...S1 }, 6400, newId);
+    assert.ok(r.itemsDone[itemId]);
+  });
+
+  test(name + ': itemDone on a part still ticked changes nothing and is not an error', async () => {
+    const { store, id } = await setup([posuk(1, 1), { type: 'other', details: {}, note: 'Ask a parent' }]);
+    addSent(store, sent(1, 1, 2000));
+    const a = (await list(store)).find(x => x.id === id);
+    const itemId = a.items[0].id, at = recOf(store, id).itemsDone[itemId];
+    const r = await api.homeworkApi(store, {}, { action: 'itemDone', assignmentId: id, itemId, ...S1 }, 6100, newId);
+    assert.equal(r.itemsDone[itemId], at, 'tick time unchanged');
+  });
+
+  // Review 8135613993: when his classes cannot be read, older work without a class must not count (fail closed). The homework
+  // server already refuses him unless his membership list shows this class, so nothing is measured or ticked at all.
+  for (const [what, memberships] of [['missing', undefined], ['empty', {}], ['inactive only', { m: { workspaceId: 'b3-2026', classId: 'et', active: false } }],
+    ['another year only', { m: { workspaceId: 'b3-2025', classId: 'et' } }], ['only another class', { m: { workspaceId: 'b3-2026', classId: 'wt' } }]]) {
+    test(name + ': his membership list is ' + what + ': no automatic tick from any work; the teacher can still tick', async () => {
+      const { store, id } = await setup([posuk(1, 1)]);
+      if (memberships === undefined) delete store.data.b3Games.students.s1.memberships; else store.data.b3Games.students.s1.memberships = memberships;
+      addSent(store, sent(1, 1, 2000, { classId: undefined }));
+      addSent(store, sent(1, 1, 2001));
+      await assert.rejects(list(store));
+      await assert.rejects(api.homeworkApi(store, {}, { action: 'syncTools', ...S1 }, 6000, newId));
+      const itemId = defOf(store, id).items[0].id;
+      await assert.rejects(api.homeworkApi(store, {}, { action: 'itemDone', assignmentId: id, itemId, ...S1 }, 6000, newId));
+      const untouched = recOf(store, id);
+      assert.deepEqual([untouched.status, untouched.itemsDone || {}, untouched.itemsAuto || {}], ['assigned', {}, {}], 'nothing ticked');
+      await api.homeworkApi(store, auth, { action: 'markDone', classId: 'et', assignmentId: id, studentId: 's1', itemId, done: true }, 6100, newId);
+      assert.ok(recOf(store, id).itemsDone[itemId], 'manual teacher tick still works');
+      assert.equal(recOf(store, id).itemsAuto?.[itemId], undefined, 'and is not marked as automatic');
+    });
+  }
+
+  test(name + ': this class plus an inactive or other-year entry still counts as one class for older work', async () => {
+    const { store, id } = await setup([posuk(1, 1)]);
+    Object.assign(store.data.b3Games.students.s1.memberships, { old: { workspaceId: 'b3-2025', classId: 'wt' }, gone: { workspaceId: 'b3-2026', classId: 'wt', active: false } });
+    addSent(store, sent(1, 1, 2000, { classId: undefined }));
+    assert.equal((await list(store)).find(x => x.id === id).status, 'approved');
+  });
+
+  // #1589 (queued): a grade a teacher enters ("Heard by teacher") or a recording a teacher attaches is not the boy's submission.
+  test(name + ': a teacher-entered grade or teacher-attached recording never ticks homework by itself', async () => {
+    const { store, id } = await setup([posuk(1, 1)]);
+    addSent(store, sent(1, 1, 2000, { id: 'h1', source: 'teacher_heard' }));
+    addSent(store, sent(1, 1, 2001, { id: 'h2', source: 'teacher_upload' }));
+    addSent(store, sent(1, 1, 2002, { id: 'h3', enteredBy: 't1' }));
+    addSent(store, sent(1, 1, 2003, { id: 'h4', uploadedBy: 't1' }));
+    const a = (await list(store)).find(x => x.id === id);
+    assert.notEqual(a.status, 'approved');
+    assert.equal(Object.values(a.itemsLeft)[0].left, 'Reading 0/1');
+    addSent(store, sent(1, 1, 2100, { id: 'own', source: 'student' }));
+    assert.equal((await list(store)).find(x => x.id === id).status, 'approved', 'his own send still counts');
+  });
+
   test(name + ': the teacher widening the pesukim while the site is checking does not leave a tick for the old range', async () => {
     const { store, id } = await setup([posuk(1, 1)]);
     await list(store);
@@ -289,6 +359,10 @@ test('posukProgress: overlapping ranges, ranges beyond the part, and no double c
   assert.deepEqual(r.skills.reading, { done: 3, total: 3 });
   assert.equal(TE.tracked({ type: 'other', details: {} }), false);
   assert.equal(TE.tracked(posuk(1, 1)), true);
+  const old = { a: sent(2, 4, 10, { classId: undefined }) };
+  assert.equal(TE.posukProgress({ item, since: 0, classId: 'et', submissions: old }).complete, false, 'unknown classes: older work not counted');
+  assert.equal(TE.posukProgress({ item, since: 0, classId: 'et', soleClass: 'wt', submissions: old }).complete, false, 'his only class is another one');
+  assert.equal(TE.posukProgress({ item, since: 0, classId: 'et', soleClass: 'et', submissions: old }).complete, true, 'his only class is this one');
 });
 
 test('Posuk Practice asks Homework to look after it saves work, on the normal page too', () => {

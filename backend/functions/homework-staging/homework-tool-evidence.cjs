@@ -25,8 +25,9 @@ const tracked = item => !!item && item.type === 'posuk' && !!item.details && num
 
 // A sent recording (posukPractice/submissions/<boy>/<id>) is written only by the server, when it is really sent.
 // It covers Reading and Translate together (one recording does both since #694).
-// Which class saved work belongs to: its own class, or (older work saved without one) his only class. A boy in two classes:
-// work without a class is not counted for either, so it is never credited twice; the teacher can still tick it by hand.
+// Which class saved work belongs to: its own class, or (older work saved without one) his only class, when his membership list
+// shows exactly this one class. A boy in two classes, or whose classes are unknown: work without a class is not counted, so it is
+// never credited twice or guessed; the teacher can still tick it by hand.
 function inClass(rec, want) {
   if (rec.classId) return rec.classId === want.classId;
   if (want.oneClass) return true;
@@ -35,6 +36,10 @@ function inClass(rec, want) {
 }
 function submissionCovers(sub, want) {
   if (!sub || typeof sub !== 'object' || sub.unit === 'mishnah' || sub.status === 'deleted') return null;
+  // Only the boy's own send counts. Anything a teacher entered or attached for him (#1589: "Heard by teacher", "Uploaded by
+  // teacher") is not his submission and never ticks homework by itself.
+  if (sub.source && sub.source !== 'student') return null;
+  if (sub.enteredBy || sub.uploadedBy || sub.teacherEntered) return null;
   if (num(sub.submittedAt) < want.since || num(sub.submittedAt) > want.now) return null;
   if ((sub.sefer || 'Bereishis') !== want.sefer || num(sub.perek) !== want.perek) return null;
   if (!inClass(sub, want)) return null; // sent while signed in to another class
@@ -51,13 +56,13 @@ function tryCovers(a, want) {
 const skillsOf = item => (Array.isArray(item.details.skills) && item.details.skills.length ? item.details.skills : ['reading']);
 
 // item: a posuk homework part. since: work saved before this does not count (when the homework was given, or later).
-// now: the server's time. classId: the homework's class. classCount: how many classes the boy is in.
+// now: the server's time. classId: the homework's class. soleClass: his only class (null when two or more, or unknown).
 // submissions / attempts: the boy's own records (attempts may be null when not needed).
 // Returns { complete, skills: {reading: {done, total}}, left: 'Reading 2/3 · Translate 0/3' }.
-function posukProgress({ item, since, now, classId, classCount, submissions, attempts }) {
+function posukProgress({ item, since, now, classId, soleClass = null, submissions, attempts }) {
   const d = item.details, from = num(d.from), to = num(d.to || d.from), total = to - from + 1;
   const skills = skillsOf(item);
-  const want = { since: num(since), now: Number.isFinite(Number(now)) ? Number(now) : Infinity, classId, oneClass: !(num(classCount) > 1),
+  const want = { since: num(since), now: Number.isFinite(Number(now)) ? Number(now) : Infinity, classId, oneClass: !!classId && soleClass === classId,
     sefer: d.sefer || 'Bereishis', perek: num(d.perek), noClass: false };
   const covered = {};
   skills.forEach(k => { covered[k] = new Set(); });
@@ -71,7 +76,7 @@ function posukProgress({ item, since, now, classId, classCount, submissions, att
   skills.forEach(k => { out[k] = { done: covered[k].size, total }; });
   const complete = total > 0 && skills.every(k => out[k].done >= total);
   const left = complete ? '' : skills.map(k => (SKILL_NAMES[k] || k) + ' ' + out[k].done + '/' + total).join(' · ') +
-    (want.noClass ? ' · some older work has no class, so it is not counted for a boy in two classes (your teacher can tick it)' : '');
+    (want.noClass ? ' · some older work has no class, so it is not counted by itself (your teacher can tick it)' : '');
   return { complete, skills: out, left };
 }
 
