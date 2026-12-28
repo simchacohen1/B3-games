@@ -21,7 +21,9 @@ test.skip(!SITE || !CLASS || !teacherAccount, 'NOT VERIFIED: needs the staging p
 test.use({ viewport: { width: 1366, height: 768 } });
 test.setTimeout(4 * 60 * 1000);
 let n = 0;
-const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+// Nothing may cover or hide the page: the sign-in cover and the loading cover (b3-loading.js) are gone.
+const uncovered = (page: Page) => expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).visibility + (document.documentElement.classList.contains('b3-loading') ? ' loading' : '')), { timeout: 45000 }).toBe('visible');
+const shot = async (page: Page, name: string) => { await uncovered(page); n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const cell = (page: Page, boy: string, word: string) => page.locator(`#wordChart .wc-cell[data-boy="${boy}"][data-word="${word}"]`);
 
 test('teacher sees who knows which word: filters, boy, word and cell, Back, another class, ET and WT', async ({ page }) => {
@@ -54,7 +56,7 @@ test('teacher sees who knows which word: filters, boy, word and cell, Back, anot
   await page.exposeFunction('__realYiddish', async (body: any) => { calls.push(body.action); try { return { value: await service(body, 'chart') }; } catch (e: any) { return { error: String(e.message), status: e.code || 500 }; } });
   await page.addInitScript(() => { Object.defineProperty(window, 'YiddishStagingFixture', { set() { /* not used here */ }, get: () => async (action: string, data: any) => { const r = await (window as any).__realYiddish({ action, ...data }); if (r.error) throw Object.assign(new Error(r.error), { status: r.status }); return r.value; } }); });
   await signInAdult(page, teacherAccount!, SITE);
-  const open = async (c: string) => { await page.goto(SITE + '/yiddish/teacher.html?class=' + c, { waitUntil: 'domcontentloaded' }); await expect(page.locator('#notice')).toHaveText('Progress loaded.', { timeout: 60000 }); await expect(page.locator('#wordChart .wc-table')).toBeVisible(); };
+  const open = async (c: string) => { await page.goto(SITE + '/yiddish/teacher.html?class=' + c, { waitUntil: 'domcontentloaded' }); await expect(page.locator('#notice')).toHaveText('Progress loaded.', { timeout: 60000 }); await expect(page.locator('#wordChart .wc-table')).toBeVisible(); await uncovered(page); };
 
   // The whole class and all 32 words of Story 1 at a glance.
   await open(CLASS);
@@ -100,6 +102,7 @@ test('teacher sees who knows which word: filters, boy, word and cell, Back, anot
   // Smaller screens: still no sliding of the page itself.
   await page.locator('#wcSearch').fill('');
   for (const [w, h] of [[1280, 720], [1024, 768]]) { await page.setViewportSize({ width: w, height: h }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), w + ' wide').toBeLessThanOrEqual(0); }
+  await page.locator('#wordChartSection').evaluate(e => e.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior }));
   await shot(page, 'small-screen-1024'); await page.setViewportSize({ width: 1366, height: 768 });
 
   // Another class shows only its own boys. B3: ET and WT, each with its own open steps.
