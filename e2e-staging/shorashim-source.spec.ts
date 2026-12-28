@@ -116,8 +116,10 @@ test('the teacher chooses the one source of the class: two classes, there and ba
     // ---- a list that is gone, and settings that cannot be read: a clear message, never the regular path, and nothing saved
     const bWas = await mine(b, B, CB, 'load'); setSource(CB, 'c-gone12345'); await b.goto(SITE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(b.locator('#v-blocked')).toBeVisible({ timeout: 45000 }); await expect(b.locator('#v-blocked')).toContainText('Ask your teacher'); await shot(b, 'the-list-is-gone');
     expect(await mine(b, B, CB, 'load')).toEqual(bWas); setSource(CB, 'c-perek30');
-    const broken = await c2.newPage(); await broken.addInitScript(() => { let real: any; Object.defineProperty(window, 'ShorashimStore', { configurable: true, get: () => real, set: v => { real = Object.assign({}, v, { readSettings: async () => { throw new Error('no answer'); } }); } }); });
-    await broken.goto(SITE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(broken.locator('#v-blocked')).toBeVisible({ timeout: 45000 }); await expect(broken.locator('#v-home')).toBeHidden(); await broken.close(); expect(await mine(b, B, CB, 'load')).toEqual(bWas);
+    /* in his own signed-in tab: a sign-in belongs to one tab, so a new tab would only show the sign-in page */
+    await b.addInitScript(() => { if (!sessionStorage.getItem('testNoSettings')) return; let real: any; Object.defineProperty(window, 'ShorashimStore', { configurable: true, get: () => real, set: v => { real = Object.assign({}, v, { readSettings: async () => { throw new Error('no answer'); } }); } }); });
+    await b.evaluate(() => sessionStorage.setItem('testNoSettings', '1')); await b.goto(SITE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(b.locator('#v-blocked')).toBeVisible({ timeout: 45000 }); await expect(b.locator('#v-blocked')).toContainText('Could not load your words'); await expect(b.locator('#v-home, #v-pintro').locator('visible=true')).toHaveCount(0); await shot(b, 'settings-cannot-be-read'); expect(await mine(b, B, CB, 'load')).toEqual(bWas);
+    await b.evaluate(() => sessionStorage.removeItem('testNoSettings')); await home(b, 'Perek 30');
     expect(errors, 'no page errors').toEqual([]);
   } finally {
     for (const [p, id, c] of [[a, A, CA], [b, B, CB]] as [Page, string, string][]) { try { setSource(c, 'vocab1'); await load(p); await mine(p, id, c, 'clean'); } catch (e) { console.warn('cleanup failed', String(e).slice(0, 200)); } }

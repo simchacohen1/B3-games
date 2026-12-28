@@ -554,7 +554,9 @@ for (const size of [...SIZES, { width: 1093, height: 526 }, { width: 910, height
     await page.locator('#dictFind').fill(bank.entries[0].en); await expect(page.locator('#dictBox .dictrow').first().locator('.en')).toHaveText(bank.entries[0].en);
     await page.locator('#dictFind').fill(''); await page.locator('#dictWhere').selectOption('p23'); await expect(page.locator('#dictCount')).toHaveText(/^7\d words$/);
     await page.locator('#dictBack').click();
-    await page.locator('#printBtn').click(); await expect(page.locator('#v-print')).toBeVisible(); await page.locator('#prWhat').selectOption('p1'); await page.locator('#prNone').click(); await expect(page.locator('#prGo')).toBeDisabled();
+    await page.locator('#printBtn').click(); await expect(page.locator('#v-print')).toBeVisible(); // he prints his own words or his class's, never another list or perek: the teacher alone chooses the source (owner 2026-12-28)
+    expect(await page.locator('#prWhat option').evaluateAll(l => l.map(o => (o as HTMLOptionElement).value))).toEqual(['my:learn', 'my:review', 'vocab1']);
+    await page.locator('#prWhat').selectOption('vocab1'); await page.locator('#prNone').click(); await expect(page.locator('#prGo')).toBeDisabled();
     for (let i = 0; i < 9; i++) await page.locator('#prList .prword').nth(i).click();
     await expect(page.locator('#prCount')).toHaveText('9 cards, 2 sheets of paper'); await expect(page.locator('#prSheets .psheet')).toHaveCount(4); await look('print');
     await page.locator('#prBack').click(); await openMore(page); await look('more');

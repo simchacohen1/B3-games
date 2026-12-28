@@ -4,6 +4,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
+import { setSource } from './shorashim-nav';
 import { problems } from '../e2e/helpers/shorashim-layout';
 
 // Real approved artwork (not the emoji suggestions) in the Dictionary and on printed cards. The fixture is given to this test's own browsers
@@ -78,6 +79,8 @@ test('approved artwork loads in the Dictionary and prints on the cards; the week
     await expect(box.locator('.picemoji')).toHaveCount(0); for (const id of [...bare, broken]) await expect(box.locator(`.dictrow[data-id="${id}"] .wpic`)).toHaveClass(/none/);
     await box.locator(`.dictrow[data-id="${drawn[3]}"]`).scrollIntoViewIfNeeded(); await fits(s, 'Dictionary'); await shot(s, 'boy-dictionary'); await s.locator('#dictBack').click();
     // ---- printed cards, for the boy and for his teacher
+    // a boy prints only his class's words, so his teacher chooses perek 24 first (owner 2026-12-28)
+    setSource(CLASS, 'c-perek24'); await s.goto(SITE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 }); await expect(s.locator('#lvlTag')).toHaveText('Perek 24');
     await s.locator('#printBtn').click(); await printIt(s, 'boy');
     await signInAdult(t, teacherAccount, SITE); await t.goto(SITE + '/shorashim/revamp/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' }); await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 }); await t.locator('#cardsLink').click(); await printIt(t, 'teacher');
     // ---- the weekly booklet link really opens SOLS Shoroshim (a closed class sees its lock message there)
