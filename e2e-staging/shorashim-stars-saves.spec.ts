@@ -64,7 +64,7 @@ test('stars: a page from before the fix, slow, refused and lost saves, two tabs 
   const saved = async (p: Page = a) => { const v = await mine('points', null, p); for (const n of [v.total, ...Object.values(v.unlocked || {})]) expect(Number.isFinite(n) && (n as number) >= 0, 'no negative number and no NaN: ' + n).toBe(true); return v; };
   const load = async (p: Page = a) => { await p.goto(URL, { waitUntil: 'domcontentloaded' }); await expect(p.locator('#v-home')).toBeVisible({ timeout: 45000 }); };
   const top = async (p: Page) => Number((await p.locator('#topPts').innerText()).replace(/\D/g, ''));
-  const newTab = async () => { const p = await c.newPage(); p.setDefaultTimeout(45000); return p; };
+  const newTab = async () => { const came = c.waitForEvent('page'); await a.evaluate(() => { window.open('about:blank'); }); const p = await came; p.setDefaultTimeout(45000); return p; };   // opened from his page: a boy's sign-in belongs to his tab
   const toQuestion = async (p: Page) => { await openMore(p); await p.locator('#speedBtn').click(); await p.locator('.speedn:not([disabled])').first().click(); await expect(p.locator('#v-speed')).toBeVisible(); };
   // the right answer to the question on the screen; gives how many stars it was worth
   const tap = async (p: Page) => {
