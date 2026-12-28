@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { credentials, teacherPage, openPosuk, wholePosuk, recordPart, partTexts, shooter, LAUNCH, VIEW } from './posuk-smaller-common';
 import { signInAdult } from './staging-common';
+import { branchBuild } from './branch-build';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Teacher report, 28 Dec 2026: Marking > pick a boy > Play stayed on "Loading…". It happened for boys a teacher ADDED (their class is on
@@ -30,7 +31,8 @@ test.afterAll(async () => {
     ...['submissions', 'attempts', 'reviews', 'excusals', 'allowedStudents'].map(k => `posukPractice/${k}/${boyId}`)]) await rest(p, 'DELETE');
 });
 
-test('Marking plays the recordings of a boy his teacher added, and says so when one cannot open', async ({ browser }) => {
+test('Marking plays the recordings of a boy his teacher added, and says so when one cannot open', async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE);
   const tp = await teacherPage(browser, SITE, CLASS);
   const name = 'Test Added Boy ' + Math.random().toString(36).slice(2, 7), passcode = 'p' + Math.random().toString(36).slice(2, 10);
   const made = await call(tp, 'funTorahManageStudents', { action: 'create', classId: CLASS, name, passcode });
