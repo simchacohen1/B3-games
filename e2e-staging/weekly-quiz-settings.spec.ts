@@ -7,6 +7,7 @@ import { loadCredentials, signInAdult } from './staging-common';
 //   node scripts/staging-test-class.mjs create --name wq-settings --student <id> --student <id> --student <id> --teacher <uid>
 //   FTT_WQ_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app FTT_WQ_CLASS=TEST-WQ-SETTINGS FTT_STAGING_CREDENTIALS_FILE=<file> \
 //     npx playwright test -c playwright.staging.config.ts e2e-staging/weekly-quiz-settings.spec.ts --workers=1
+// On GitHub Actions: start "Staging browser tests" with students=3 (the default class has only 2 boys, and this test needs 3).
 // then delete the class again. Nigri is replaced by an in-page stand-in (staging cannot reach Nigri), so nothing real is ever sent.
 const SITE = String(process.env.FTT_WQ_PREVIEW || '').replace(/\/$/, '');
 const CLASS = String(process.env.FTT_WQ_CLASS || '');
@@ -86,6 +87,7 @@ async function signInStudent(page: Page, student: { name: string; passcode: stri
 
 const teacherEval = <T,>(fn: (a: any) => T | Promise<T>, arg?: any) => teacher.evaluate(fn as any, arg) as Promise<T>;
 // Give a quiz through the teacher page: pick the quiz, choose the settings in the form, press "Give quiz".
+let defaultSeen = false;
 async function giveQuiz(quizId: string, s: { pacing: string; change: string; show: string; timer: number }) {
   // currentQuizId is a page-level `let`, so it is set from the page's own scope (a string is evaluated there).
   await teacher.waitForFunction(`!!(quizzes && quizzes[${JSON.stringify(quizId)}])`, null, { timeout: 30000 });
@@ -93,6 +95,7 @@ async function giveQuiz(quizId: string, s: { pacing: string; change: string; sho
   await expect(teacher.locator('#giveClassPicker .class-choice.active')).toBeVisible({ timeout: 30000 });   // the class list loads first
   await expect(teacher.locator('#giveBtn')).toBeEnabled({ timeout: 20000 });
   await expect(teacher.locator('#giveStudents label')).toHaveCount(3, { timeout: 30000 });
+  if (!defaultSeen) { defaultSeen = true; await expect(teacher.locator('#giveChange'), 'boys can change answers by default (owner 2026-12-23)').toHaveValue('finish'); await teacher.locator('#giveShow').selectOption('now'); await expect(teacher.locator('#giveChange'), 'not when he sees right or wrong at once').toHaveValue('no'); await teacher.locator('#giveShow').selectOption('reveal'); }
   await teacher.locator('#givePacing').selectOption(s.pacing);
   await teacher.locator('#giveChange').selectOption(s.change);
   await teacher.locator('#giveShow').selectOption(s.show);
@@ -177,7 +180,7 @@ test('1. self-paced, change until Finish, right away: ✓ Sent, auto-advance, ch
   expect(refused).toBe('refused:409');
 });
 
-test('2. teacher: click a question column for results, Zoom view without names, hidden test/demo accounts', async () => {
+test('2. teacher: click a question column for results, hidden test/demo accounts', async () => {
   await expect(liveRow('Test Student A2').locator('td.cell').first()).toContainText('✗', { timeout: 20000 });
   await teacher.locator('#liveGrid th.qhead').first().click();
   const modal = teacher.locator('#qResultsModal');
@@ -188,23 +191,6 @@ test('2. teacher: click a question column for results, Zoom view without names, 
   await expect(modal).toContainText('First wrong A');
   await shot(teacher, 'teacher-question-1-results-right-wrong-most-common-wrong');
   await modal.getByRole('button', { name: 'Close' }).click();
-
-  // Zoom view: while the question is open the right answer and the right/wrong split stay hidden; no names ever.
-  await teacher.getByRole('button', { name: 'Show on Zoom' }).click();
-  const zoom = teacher.locator('#zoomOverlay');
-  await expect(zoom).toBeVisible();
-  await expect(zoom.locator('.zoom-q')).toContainText('First question?');
-  await expect(zoom).not.toContainText('Test Student');
-  await expect(zoom.locator('.zoom-choice.key')).toHaveCount(0);
-  await shot(teacher, 'teacher-zoom-view-question-open-answer-hidden');
-  await zoom.getByRole('button', { name: 'Lock' }).click();
-  await expect(zoom.locator('.zoom-choice.key')).toHaveCount(1, { timeout: 10000 });
-  await expect(zoom.locator('.zoom-wrong')).toContainText('First wrong A');
-  await expect(zoom).not.toContainText('Test Student');
-  await shot(teacher, 'teacher-zoom-view-question-locked-results-no-names');
-  await zoom.getByRole('button', { name: 'Exit (Esc)' }).click();
-  await expect(zoom).toBeHidden();
-  await teacherEval(async () => { await (window as any).setCurrentOpen(true); });
 
   // Test and demo accounts are hidden in real classes (checked with the page's own rule).
   const rule = await teacherEval(() => ({

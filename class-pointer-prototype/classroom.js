@@ -276,21 +276,29 @@ function favorTextDetail(call){
   tune();setTimeout(tune,500);
 }
 // One-way lesson transport for server-verified activity presence connections.
-let activityLessonStream=null,activityPresentationId=null,activityPresentationEnabled=true,activityTeacherAuthorized=true,activityTeacherEpoch=0;
+let activityLessonStream=null,activityPresentationId=null,activityLarge=0,activityPresentationEnabled=true,activityTeacherAuthorized=true,activityTeacherEpoch=0;
 function closeActivityCall(entry){const old=entry.lessonCall;entry.lessonCall=null;try{old?.close()}catch{}}
 function sendActivityLesson(entry){
   closeActivityCall(entry);
   if(!started||!activityTeacherAuthorized||!activityPresentationEnabled||!activityLessonStream||presence.get(entry.id)!==entry)return;
-  send(entry.connection,{type:'lesson-presentation',id:activityPresentationId,active:true});
+  send(entry.connection,{type:'lesson-presentation',id:activityPresentationId,active:true,large:activityLarge});
   try{entry.lessonCall=peer.call(entry.connection.peer,activityLessonStream,{metadata:{kind:'activity-lesson',presentationId:activityPresentationId}});favorTextDetail(entry.lessonCall)}catch{send(entry.connection,{type:'lesson-presentation',id:activityPresentationId,active:false})}
 }
 function setActivityLesson(stream){
-  activityLessonStream=stream;if(stream)activityPresentationId=crypto.randomUUID();
+  activityLessonStream=stream;if(stream){activityPresentationId=crypto.randomUUID();activityLarge=0}
   for(const entry of presence.values()){
     closeActivityCall(entry);
     if(stream&&activityPresentationEnabled)sendActivityLesson(entry);
     else send(entry.connection,{type:'lesson-presentation',id:activityPresentationId,active:false});
   }
+}
+// Games and activities show the lesson small on the boys' pages. This opens it large for everyone who is here now, and for boys who join during this share.
+const lessonReachesStudents=()=>isTeacher&&started&&activityTeacherAuthorized&&activityPresentationEnabled&&!!activityLessonStream;
+function showLessonLarge(){
+  if(!lessonReachesStudents())return false;
+  activityLarge++;
+  for(const entry of presence.values())if(entry.admitted)send(entry.connection,{type:'lesson-presentation',id:activityPresentationId,active:true,large:activityLarge});
+  return true;
 }
 document.addEventListener('class-pointer-teacher-signed-out',()=>{
   if(!isTeacher)return;activityTeacherAuthorized=false;activityTeacherEpoch++;stopSharing();window.ClassPointerPdf?.close(true);
@@ -351,7 +359,7 @@ document.addEventListener('class-pointer-document-presentation',event=>{if(isTea
 document.addEventListener('class-pointer-workspace',event=>{
   if(!isTeacher||event.detail==='students')return;
   const enabled=event.detail==='teach';
-  if(enabled&&!activityPresentationEnabled&&activityLessonStream)activityPresentationId=crypto.randomUUID();
+  if(enabled&&!activityPresentationEnabled&&activityLessonStream){activityPresentationId=crypto.randomUUID();activityLarge=0}
   activityPresentationEnabled=enabled;
   for(const entry of presence.values()){
     if(activityPresentationEnabled)sendActivityLesson(entry);
@@ -411,6 +419,8 @@ function receiveStudent(connection){
       }
       return;
     }
+    // Live Screens: a big picture comes in parts. From here on (other teacher tab, principal, Show to class, his tile) it is one message again.
+    if(message.type==='mirror-part'){if(!member?.presence||presence.get(member.id)!==member)return;message=window.ClassPointerLiveMirror?.join?.(member,message);if(!message)return}
     if(started&&member&&member.admitted)window.ClassPointerTeacherTabs?.fromStudent(member,message);
     if(member?.presence){
       if(presence.get(member.id)!==member)return;
@@ -496,6 +506,7 @@ function noteTabLook(member,message){
   if(visible&&ago){member.lookAt=ago;member.lookExact=true}
   member.lookedAt=visible?Date.now():(since(message.left)||(was===true?Date.now():member.lookedAt||0));
   member.tabVisible=visible;member.closed=message.closed===true;
+  member.recOff=message.rec===false?member.recOff||Date.now():0;   // his page says it is not sending its picture: his tile must not look live
   if(was!==visible||visible&&message.focused===true&&member.tabFocused!==true)window.ClassPointerTeacherTabs?.pushRoster();
   member.tabFocused=message.focused===true;
 }
@@ -507,7 +518,7 @@ function admitPresence(connection,verified,activity,parts){
   // the others), and the Students panel still lists him once.
   if(Array.from(presence.values()).filter(entry=>entry.studentId===studentId).length>=6||presence.size>=120){send(connection,{type:'full'});setTimeout(()=>connection.close(),300);return null}
   const entry={id:'presence:'+connection.peer,presence:true,admitted:true,studentId,name,activity:cleanActivity(activity),connection,connectedAt:Date.now(),parts:parts===true};
-  applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);try{window.B3UsageLog?.join(studentId)}catch{}send(connection,{type:'present'});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
+  applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);try{window.B3UsageLog?.join(studentId)}catch{}send(connection,{type:'present',mirrorParts:!!window.ClassPointerLiveMirror?.join});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
   sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);window.ClassPointerPresent?.joined();roster();
   return entry;
 }
@@ -1051,7 +1062,7 @@ window.ClassPointerBridge={isTeacher,send,fail,setNavigation,
   ownerName:owner=>owner==='teacher'?'Teacher':state.members.find(m=>m.id===owner)?.name||'Student',
   sendTeacher:message=>{if(!teacherConnection?.open)return false;send(teacherConnection,message);return teacherConnection?.open===true},started:()=>started||window.ClassPointerTeacherTabs?.isCompanion?.()===true,
   // Student → teacher screen (Student boards, Screens mode). One-way: the teacher answers without sending video back.
-  callTeacher:stream=>!isTeacher&&peer&&teacherConnection?.open?peer.call(room,stream,{metadata:{kind:'student-screen'}}):null,clearError,status,live,allowed,writingAllowed,selectsPieces:()=>!isTeacher&&toolAllowed('select'),submitStroke,redraw:drawPointers,members:()=>members,presence:()=>presence,sharing:()=>state.sharing,stopSharing,
+  callTeacher:stream=>!isTeacher&&peer&&teacherConnection?.open?peer.call(room,stream,{metadata:{kind:'student-screen'}}):null,clearError,status,live,allowed,writingAllowed,selectsPieces:()=>!isTeacher&&toolAllowed('select'),submitStroke,redraw:drawPointers,members:()=>members,presence:()=>presence,sharing:()=>state.sharing,stopSharing,lessonReachesStudents,showLessonLarge,
   navigating:()=>navigating,
   refreshActivityMarks(){for(const entry of presence.values())if(entry.admitted)send(entry.connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members})},
   highlights:()=>highlightStore.strokes,

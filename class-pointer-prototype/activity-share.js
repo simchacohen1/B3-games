@@ -240,7 +240,7 @@
     boardStage.style.cssText='position:fixed;inset:0;z-index:2147483636;display:none;background:#e8eef7';
     document.body.append(boardStage);
     const boardCss=document.createElement('link');boardCss.rel='stylesheet';
-    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261216-follow1',root).href;
+    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261227-notice1',root).href;
     document.head.append(boardCss);
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
@@ -252,17 +252,17 @@
     // Shared drawing toolbar: shown only while this student shares his screen or has his whiteboard open.
     // The whiteboard's fonts (a student sees the teacher's words in the font the teacher chose).
     await loadRetry(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261215-fit4',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261227-notice1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261222-tabs1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261218-ctl1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261222-scroll1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261222-fast1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261223-word1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261223-word1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261226-style1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261227-keep1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261227-parts2',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261215-copy1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261215-copy1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261227-keep1',root).href).catch(()=>{});
     reportScriptFailures();
     }
     // ---------- A student in more than one class joins whichever of his classes has a live lesson ----------
@@ -1051,9 +1051,10 @@
     back.addEventListener('click',event=>{
       if(followingPresentation()){event.preventDefault();return}
       if(presentationView)return;
-      userClosed=true;lessonOverlay.style.display='none';reopen.style.display=lessonActive?'block':'none';
+      if(activityPage){chooseView('hidden');return}
+      userClosed=true;lessonOverlay.style.display='none';reopen.style.display=lessonActive?'block':'none';saveView({closed:lessonId});
     });
-    reopen.addEventListener('click',()=>{if(lessonActive){userClosed=false;lessonOverlay.style.display='flex';reopen.style.display='none';watchWaiting();lessonVideo.play?.().catch(()=>{})}});
+    reopen.addEventListener('click',()=>{if(lessonActive){userClosed=false;saveView({closed:''});lessonOverlay.style.display='flex';reopen.style.display='none';watchWaiting();lessonVideo.play?.().catch(()=>{})}});
     function closeLessonCall(){cancelLater(lessonReceiveTimer);lessonReceiveTimer=null;const old=lessonCall;lessonCall=null;try{old?.close()}catch{}lessonVideo.srcObject=null;syncWaiting()}
     // ---------- What the student sees when there is no picture, and the connection sign ----------
     let connState='ok',rtt=0,lastPong=0,pingTimer=null,waitTimer=null,connSince=0,connTick=null,everConnected=false;
@@ -1065,21 +1066,94 @@
     const idleBtnCss='padding:10px 14px;border:0;border-radius:9px;font:inherit;cursor:pointer';
     const shrinkBtn=document.createElement('button');shrinkBtn.type='button';shrinkBtn.id='fttShrinkTeacherShare';shrinkBtn.hidden=true;shrinkBtn.style.cssText=idleBtnCss+';background:#fef08a;color:#102748';
     const closeShareBtn=document.createElement('button');closeShareBtn.type='button';closeShareBtn.id='fttCloseTeacherShare';closeShareBtn.hidden=true;closeShareBtn.textContent='Close';closeShareBtn.style.cssText=idleBtnCss+';background:white;color:#102748';
-    lessonToolbar.append(shrinkBtn,closeShareBtn);
+    const hideShareBtn=document.createElement('button');hideShareBtn.type='button';hideShareBtn.id='fttHideTeacherShare';hideShareBtn.hidden=true;hideShareBtn.style.cssText=idleBtnCss+';background:white;color:#102748';
+    lessonToolbar.append(shrinkBtn,hideShareBtn,closeShareBtn);
+    // ---------- On a game or an activity the share starts small (owner, 23 Dec 2026: "Could you stop your share? It's messing me up") ----------
+    // There it is a small window in a column of its own at the right edge: the page is made narrower, so it covers nothing. Hide leaves
+    // only a thin "Show lesson" tab. What the boy picks (big, small, hidden) is remembered for the whole lesson, on every page.
+    // Pages that are only a list to choose from, and Class Pointer's own pages, still open the lesson large. The teacher's
+    // "Show large to everyone" (lesson-presentation with a new large number) opens it large everywhere and replaces the boy's pick.
+    const SIDE_W=250,TAB_W=46,SIDE_MIN=1000,VIEW_KEY='fttLessonView';
+    const COVER_PAGES=/^(?:|index\.html|(?:multiplayer|class-activities|labs|class-gallery)\/(?:index\.html)?|student-rewards\/.*|class-pointer-prototype\/.*)$/;
+    const sitePath=location.pathname.indexOf(new URL(root).pathname)===0?location.pathname.slice(new URL(root).pathname.length):location.pathname.replace(/^\//,'');
+    const activityPage=!presentationView&&!persistentShareWindow&&!COVER_PAGES.test(sitePath);
+    let lessonHidden=false,sideMode=false,sideBad=false,sideRoom=null,sideTimer=null,sideShifted=[];
+    function savedView(){try{const v=JSON.parse(sessionStorage.getItem(VIEW_KEY)||'null');return v&&v.room===presenceTarget?v:{}}catch{return{}}}
+    function saveView(change){try{sessionStorage.setItem(VIEW_KEY,JSON.stringify({...savedView(),...change,room:presenceTarget}))}catch{}}
+    // He pressed Back to Activity on this same share (24 Dec 2026: it covered his page again after every reload or reconnect). It stays closed,
+    // with the button to open it, until the teacher shares something new or presses "Show large to everyone".
+    function closedBefore(id){return !presentationView&&!activityPage&&savedView().closed===id}
+    function wantedView(){if(presentationView)return 'big';const v=savedView().view;return ['big','small','hidden'].includes(v)?v:activityPage?'small':'big'}
+    function applyView(){const v=wantedView();if(v==='big'){if(smallMode)applySmall(false)}else applySmall(true,v==='hidden')}
+    function chooseView(view){saveView({view});applyView();if(document.activeElement&&lessonOverlay.contains(document.activeElement))document.activeElement.blur()}   // the keys go back to the game
+    function sideFits(){return activityPage&&!sideBad&&innerWidth>=SIDE_MIN}
+    function sideStyles(){
+      const s=lessonOverlay.style;
+      s.position='fixed';s.top='0';s.right='0';s.bottom='0';s.left='auto';s.height='auto';s.width=(lessonHidden?TAB_W:SIDE_W)+'px';s.flexDirection='column';s.background='#dbe4f0';
+      lessonStage.style.flex=lessonHidden?'0 0 1px':'0 0 150px';lessonStage.style.height='';lessonStage.style.margin='0';lessonStage.style.order='-1';
+      lessonToolbar.style.flex='0 0 auto';lessonToolbar.style.padding=lessonHidden?'6px 4px':'10px';lessonToolbar.style.justifyContent='center';
+      hideShareBtn.style.writingMode=lessonHidden?'vertical-rl':'';hideShareBtn.style.padding=lessonHidden?'12px 7px':'10px 14px';
+    }
+    // The column's room: the page itself is made narrower (right padding on <html>), and what the page pins to the window's right edge
+    // (or stretches over the whole window) is moved in beside the column. Same idea as the class timer's strip (class-timer-student.js).
+    function unshiftSide(){for(const x of sideShifted.splice(0)){x.el.removeAttribute('data-ftt-side-shifted');for(const k of ['left','right','width'])x.el.style[k]=x[k]}}
+    function againstWindow(el,cs){
+      if(cs.position!=='fixed'&&cs.position!=='absolute')return false;
+      for(let p=el.parentElement;p&&p!==document.documentElement;p=p.parentElement){const ps=getComputedStyle(p);if(ps.transform!=='none'||ps.filter!=='none'||(cs.position==='absolute'&&ps.position!=='static'))return false}
+      return true;
+    }
+    function shiftSide(width){
+      const full=document.documentElement.clientWidth,edge=full-width,list=[...document.body.children],deep=document.body.getElementsByTagName('*');
+      for(let i=0;i<deep.length&&i<4000;i++)if(deep[i].parentElement!==document.body)list.push(deep[i]);
+      for(const el of list){
+        if(el===lessonOverlay||lessonOverlay.contains(el)||!el.style||el.id==='b3-report-bug-root')continue;   // Report a bug finds its own free spot (data-bug-avoid)
+        const cs=getComputedStyle(el);if((cs.position!=='fixed'&&cs.position!=='absolute')||cs.display==='none')continue;
+        const r=el.getBoundingClientRect();if(r.width<=0||r.height<=0||r.right<=edge+.5||r.left>=full||!againstWindow(el,cs))continue;
+        const right=parseFloat(cs.right);if(!Number.isFinite(right))continue;
+        if(!el.hasAttribute('data-ftt-side-shifted')){sideShifted.push({el,left:el.style.left,right:el.style.right,width:el.style.width});el.setAttribute('data-ftt-side-shifted','1')}
+        if(r.width>full*.5)el.style.width='auto';else el.style.left='auto';
+        el.style.right=(right+r.right-edge)+'px';
+      }
+    }
+    function syncSideRoom(){
+      const on=smallMode&&sideMode&&getComputedStyle(lessonOverlay).display!=='none',width=on?(lessonHidden?TAB_W:SIDE_W):0,h=document.documentElement;
+      if(width===(sideRoom?sideRoom.width:0)){if(on)shiftSide(width);return}
+      const wasWide=document.body.scrollWidth>document.body.clientWidth+1;
+      unshiftSide();if(sideRoom){h.style.paddingRight=sideRoom.pad;h.style.boxSizing=sideRoom.box}
+      const before=sideRoom;sideRoom=null;clearInterval(sideTimer);sideTimer=null;
+      if(on){
+        sideRoom={width,pad:h.style.paddingRight,box:h.style.boxSizing};
+        h.style.boxSizing='border-box';h.style.paddingRight=((parseFloat(getComputedStyle(h).paddingRight)||0)+width)+'px';
+        shiftSide(width);sideTimer=setInterval(syncSideRoom,1000);
+        // A page that cannot get narrower would reach under the column: there the lesson is a row at the top instead.
+        if(!before&&!wasWide&&document.body.scrollWidth>document.body.clientWidth+1){sideBad=true;applySmall(true,lessonHidden);syncSideRoom();return}
+      }
+      window.dispatchEvent(new Event('resize'));   // games size their picture again
+    }
+    if(typeof MutationObserver==='function')new MutationObserver(syncSideRoom).observe(lessonOverlay,{attributes:true,attributeFilter:['style']});
+    window.addEventListener('resize',()=>{if(smallMode&&sideFits()!==sideMode)applySmall(true,lessonHidden)});
+    hideShareBtn.addEventListener('click',()=>chooseView(lessonHidden?'small':'hidden'));
     // "Make it small" is always there (not only when the share may be idle), so a student can never be stuck behind the
     // lesson picture: the small corner window leaves the whole page (Cancel, poll buttons, games) clickable. Only the
     // teacher-led presentation view that follows the teacher stays locked. Close stays idle-only.
-    function syncIdleButtons(){shrinkBtn.hidden=followingPresentation()&&!idleOffer;closeShareBtn.hidden=!idleOffer;shrinkBtn.textContent=smallMode?'Make it big':'Make it small'}
+    function syncIdleButtons(){shrinkBtn.hidden=followingPresentation()&&!idleOffer;closeShareBtn.hidden=!idleOffer;shrinkBtn.textContent=smallMode?'Make it big':'Make it small';
+      if(lessonHidden)shrinkBtn.hidden=true;hideShareBtn.hidden=!smallMode||presentationView;if(smallMode&&!presentationView)closeShareBtn.hidden=true;
+      hideShareBtn.textContent=lessonHidden?'📺 Show lesson':'Hide';if(activityPage)back.hidden=smallMode}
     // Small mode is a ROW at the top of the page (in the page's flow, not floating), so it pushes the page down and
     // never sits on the student's name card, My files or any other content, at any window size.
-    function applySmall(on){
-      smallMode=on;const s=lessonOverlay.style;
+    // On a game or an activity in a wide window it is a column at the right edge instead (sideStyles above).
+    function applySmall(on,hide){
+      smallMode=on;lessonOverlay.toggleAttribute('data-bug-avoid',on);lessonHidden=on&&hide===true;sideMode=on&&sideFits();const s=lessonOverlay.style;
+      s.top='';s.left='';s.background='#071426';lessonStage.style.order='';lessonToolbar.style.padding='10px 16px';hideShareBtn.style.writingMode='';hideShareBtn.style.padding='10px 14px';
+      lessonWaitTitle.style.fontSize=on?'15px':'30px';lessonWaitNote.style.display=on?'none':'';lessonWait.style.padding=on?'6px':'24px';
       if(on){
         s.position='relative';s.inset='auto';s.right='';s.bottom='';s.width='100%';s.height='132px';s.boxSizing='border-box';s.flexDirection='row';s.borderRadius='0';s.boxShadow='none';s.overflow='hidden';
         lessonToolbar.style.flex='1 1 auto';lessonToolbar.style.flexWrap='wrap';lessonToolbar.style.justifyContent='flex-start';lessonToolbar.style.alignContent='center';
         lessonStage.style.flex='0 0 236px';lessonStage.style.height='100%';lessonStage.style.margin='0 160px 0 0';   // leaves the page's own top-right pill (Teacher Tools) its space
         drawTools.style.display='none';lessonStatus.style.display='none';hitLayer.style.pointerEvents='none';
-        try{if(document.body.firstChild!==lessonOverlay)document.body.insertBefore(lessonOverlay,document.body.firstChild)}catch{}
+        if(lessonHidden){s.height='48px';lessonStage.style.flex='0 0 1px';lessonToolbar.style.padding='4px 10px'}
+        if(sideMode)sideStyles();
+        else try{if(document.body.firstChild!==lessonOverlay)document.body.insertBefore(lessonOverlay,document.body.firstChild)}catch{}
       }else{
         s.position='fixed';s.inset='0';s.width='';s.height='';s.boxSizing='';s.flexDirection='column';s.borderRadius='';s.boxShadow='';s.overflow='';
         lessonToolbar.style.flex='';lessonToolbar.style.flexWrap='';lessonToolbar.style.justifyContent='space-between';lessonToolbar.style.alignContent='';
@@ -1093,14 +1167,14 @@
     function setShareIdleOffer(flag){
       const on=flag===true;if(on===idleOffer)return;
       idleOffer=on;
-      // The teacher kept sharing or pushed something new: the picture is in front again, as while actively sharing.
-      if(!on){idleDismissed=false;if(smallMode)applySmall(false)}
+      // The teacher kept sharing or pushed something new: back to how this boy has the lesson on this page.
+      if(!on){idleDismissed=false;applyView()}
       syncIdleButtons();
     }
-    shrinkBtn.addEventListener('click',()=>{if(idleOffer)idleDismissed=true;applySmall(!smallMode)});
+    shrinkBtn.addEventListener('click',()=>{if(idleOffer)idleDismissed=true;if(presentationView)applySmall(!smallMode);else chooseView(smallMode?'big':'small')});
     syncIdleButtons();
     closeShareBtn.addEventListener('click',()=>{
-      idleDismissed=true;userClosed=true;applySmall(false);
+      idleDismissed=true;userClosed=true;saveView({closed:lessonId});applySmall(false);
       lessonOverlay.style.display='none';reopen.style.display=lessonActive?'block':'none';
     });
     let overlayShownAt=0,playBlocked=false,userClosed=false;   // userClosed: the student pressed Back to Activity himself
@@ -1108,6 +1182,7 @@
     window.FTTConnectionSign={state:()=>({sign:connState,rtt,sinceLastAnswerMs:Date.now()-lastPong})};
     function liveVideo(){
       const stream=lessonVideo.srcObject,track=stream&&stream.getVideoTracks?stream.getVideoTracks()[0]:null;
+      if(lessonHidden)return !!track&&track.readyState==='live';   // hidden by the boy: the browser may rest the picture, the tab stays
       return !!track&&track.readyState==='live'&&lessonVideo.readyState>=2&&!lessonVideo.paused;
     }
     // The lesson window is shown only while there is a picture to show. It never sits there dark and empty with only the other
@@ -1242,7 +1317,12 @@
       refreshPresentationLock();
       if(!admitted||typeof message.id!=='string'||!message.id||message.id.length>120||typeof message.active!=='boolean')return;
       if(!message.active){if(message.id===lessonId){lessonActive=false;setPresenting(false);cancelLater(lessonRetryTimer);lessonRetryTimer=null;cancelLater(pendingLessonTimer);const waiting=pendingLessonCall;pendingLessonCall=null;try{waiting?.close()}catch{}closeLessonCall();lessonOverlay.style.display='none';reopen.style.display='none'}return}
-      if(lessonId!==message.id||!lessonActive){closeLessonCall();lessonId=message.id;lessonActive=true;setPresenting(true);userClosed=false;idleDismissed=false;if(smallMode)applySmall(false);lessonRetries=0;cancelLater(lessonRetryTimer);lessonRetryTimer=null;lessonReceiveTimer=later(retryLesson,15000);lessonStatus.textContent='Connecting to your teacher…';lessonOverlay.style.display='flex';watchWaiting();reopen.style.display='none'}
+      if(lessonId!==message.id||!lessonActive){closeLessonCall();lessonId=message.id;lessonActive=true;setPresenting(true);userClosed=closedBefore(message.id);idleDismissed=false;applyView();lessonRetries=0;cancelLater(lessonRetryTimer);lessonRetryTimer=null;lessonReceiveTimer=later(retryLesson,15000);lessonStatus.textContent='Connecting to your teacher…';lessonOverlay.style.display=userClosed?'none':'flex';watchWaiting();reopen.style.display=userClosed?'block':'none'}
+      // "Show large to everyone": a number this boy has not seen yet for this share. It opens large here and on his next pages, until he picks again.
+      if(Number.isInteger(message.large)&&message.large>0&&!presentationView&&savedView().large!==lessonId+':'+message.large){
+        saveView({view:'big',closed:'',large:lessonId+':'+message.large});userClosed=false;idleDismissed=false;applyView();
+        lessonOverlay.style.display='flex';reopen.style.display='none';watchWaiting();
+      }
       if(pendingLessonCall?.metadata?.presentationId===lessonId){const waiting=pendingLessonCall;pendingLessonCall=null;cancelLater(pendingLessonTimer);acceptLesson(waiting)}
     }
     // Show to class (see student-present.js): the boy the teacher is showing, drawn large on this page (boys cannot ask to be shown).
@@ -1258,14 +1338,15 @@
       }catch{}
     }
     // Live Screens (see live-mirror-student.js). Never on the sharing window, the classroom page or the teacher's own presentation view.
-    async function liveMirror(level,conn,slow){
+    let mirrorParts=false;   // the teacher's page can put a picture that comes in parts together again (it says so when it lets him in)
+    async function liveMirror(level,conn,slow,fresh){
       if(level!=='off')step('asked');
       if(persistentShareWindow||presentationView||!conn)return;
       try{
-        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261222-fast1',root).href)}
+        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261227-small1',root).href)}
         const send=message=>{if(presenceConn===conn&&conn.open){step('picture');conn.send(message)}};
         const alive=max=>{const channel=conn.dataChannel;return !(channel&&channel.bufferedAmount>(max||1000000))};
-        await window.ClassPointerLiveMirrorStudent.ask(level,send,alive,slow);
+        await window.ClassPointerLiveMirrorStudent.ask(level,send,alive,slow,{parts:mirrorParts,line:conn,fresh:fresh===true});
       }catch{}
     }
     // Which of his sols.tools tabs the boy is looking at: the teacher's Student Screens shows that tab on his tile (and "2 tabs open").
@@ -1277,7 +1358,7 @@
     function sendTabState(){
       if(persistentShareWindow||!admitted||!presenceConn?.open)return;
       const now=Date.now();
-      try{presenceConn.send({type:'tab-state',visible:document.visibilityState==='visible',focused:typeof document.hasFocus==='function'&&document.hasFocus(),ago:lookFrom?now-lookFrom:null,left:lookEnd?now-lookEnd:null,closed:window.B3GameGate?.isLocked?.()===true})}catch{}
+      try{presenceConn.send({type:'tab-state',visible:document.visibilityState==='visible',focused:typeof document.hasFocus==='function'&&document.hasFocus(),ago:lookFrom?now-lookFrom:null,left:lookEnd?now-lookEnd:null,closed:window.B3GameGate?.isLocked?.()===true,rec:window.ClassPointerLiveMirrorStudent?.state?.().recording===true})}catch{}
     }
     function looked(){if(tabVisible()){lookFrom=Date.now();lookEnd=0}else if(lookFrom&&!lookEnd)lookEnd=Date.now();sendTabState()}
     if(!persistentShareWindow){
@@ -1331,7 +1412,7 @@
       const s=latestSession,connected=admitted&&presenceConn?.open;
       // Only a live lesson (the teacher's page stamped it in the last 3 minutes) that this page is trying to join and cannot.
       const live=!!s&&sameStudent()&&Number.isFinite(s.lastSeenAt)&&serverNow()-s.lastSeenAt<180000;
-      const wanted=!connected&&live&&!!connectingSince&&!window.ClassPointerInteractiveView?.active?.();
+      const wanted=!connected&&live&&!!connectingSince&&!window.ClassPointerInteractiveView?.active?.()&&!window.B3UnsavedWork?.busy?.();   // never over a boy who is recording: its button leaves the page
       if(!wanted){joinSince=0;if(connected||!live)closeJoinCard();return}
       if(!joinSince)joinSince=Date.now();
       if(joinCard||joinClosed===s.roomId||Date.now()-joinSince<JOIN_CARD_MS)return;
@@ -1427,7 +1508,7 @@
           if(typeof message.type==='string'&&message.type.startsWith('present-')){if(admitted)void presentStudent(message,conn);return}
           // Interactive: the teacher's live activity, shown full screen; only the boy given control can tap it (interactive-view.js).
           if(typeof message.type==='string'&&message.type.startsWith('ia-')){if(admitted)window.ClassPointerInteractiveView?.fromTeacher(message);return}
-          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;reportScriptFailures();step('admitted');everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));setAsked(false);sendTabState();void presentStudent(null,conn);return}
+          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;reportScriptFailures();step('admitted');everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));mirrorParts=message.mirrorParts===true;setAsked(false);sendTabState();void presentStudent(null,conn);return}
           if(typeof message.type==='string'&&message.type.startsWith('board-')){
             if(admitted)window.ClassPointerBoards?.fromTeacher(message);
             return;
@@ -1445,7 +1526,7 @@
           if(message.type==='share-quality'){if(admitted&&['light','full','paused'].includes(message.level)){if(stream)applyQuality(message.level);else if(holderState?.open)tell({type:'quality',level:message.level})}return}
           if(message.type==='share-stop'){if(admitted&&holderState?.open)tell({type:'stop'});return}
           // Live Screens: the teacher has the Student Screens grid open and asks this page to stream its own changes (light, full or off).
-          if(message.type==='mirror-ctl'){if(admitted)void liveMirror(message.level,conn,message.slow===true);sendTabState();return}
+          if(message.type==='mirror-ctl'){if(admitted)void liveMirror(message.level,conn,message.slow===true,message.fresh===true).then(sendTabState);sendTabState();return}
           // Ask to share: the teacher asked this boy to share his screen, so his Share My Screen button is shown (see setAsked).
           if(message.type==='share-ask'){if(admitted&&!persistentShareWindow)setAsked(message.on===true);return}
           if(message.type==='removed'){try{sessionStorage.setItem('classPointerRemovedRoom',room)}catch{}if(holderState?.open)tell({type:'stop'});stopPresence();classLink('bad','Can’t connect – your teacher removed you from this lesson.');showRemovedNotice();return}

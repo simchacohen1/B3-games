@@ -81,6 +81,31 @@
     return null;
   }
 
+  /* Drag and drop: 5 Hebrew words and their 5 meanings (owner 2026-12-23). The word being asked, up to 2 more he is learning, then words to review (due or longest
+     unseen first), then more he is learning; a boy with too few words gets others of his level. No two mean the same, so only one place is right for each word.
+       { type: 'drag', target, pairs: [5 x {id, he, en}], hebOrder, enOrder } */
+  const DRAG_PAIRS = 5;
+  function buildDrag(opts) {
+    const { bank, words: ws, id, rand, day } = opts, E = byId(bank), me = E.get(id), shuffle = a => Engine.shuffle(a, rand);
+    if (!me) throw new Error('unknown word ' + id);
+    const known = Object.keys(ws || {}).filter(k => k !== id && E.has(k)), st = k => Engine.statusOf(ws[k]), pairs = [me];
+    const learning = shuffle(known.filter(k => st(k) !== 'mastered')), due = k => (ws[k].due && ws[k].due <= day ? 0 : 1);
+    const review = known.filter(k => st(k) === 'mastered').sort((a, b) => due(a) - due(b) || String(ws[a].last || '').localeCompare(String(ws[b].last || '')) || (a < b ? -1 : 1));
+    const add = (e, max) => { if (e && pairs.length < max && pairs.every(p => p.id !== e.id && !sameMeaning(p.en, e.en) && !sameMeaning(e.en, p.en) && p.en !== e.en && hebKey(p.he) !== hebKey(e.he))) pairs.push(e); };
+    learning.forEach(k => add(E.get(k), 3)); review.forEach(k => add(E.get(k), DRAG_PAIRS)); learning.forEach(k => add(E.get(k), DRAG_PAIRS));
+    wrongChoices(bank, ws, id, 12, rand, e => e.en).forEach(e => add(e, DRAG_PAIRS));
+    if (pairs.length < DRAG_PAIRS) return null;
+    const list = pairs.map(e => ({ id: e.id, he: e.he, en: e.en }));
+    return { type: 'drag', activity: 'match', target: id, pairs: list, hebOrder: shuffle(list.map(p => p.id)), enOrder: shuffle(list.map(p => p.id)) };
+  }
+
+  /* The first n of these words that can stand together on one board: no two mean the same or are spelled the same. null when there are not enough. */
+  function distinct(bank, ids, n) {
+    const E = byId(bank), out = [];
+    ids.forEach(id => { const e = E.get(id); if (e && out.length < n && out.every(p => p.id !== e.id && !sameMeaning(p.en, e.en) && !sameMeaning(e.en, p.en) && p.en !== e.en && hebKey(p.he) !== hebKey(e.he))) out.push(e); });
+    return out.length === n ? out.map(e => e.id) : null;
+  }
+
   /* Wrong-answer feedback and right-answer feedback, kind and short. */
   const RIGHT = ['Yes!', 'Right!', 'Great!', 'You got it!', 'Correct!'];
   const WRONG = ['Not quite.', 'Almost.', 'Good try.', 'Next time!'];
@@ -88,7 +113,7 @@
 
   /* The line under the Start button: there is no daily plan, so it says what is waiting. */
   function homeText(o) {
-    if (o.allDone) return 'Everything in your levels is mastered. Keep going to review.';
+    if (o.allDone) return 'You mastered every word here. Keep going to review.';
     const bits = [];
     if (o.reviews) bits.push(o.reviews + (o.reviews === 1 ? ' word' : ' words') + ' to review');
     if (o.hasNew) bits.push('new words waiting');
@@ -96,5 +121,5 @@
     return line ? line.charAt(0).toUpperCase() + line.slice(1) + '. Go as long as you like.' : 'Go as long as you like.';
   }
 
-  return { build, buildGame, sameMeaning, hebKey, wrongChoices, homeText, RIGHT, WRONG, pickFrom };
+  return { distinct, build, buildGame, buildDrag, DRAG_PAIRS, sameMeaning, hebKey, wrongChoices, homeText, RIGHT, WRONG, pickFrom };
 });

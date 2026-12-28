@@ -51,12 +51,12 @@ test('a wrong answer while learning takes 1 spaced right away (2 until 22 Dec 20
   assert.equal(w.sp, 3);
   const rights = JSON.stringify(w.right);
   w = E.applyAnswer(w, A('match', false, D(0), 5));
-  assert.equal(w.sp, 2);
+  assert.equal(w.sp, 1, 'one right answer away counts as 2: straight after a miss a word is never mastered by the next answer (its picture is back, owner 2026-12-23)');
   assert.equal(JSON.stringify(w.right), rights, 'right counts are untouched by a wrong answer');
   assert.equal(w.wrong.match, 1);
   assert.equal(E.statusOf(w), 'learning');
   w = E.applyAnswer(w, A('match', false, D(0), 5));
-  assert.equal(w.sp, 1);
+  assert.equal(w.sp, 0);
   assert.equal(E.statusOf(w), 'needs', 'two wrong among the last 3 = needs work');
 });
 
@@ -557,9 +557,10 @@ test('a word he picks as known is learning, not mastered, and joins his games at
   assert.equal(words[L3[0]].src, 'picked'); assert.equal(E.statusOf(words[L3[0]]), 'learning'); assert.ok(E.isPicked(words[L3[0]]));
   assert.equal(E.summary(bank, words, profile).mastered, 0, 'picking does not master it');
   // it is asked in the games, mixed in with his first batch of new words
-  const rand = E.mulberry32(3); let asked = 0;
+  const rand = E.mulberry32(3); let asked = 0, since = 0;
   for (let q = 0; q < 30; q++) {
-    const it = E.pickNext({ bank, words, profile, day, rand, hist });
+    const it = E.pickNext({ bank, words, profile, day, rand, hist, sinceMaint: since });   // it comes as a review word (owner 2026-12-26)
+    since = it.reason === 'review' ? 0 : since + 1;
     if (!words[it.id]) { words[it.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id: it.id, ok: true }); continue; }
     if (it.id === L3[0]) { asked++; assert.notEqual(it.reason, 'new', 'no Meet screen for a word he knows'); }
     const gap = E.gapSince(hist, it.id); words[it.id] = E.applyAnswer(words[it.id], { activity: it.activity, correct: true, day, gap }); hist.push({ id: it.id, ok: true });

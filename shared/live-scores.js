@@ -22,6 +22,8 @@
   var AWAY_MS = 60000;
   var MAX_SCORE = 100000, MAX_POINTS = 1000;
   var MAX_TRIES = 3;
+  var READ_AGAIN_MS = 2000;    // his saved score could not be read (weak internet): ask again after this long
+  var KEEP_WAIT_MS = 5000;     // clearing a board waits at most this long for its scores to be kept
   var HELPER_USED = /SolsLab\s*\.\s*(score|setScore|onStart)\b/;
 
   function num(v) { v = Number(v); return isFinite(v) ? v : 0; }
@@ -68,7 +70,7 @@
   function student(o) {
     var t = timersOf(o), now = o.now || Date.now, onView = o.onView || noop;
     var state = null, round = 0, total = 0, loading = false, early = [], dirty = false, tries = 0, lastSent = -Infinity;
-    var sendTimer = null, tick = null, last = 'off', board = null, offBoard = null, stopped = false;
+    var sendTimer = null, readTimer = null, tick = null, last = 'off', board = null, offBoard = null, stopped = false;
 
     function view() {
       var p = phaseOf(state, now());
@@ -101,12 +103,21 @@
       var r = round;
       loading = true; dirty = false; early = []; total = 0; tries = 0; lastSent = -Infinity;
       if (sendTimer) { t.stop(sendTimer); sendTimer = null; }
-      Promise.resolve().then(function () { return o.store.readMine(); }).catch(function () { return null; }).then(function (mine) {
+      if (readTimer) { t.stop(readTimer); readTimer = null; }
+      read(r);
+    }
+    // A failed read is not "no score yet": taking it for 0 wiped a boy's points when his internet blinked (23 Dec 2026). Until the answer
+    // comes nothing is sent, and what he earns meanwhile waits in `early` and is added to his saved score.
+    function read(r) {
+      Promise.resolve().then(function () { return o.store.readMine(); }).then(function (mine) {
         if (stopped || r !== round) return;
         loading = false;
         if (mine && num(mine.r) === r) total = clamp(num(mine.s), 0, MAX_SCORE); else dirty = true; // listed on the board with 0
         early.forEach(function (x) { apply(x[0], x[1]); }); early = [];
         flush(); refresh();
+      }, function () {
+        if (stopped || r !== round) return;
+        readTimer = t.after(function () { readTimer = null; read(r); }, READ_AGAIN_MS);
       });
     }
     function watchBoard() {
@@ -142,7 +153,7 @@
       stop: function () {
         if (stopped) return;
         flush(); stopped = true;
-        if (tick) t.stop(tick); if (sendTimer) t.stop(sendTimer);
+        if (tick) t.stop(tick); if (sendTimer) t.stop(sendTimer); if (readTimer) t.stop(readTimer);
         if (offState) offState(); if (offBoard) offBoard();
       }
     };
@@ -150,7 +161,7 @@
 
   /* The teacher's side.
    * teacher({ store: { watchState(cb) -> off, watchBoard(cb) -> off, roster() -> Promise<{boy: name}>,
-   *           write(state, { clear, names }) -> Promise, hold(on) }, now(), onView(view) })
+   *           write(state, { clear, names }) -> Promise, hold(on), keep() -> Promise (optional: save the scores before they are cleared) }, now(), onView(view) })
    * view: { phase, seconds, show, rows, round, busy, error }  ->  { open(), start(), stop(), reset(), show(on), close(), end(), view() } */
   function teacher(o) {
     var t = timersOf(o), now = o.now || Date.now, onView = o.onView || noop;
@@ -170,12 +181,21 @@
       if (!on && offBoard) { offBoard(); offBoard = null; board = null; }
       onView(view());
     }
+    // Best effort: a competition can always be closed or started again, even when its scores could not be kept.
+    function keep() {
+      if (!o.store.keep) return Promise.resolve();
+      return new Promise(function (done) {
+        var timer = t.after(done, KEEP_WAIT_MS);
+        Promise.resolve().then(o.store.keep).catch(function (e) { try { console.warn('[Live competition] The scores were not kept: ' + (e && e.message || e)); } catch (x) { /* no console */ } }).then(function () { t.stop(timer); done(); });
+      });
+    }
     function write(change, extra) {
       if (busy || ended) return Promise.resolve(false);
       var next = Object.assign({ on: false, running: false, show: false, round: 1, startAt: 0, endedAt: 0 }, state, change);
       delete next.away;
+      var played = extra && extra.clear && state && state.startAt > 0;
       busy = true; error = ''; onView(view());
-      return Promise.resolve().then(function () { return o.store.write(next, extra || {}); }).then(function () { busy = false; refresh(); return true; }, function () {
+      return (played ? keep() : Promise.resolve()).then(function () { return o.store.write(next, extra || {}); }).then(function () { busy = false; refresh(); return true; }, function () {
         busy = false; error = 'That did not work. Check your connection and try again.'; refresh(); return false;
       });
     }

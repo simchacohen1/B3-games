@@ -80,7 +80,7 @@
       var hint = document.createElement('div'); hint.id = 'b3StudentLockHint'; hint.style.cssText = 'font-size:18px;max-width:34em';
       cover.append(lock, title, by, hint);
       if (feature !== 'home') {
-        var back = document.createElement('a'); back.href = new URL('index.html', base).href; back.textContent = 'Back to home';
+        var back = document.createElement('a'); back.href = new URL('index.html', base).href; back.textContent = '🏠 Home';
         back.style.cssText = 'margin-top:10px;padding:14px 26px;border-radius:14px;background:#fff;color:#1e3a8a;font-weight:800;font-size:20px;text-decoration:none';
         cover.append(back);
       }
@@ -173,7 +173,7 @@
     meetingBusy = true;
     try {
       if (!window.B3ClassDay) await load(new URL('class-day.js?v=20261215-day1', base).href);
-      if (!window.B3ClassMeeting) await load(new URL('class-meeting.js?v=20261215-day1', base).href);
+      if (!window.B3ClassMeeting) await load(new URL('class-meeting.js?v=20261224-hold1', base).href);
       meetingOn = await window.B3ClassMeeting.isBoy(studentId);
       if (meetingOn) { await window.B3ClassMeeting.refresh(myClassIds); evaluate(); }
     } catch (e) { /* no answer: what is known stays, and it is asked again */ }

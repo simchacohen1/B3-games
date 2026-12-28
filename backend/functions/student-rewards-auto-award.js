@@ -155,7 +155,7 @@ async function requireTeacher(req){
     }
     const row=await get('b3Games/workspaces/b3-2026/teachers/'+decoded.uid);
     if(!row||row.active===false)return {ok:false,error:'This teacher account is not active.'};
-    const actions=['rashi-list-pending','rashi-week-grades','rashi-approve','rashi-reject','rashi-letter-marks','rashi-letter-stats','chayus-class-history','chazara-live-class-week','rashi-delete','list-chazara-pending','approve-point-request','reject-point-request','teacher-add-chazara','teacher-delete-chazara','teacher-reject-chazara-recording','teacher-set-recording-full-review','posuk-grade','posuk-delete','posuk-word-marks','posuk-excuse','posuk-excuse-missed','posuk-excusals','posuk-smaller-parts'];
+    const actions=['rashi-list-pending','rashi-week-grades','rashi-approve','rashi-reject','rashi-letter-marks','rashi-letter-stats','chayus-class-history','chazara-live-class-week','rashi-delete','list-chazara-pending','approve-point-request','reject-point-request','teacher-add-chazara','teacher-delete-chazara','teacher-reject-chazara-recording','teacher-set-recording-full-review','posuk-grade','posuk-delete','posuk-word-marks','posuk-comment','posuk-excuse','posuk-excuse-missed','posuk-excusals','posuk-smaller-parts'];
     if(!actions.includes(req.body?.action))return {ok:false,error:'This action is available only to the owner.'};
     const classIds=Object.keys(row.classIds||{}).filter(id=>id!=='*'&&row.classIds[id]===true);
     const act=String(req.body?.action||'');
@@ -174,7 +174,7 @@ async function authorizeChazaraAction(teacher,body){
  if(String(action).startsWith('chayus-'))return; // read-only; the handler uses the selected class roster
  if(action==='chazara-live-class-week')return; // read-only; the handler uses the selected class roster
  if(String(action).startsWith('rashi-'))return; // the Rashi handlers check class scope themselves
- if(action==='posuk-grade'||action==='posuk-delete'||action==='posuk-word-marks'||action==='posuk-excuse'||action==='posuk-excuse-missed'||action==='posuk-excusals')return; // posuk-review-core checks the student against this scope
+ if(action==='posuk-grade'||action==='posuk-delete'||action==='posuk-word-marks'||action==='posuk-comment'||action==='posuk-excuse'||action==='posuk-excuse-missed'||action==='posuk-excusals')return; // posuk-review-core checks the student against this scope
  if(action==='repair-shorashim-recording'){
    if(!scope.students?.[body.studentId])throw Object.assign(new Error('Student is outside your class.'),{code:403});
    return;
@@ -1342,8 +1342,8 @@ async function chayusMeter(req,res,body,action){
   return res.status(result.ok?200:(result.status||400)).json(result.ok?result:{error:result.error});
 }
 
-// Live Chazara (the new Chazara cycle page): 1 point per completed minute of detected speaking, at most
-// chazaraLive.MAX_POINTS_PER_DAY a day (chazara-live-core.cjs holds the rules). The page reports one number per
+// Live Chazara (the new Chazara cycle page): chazaraLive.POINTS_PER_MINUTE (3) points per completed minute of detected
+// speaking, for at most chazaraLive.MAX_MINUTES_PER_DAY minutes a day (chazara-live-core.cjs holds the rules). The page reports one number per
 // session, its counted speaking seconds; no audio is ever sent. Gated by the Chazara tool like the Chazara page.
 // Quick off-switch: studentRewards/settings/chazaraLivePointsEnabled=false.
 async function chazaraLivePoints(req,res,body,action){
@@ -1359,9 +1359,9 @@ async function chazaraLivePoints(req,res,body,action){
   const result=await chazaraLive.report({
     enabled,noRewardRow:!rewardStudentId,store:chayusStore,studentId:practice.studentId,sessionId,
     reportedSeconds:body.countedSeconds,
-    award:({requestId,minute,day})=>awardMilestoneImmediately({
-      requestId,rewardStudentId,studentId:practice.studentId,source:chazaraLive.SOURCE,amount:1,
-      reason:`Chazara — minute ${minute} of reviewing aloud`,
+    award:({requestId,minute,points,day})=>awardMilestoneImmediately({
+      requestId,rewardStudentId,studentId:practice.studentId,source:chazaraLive.SOURCE,amount:points,
+      reason:`Chazara — minute ${minute} of reviewing aloud (${points} points)`,
       record:{chazaraLiveDay:day,chazaraLiveMinute:minute,chazaraLiveSession:sessionId},reviewedBy:'Chazara (automatic)'
     })
   });
@@ -1974,8 +1974,13 @@ exports.studentRewardsAutoAward = onRequest(
         if(action==="posuk-grade"){
           const result=await posukReview.grade({teacherEmail:teacher.email,scope:teacher.scope,
             studentId:String(body.studentId||''),submissionId:String(body.submissionId||''),
-            points:body.points,gold:body.gold===true,mistakes:body.mistakes,redo:body.redo===true,redoNote:body.redoNote,noMark:body.noMark===true});
+            points:body.points,gold:body.gold===true,mistakes:body.mistakes,redo:body.redo===true,redoNote:body.redoNote,noMark:body.noMark===true,comment:body.comment});
           return res.status(200).json(result);
+        }
+        // A comment on a recording that already has its grade: only the comment is saved.
+        if(action==="posuk-comment"){
+          return res.status(200).json(await posukReview.saveComment({scope:teacher.scope,
+            studentId:String(body.studentId||''),submissionId:String(body.submissionId||''),comment:body.comment}));
         }
         if(action==="posuk-word-marks"){
           const result=await posukReview.saveWordMarks({teacherEmail:teacher.email,scope:teacher.scope,

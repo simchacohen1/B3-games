@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // A teacher really PLAYS the tools (owner, 22 Dec 2026: "nothing a teacher plays counts"). Every write the page sends is recorded:
@@ -17,6 +18,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const creds = loadCredentials();
 const teacherAccount = creds?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 test.skip(!SITE || !CLASS || !TOKEN || !teacherAccount, 'NOT VERIFIED: needs the workflow (preview, own class, fictional staging accounts)');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 test.describe.configure({ mode: 'parallel', retries: 0 });
 
 // A made-up boy of this run only (the shared test boys are changed by other runs at the same time): he must still have nothing at the end.
@@ -155,7 +157,7 @@ test('Chazara: a teacher reviews for over a minute and saves; no cycle, time or 
   if (await yes.isVisible().catch(() => false)) await yes.click();
   await expect(page.locator('#sumNote')).toContainText('no points are saved', { timeout: 20000 });
   await shot(page, 'chazara-2-summary');
-  await page.locator('#saveReviewed').click();
+  await page.locator('#afterDone').click();   // nothing to tick any more (owner, 27 Dec 2026): Next already saved, in preview only on the page
   await page.waitForTimeout(3000);
   const { writes, posts } = check('Chazara', log);
   expect(await boyRecords()).toEqual(nothing);

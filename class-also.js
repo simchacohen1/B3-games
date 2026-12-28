@@ -93,7 +93,7 @@
     root.addEventListener('b3-also-apply', function () { lastKey = ''; draw(); });
     var timer = setInterval(draw, 1000);
     draw();
-    return { refresh: function () { lastKey = ''; draw(); }, destroy: function () { clearInterval(timer); host.replaceChildren(); } };
+    return { sync: draw, refresh: function () { lastKey = ''; draw(); }, destroy: function () { clearInterval(timer); host.replaceChildren(); } };
   }
 
   var api = { selected: selected, setSelected: setSelected, applyToOthers: applyToOthers, report: report, mountPicker: mountPicker };

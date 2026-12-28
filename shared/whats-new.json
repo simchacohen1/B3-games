@@ -9,11 +9,51 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "Shorashim is simpler: you choose the class's words (regular path, a perek or your list). Boys review first, then learn new words. New: Dictionary, cards to print. Weekly booklet: SOLS Shoroshim.",
+            "Principals: reports count Class Pointer only for the teacher who opened it, show how often boys joined, and say “Not known” when something could not be read.",
+            "Chazara: on the class report, Choose pesukim your class learned. Every boy's list fills in by itself. Pressing Next saves his place, and you see each session's date and pesukim.",
+            "Chazara: boys now get 3 points for every full minute they review aloud (5 minutes = 15 points), up to 20 minutes a day. Points already earned stay as they were.",
+            "Yiddish Story 2: the words a boy knows are now colored in the story, as in Story 1. Green is learned, orange is practicing, blue is new in this step. Words he learned in Story 1 are green too.",
+            "Shorashim: a new extra game, Timed matching. A boy matches Hebrew words to their meanings against the clock, and his best time is saved. It does not change his level.",
+            "Every page now has the same two buttons at the top: ← Back (the page before) and 🏠 Home (Teacher Home for you, the boys' home for a boy).",
+            "Recording: the page no longer moves or refreshes by itself while a boy is recording or his recording is still being saved. If the computer tries to refresh it, the boy is asked first.",
+            "Posuk Practice: after a refresh the same posuk opens by itself, with every part the boy already recorded.",
+            "A boy who closes your shared lesson on the Home page keeps it closed, until you share something new or press Show large to everyone.",
+            "Daily Sefer HaMitzvos: only our own coloring pictures are shown. A mitzvah without one yet shows its words and matching game.",
+            "The \"Add to Gallery\" button is gone from the boys' pages. The Class Gallery and everything already in it stay as they are.",
+            "What's open, when: every tool is on one screen with its own Open or Close. Weekly schedule now reads like a timetable and says what is open in each time.",
+            "What's open, when: if a school day has no class times, Schedules now says that day counts as a day off, with one button to use the same times Monday–Thursday.",
+            "What's open, when is now the one place for locks: Class Access, the Arcade and Class times lead there and always agree. A tool switched off for one boy now says so.",
+            "Student Screens: a boy's tile no longer turns white while he plays a Class Activity.",
+            "Slow internet: games and Class Activities now say \"Loading…\" and try again by themselves, instead of a white page. A short internet drop no longer throws a boy out of an activity.",
+            "Rashi Letters: each boy now sees “Letters I mix up”, the pairs of letters he confuses, with a short practice on just those. You see the same pairs for every boy under Letter scores, Mix-ups.",
+            "New for boys: “Suggest an idea”, next to “Report a bug”. You read your boys' ideas under Bug reports, Student ideas. Other boys never see them.",
+            "Quiz Center: click a question (Q1, Q2…), then Mark this question, to mark every boy's answer one after another with ← and → arrows.",
+            "Quiz Center: a typed answer that is the same as your answer key now marks itself correct. Close answers still wait for you.",
+            "Quiz Center: Quiz control shows every question in one table. Slide it sideways; the names and the Score stay in place, and the Q1–Q10 buttons jump along it.",
+            "Student Whiteboards, 🔤 Hebrew tiles: pick a posuk and an activity, and every boy's board fills in. A small ✓ shows only you who has it all right.",
+            "Whiteboards: tap pesukim or Mishnayos to show them as large, clear text, on your own whiteboard or on every boy's board. “Put it in order” is no longer offered; saved ones still open.",
+            "Hebrew tiles: make a list of boards, each with its own activity, and try them yourself first. Boys press Check answers and see only their own score. You see everyone's score and tries.",
+            "Hebrew tiles: press 🎨 Style to choose the font, size, color, bold and line spacing before you send, with a preview. Each board on a list can have its own look.",
+            "Student Whiteboards: the “Bring it back” question and the drawing tip no longer cover a boy's board. “Bring it back” also never replaces an activity you just sent.",
+            "Quiz Center: the “Show on Zoom” button is gone from Quiz control.",
+            "Quiz Center: in a question's results, typed answers you have not marked yet now show as waiting, not as wrong.",
+            "Opening sols.tools now takes a signed-in teacher straight to Teacher Home. To look at the boys' page, use the small \"See the boys' home page\" link there.",
+            "New under Learning: SOLS Shoroshim & Shas Milim, weekly word lists for B2–B8 with three games. See your boys' best scores. It starts closed; open it in What's open, when.",
             "New on Teacher Home: Class Reports. Pick a tool on the left and see every boy's full work in it. Choose the class, boys, dates or \"Only problems\" once, and it stays the same for every tool.",
             "Class Reports: Daily points and Attendance now show the saved days for B3 ET and B3 WT. Before, they said nothing was saved.",
+            "Class Reports: Daily Checklist and Chayus Meter open on the newest day that has something saved, with a button for each day of the week. Chumash Chidon keeps every pasuk in the week it was learned.",
             "New School usage report for principals: six pages with search, filters and Export CSV, and a \"Needs attention\" list.",
             "School usage report: a boy in two classes now counts once in the school totals, so some totals are lower than before.",
             "Teachers can play the tools and games to show the class, even while they are locked for the boys. A small \"Teacher demo\" tag shows, and nothing you play counts for any boy.",
+            "B3 ET: Sholom Levertov now shows in the Quiz Center and in Assignments, By boy. Marks to Nigri now include him, and Nissan Eber in B3 ET Afternoon.",
+            "Marks to Nigri: B3 ET Afternoon and B3 WT Afternoon can now be chosen. Their marks go to the same Nigri classes, B3 ET and B3 WT.",
+            "The boys' home page now has the same pictures, names, order and groups (Learning, Class) as Teacher Home. What is locked for a boy stays hidden, as before.",
+            "A Chossid is a Lamdan: a draft you have not sent now updates by itself when you save new ratings. Marks and comments you changed yourself stay.",
+            "A Chossid is a Lamdan: Upload CSV fills in the week's marks and comments. Download blank CSV gives you the file with your boys already in it.",
+            "Sync to Nigri: a send that did not go through is now listed on the page, with a short reason and how many boys were not saved. Boys' names are not kept there.",
+            "Weekly Marks to Nigri: the mark's name now uses the parsha, like Posuk Practice Vayechi, and the description has the Hebrew dates. You can still type your own name.",
+            "Sync to Nigri attendance: the class list is now the same one your other marks use, so a new boy shows up. A boy whose Nigri number is not confirmed yet is marked and not sent.",
             "Games: a teacher can start a game, join the boys' games, or play the computer.",
             "▶ Play on a tool's teacher page opens it for you: Shorashim, sample Homework, the Quiz Center, the Game Show buzzer and more."
           ]
@@ -22,7 +62,10 @@
           "title": "Class Activities",
           "icon": "🏆",
           "items": [
-            "Live competitions: open an activity and press 🏆 Competition. The boys all start together, with a live leaderboard. Upload activity has the text for ChatGPT and a sample."
+            "Shorashim and Class Activities now read English aloud in a natural man's voice instead of the robotic one. Press 🔊 to hear it.",
+            "Live competitions: open an activity and press 🏆 Competition. The boys all start together, with a live leaderboard. Upload activity has the text for ChatGPT and a sample.",
+            "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers.",
+            "The text for ChatGPT now asks for games that wait for Next and fit on one screen. Before a competition, boys see that everyone begins with 0 points."
           ]
         },
         {
@@ -30,45 +73,61 @@
           "icon": "📖",
           "items": [
             "New \"Smaller parts\" button: a boy can record a posuk in very small pieces, the way it is translated. Still one send and one grade. Ready for all of Bereishis 23.",
+            "Smaller parts now go in one column, top to bottom, with big numbers. The part to record now is highlighted, and finished parts are checked off.",
             "Add or fix the smaller parts of any posuk: Translations, then Smaller parts. Tap between two words to add or remove a break.",
+            "Posuk Practice, Marking: pick a boy to see all his recordings in one list, then go through them with ← Previous and Next →. You can also write him a comment with any grade.",
             "Sending a recording in Posuk Practice is now free. The boy earns half his grade in points, up to 5: a 10 or 9 is 5 points, an 8 or 7 is 4. You still grade 0 to 10. Mishnayos Practice has not changed.",
-            "When Posuk Practice is closed, tapping a posuk now says so."
+            "When Posuk Practice is closed, tapping a posuk now says so.",
+            "Marking, Earlier recordings: a posuk sent in parts now lists its parts top to bottom, and each part has its own play button."
           ]
         },
         {
           "title": "What's open, when",
           "icon": "🔒",
           "items": [
+            "Teach several classes at once? On What's open, when, tick your other classes under \"Also apply my changes to\". Every Open and Close for the whole class then goes to them too.",
             "On Schedules, a time before class (like 6:30–8:45 AM) under After school now really opens before the first class.",
             "What's open, when has its lock icon back, in the bar at the top, on Teacher Home and on the page itself.",
             "Teacher Home now shows one line, What's open now, with a Change link. The old Keep to schedule, Locked and Open buttons are gone: they no longer did anything for the boys. Stop all is still there.",
             "When you open something, choose how long: until this class or break ends, or 5, 10, 15 or 20 minutes. It closes by itself, and the row shows the time.",
-            "Teach several classes at once? On What's open, when, tick your other classes under \"Also apply my changes to\". Opening or closing for the whole class then goes to them too.",
-            "Closing something during a break now asks first, and Who changed it shows who opened or closed what, and when."
+            "Closing something during a break now asks first, and Who changed it shows who opened or closed what, and when.",
+            "\"Open one game for some boys\" is now called \"Open one game…\" and starts on The whole class. For only some boys, tap Some boys and pick them."
           ]
         },
         {
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
+            "Student Screens: on weak Wi-Fi a boy's tile no longer gets stuck on “Reconnecting” with an old picture. While a new screen is still coming, his tile says so and how far it is (for example, 40%).",
+            "When you share while a boy is in a game or an activity, your lesson opens in a small window beside it and covers nothing. He can hide it. Need everyone? Press ⛶ Show large to everyone in the top bar.",
             "Poll now works from any of your Class Pointer tabs. Sent from the Student Screens tab, it used to reach no boy.",
             "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing.",
             "Student Screens are closer to real time: a boy's next page shows sooner, and slow Wi-Fi no longer leaves his screen far behind.",
             "Student Screens: a tile now says when it is a few seconds behind, when a boy is opening his next page, and when he left sols.tools.",
-            "Interactive, Give control: a boy's tap now lands on the answer he tapped, also when you have scrolled down the page."
+            "Student Screens in a second tab: when your lesson ends, the old tiles go away and the page says so. The next lesson appears by itself, with no refresh.",
+            "Interactive, Give control: a boy's tap now lands on the answer he tapped, also when you have scrolled down the page.",
+            "Class Pointer Interactive: when a boy has control and taps a word, that word is chosen, even if the lines on his screen break in other places than yours."
           ]
         },
         {
           "title": "Shorashim",
           "icon": "🌱",
           "items": [
+            "The Booklet now goes by week. Set your class's week on the Shorashim teacher page; it can move up every Sunday. Boys do that week's words first, then all the earlier weeks for Friday's test.",
             "Boys go up faster: levels now have 5 words, and a word is mastered after 3 right answers (or 2, if he gets a new word right the first 2 times).",
             "Nobody goes down, but level numbers are about double: Level 11 is now Level 21.",
             "Test my level again can now be used up to 3 times a day.",
             "Quick review: after every 3 rounds, 10 to 15 of a boy's old words come fast, one tap each. One wrong tap does not take away a mastered word; missing it again in a later round does.",
             "Learning words is now only about the meaning. The shoresh games moved to their own \"Shoresh games\" button, which opens after a boy masters the words of his perek or finishes a level.",
             "A mistake now costs one step instead of two, and a boy is no longer held in a level by his last one or two hard words. Those words keep coming until he knows them.",
-            "Back now goes to the boy's levels instead of the home page."
+            "Back now goes to the boy's levels instead of the home page.",
+            "Tracing now accepts a boy who starts on the number 1. Matching is one board, and every pair counts.",
+            "Test my level again now gives a second chance, and an unfinished test can be finished later the same day.",
+            "Perakim: each perek has \"Check what I know\", so a boy does not have to begin at Level 1.",
+            "His total now says \"75 words mastered in all\", so nobody takes it for his level.",
+            "New game: drag each Hebrew word onto its meaning. Tracing and memory flip are now under “Extra games”, only for boys who want them.",
+            "A new word shows its picture as a help, until the last question before it is mastered. If he misses that one, the picture comes back.",
+            "When a new word first comes up, the boy says it and its translation out loud 3 times."
           ]
         },
         {
@@ -77,7 +136,8 @@
           "items": [
             "Chazara, My pesukim: the list now fills the screen so a boy sees many pesukim at once, and it opens on the newest perek you opened in Choose perakim.",
             "Chazara: boys pick pesukim by tapping big boxes, one per pasuk, instead of long lists and drop-downs. Only the perakim you opened show, starting on the newest one.",
-            "Your Chazara tile on Teacher Home now opens the new Chazara class report (with Choose perakim). A small \"Old Chazara Chart\" link there still opens the old chart."
+            "Your Chazara tile on Teacher Home now opens the new Chazara class report (with Choose perakim). A small \"Old Chazara Chart\" link there still opens the old chart.",
+            "Chazara: boys can show one pasuk or many at once, Next goes round the cycle without stopping, and after a session they tap just the first and last pasuk they reviewed (or All pesukim)."
           ]
         },
         {
@@ -87,13 +147,16 @@
             "Multiple choice: boys see only the question at first. The colored choices appear on every screen, and are read aloud if you turned that on, once someone buzzes in.",
             "Fair buzzer: the boy who pressed first wins, even if his internet is slower.",
             "Multiple choice: when a boy taps a color, his answer and points are saved again. Picking a teammate to help and stealing work too.",
-            "When Game Show is open on What's open, when, boys can now play in every class. In some classes their questions and buzzes were refused."
+            "When Game Show is open on What's open, when, boys can now play in every class. In some classes their questions and buzzes were refused.",
+            "Team mode: every boy now sees his team, whose turn it is, and when his own turn comes. The point buttons say +10 and −5, and ask first when the points were already added."
           ]
         },
         {
           "title": "Multiplayer",
           "icon": "🎮",
           "items": [
+            "Manhunt is fairer: both sides see only what is near and not behind things, and nobody shows on the map. Boys hear steps nearby, and 👣 shows the side.",
+            "Manhunt: a bush hides only a boy who stands still. In the last 30 seconds the hiders flash on the seekers' map.",
             "When a race a boy taps has already closed, he can start a new game right there or join a friend who is waiting."
           ]
         },
@@ -101,6 +164,7 @@
           "title": "Homework",
           "icon": "📚",
           "items": [
+            "New in Create Assignment: 📒 Workbook. Pick the workbook and type the pages, like 31-33. Boys send a photo or file of each page, and you see which pages are missing.",
             "After handing in, a boy sees a clear Forgot a page? Send more button."
           ]
         },
@@ -115,7 +179,8 @@
           "title": "Quiz Center",
           "icon": "📝",
           "items": [
-            "The Quiz Center teacher pages are bigger and easier to read: larger words, taller rows and bigger buttons, using the whole width of your screen."
+            "The Quiz Center teacher pages are bigger and easier to read: larger words, taller rows and bigger buttons, using the whole width of your screen.",
+            "Boys can now change an answer until they press Finish. To stop that, set “Boys can change answers” to No when you give the quiz."
           ]
         }
       ]

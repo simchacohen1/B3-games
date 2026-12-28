@@ -2,8 +2,10 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
 import { traceIt } from './shorashim-trace';
+import { openMore } from './shorashim-nav';
 
 // Screenshots of every boy screen of the Shorashim revamp at 1366x768, named by step, so the look can be compared before and after a restyle.
 // Each screen must also fit with no page scrolling. Fictional staging accounts and the run's OWN temporary class.
@@ -18,6 +20,7 @@ const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher'
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || alef.length < 1 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 const STUDENTS = ['test_student_alef'];
 let n = 0;
 const shot = async (p: Page, name: string) => {
@@ -73,8 +76,7 @@ test('Shorashim boy screens: screenshots of every screen, one screen each', asyn
     await signInBoy(s, alef[0], CLASS);
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
-    await t.locator('.slider').click();
-    await expect(t.locator('#status')).toHaveText('Saved');
+    // (the switch that was here is gone: the class's open/close on Teacher Home decides, and the temporary class is open)
 
     // his own word bank: level 1 has 6 mastered, 3 learning, 1 needing practice and the rest new; level 2 has 4 mastered
     const vocab = JSON.parse(await (await s.request.get(SITE + '/shorashim/revamp/bank.json')).text());
@@ -92,14 +94,14 @@ test('Shorashim boy screens: screenshots of every screen, one screen each', asyn
     await shot(s, 'home');
 
     // ---- My Words Wall
-    await s.locator('#wallBtn').click(); await expect(s.locator('#v-wall')).toBeVisible();
+    await openMore(s); await s.locator('#wallBtn').click(); await expect(s.locator('#v-wall')).toBeVisible();
     await shot(s, 'words-wall');
     await s.locator('#wallBox .wtile').first().click({ position: { x: 14, y: 14 } });
     await shot(s, 'words-wall-tile-flipped');
     await s.locator('#wallBack').click(); await expect(s.locator('#v-home')).toBeVisible();
 
     // ---- Speed run
-    await s.locator('#speedBtn').click(); await expect(s.locator('#v-speedpick')).toBeVisible();
+    await openMore(s); await s.locator('#speedBtn').click(); await expect(s.locator('#v-speedpick')).toBeVisible();
     await shot(s, 'speed-run-pick');
     await s.locator('.speedn[data-n="10"]').click(); await expect(s.locator('#v-speed')).toBeVisible();
     await shot(s, 'speed-run-question');
@@ -137,6 +139,7 @@ test('Shorashim boy screens: screenshots of every screen, one screen each', asyn
         const vis = (e: Element) => { const r = (e as HTMLElement).getBoundingClientRect(); return r.width > 2 && r.height > 2 && !(e as HTMLButtonElement).disabled; };
         const board = document.querySelector('#gameBoard:not(.hidden)'); const click = (e: Element | undefined) => { if (e) (e as HTMLElement).click(); return !!e; };
         if (board) {
+          const dd = board?.querySelector('.ddword:not(.gone)') as HTMLElement | null; if (dd) { const w = (window as any).__spoken, n = Array.isArray(w) ? w.length : 0; dd.click(); (board!.querySelector('.ddslot[data-id="' + dd.dataset.id + '"] .ddplace') as HTMLElement).click(); if (Array.isArray(w)) w.length = n; return; }   // drag and drop: it says the word he placed (the owner asked for that)
           const bi = Array.from(board.querySelectorAll('[data-bi]')).filter(vis); if (click(bi[0])) return;
           if (click(Array.from(board.querySelectorAll('.tfyes, .tfno')).filter(vis)[0])) return;
           const down = Array.from(board.querySelectorAll('.mc.down')).filter(vis); if (down.length) { click(down[Math.floor(Math.random() * down.length)]); return; }
@@ -157,10 +160,10 @@ test('Shorashim boy screens: screenshots of every screen, one screen each', asyn
     await s.locator('#finishBtn').click(); await expect(s.locator('#v-home')).toBeVisible();
 
     // ---- rewards and play with friends
-    await s.locator('#rewardsBtn').click(); await expect(s.locator('#v-rewards')).toBeVisible();
+    await openMore(s); await s.locator('#rewardsBtn').click(); await expect(s.locator('#v-rewards')).toBeVisible();
     await shot(s, 'rewards');
     await s.locator('#rwBack').click(); await expect(s.locator('#v-home')).toBeVisible();
-    await s.locator('#friendsBtn').click(); await expect(s.locator('#v-friends')).toBeVisible();
+    await openMore(s); await s.locator('#friendsBtn').click(); await expect(s.locator('#v-friends')).toBeVisible();
     await s.waitForTimeout(800);
     await shot(s, 'play-with-friends');
   } finally {
