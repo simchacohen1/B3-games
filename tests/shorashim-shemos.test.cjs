@@ -11,7 +11,7 @@ test('Bereishis is exactly as it was: the same 50 perakim, the same word ids in 
 });
 
 test('the pilot: Shemos 1 to 3, every one a playable list under the key rule that is live today', () => {
-  assert.deepEqual(Object.keys(data.more), REFS); assert.deepEqual(REFS.map(r => data.more[r].length), [73, 104, 105]);
+  assert.deepEqual(Object.keys(data.more), REFS); assert.deepEqual(REFS.map(r => data.more[r].length), [67, 95, 96]);
   for (const r of REFS) {
     const key = Src.perekKey(r); assert.equal(key, 'c-' + r); assert.match(key, /^(vocab1|booklet|perek18|perek19|c-[a-z0-9]{3,38})$/); assert.equal(Src.perekOf(key), r);
     const act = active(key); assert.equal(act.error, undefined); assert.equal(act.count, data.more[r].length); assert.ok(L.validate(act.bank.entries).ok, r);
@@ -40,6 +40,15 @@ test('words that only look like one of our cards are left out, each with its rea
   for (const r of REFS) { assert.ok(src.leftOut[r].every(x => x.length === 3 && x[2].length > 5)); for (const id of never[r]) assert.ok(!data.more[r].includes(id), r + ' ' + id); }
 });
 
+// review of draft 1607, 2026-12-28: the right root is not enough. A card stays out when its English teaches another sense, or turns around who does it.
+test('a card is chosen only where its English is what the word means in that pasuk', () => {
+  const has = (r, id) => data.more[r].includes(id), at = (r, id) => (src.more[r].find(x => x[0] === id) || [])[1];
+  const out = { 'cv-l1-152': ['shemos2', 'shemos3'], 'cv-l1-120': ['shemos3'], 'cv-l2-090': ['shemos3'], 'cv-l1-187': REFS, 'cv-l1-190': ['shemos2'], 'cv-l1-194': ['shemos3'], 'cv-l1-156': ['shemos1', 'shemos3'], 'cv-l1-183': ['shemos2'] };   // gave birth, burned up, elders, enslaved or serve, no longer, bring up, take out, a baby
+  for (const id of Object.keys(out)) for (const r of out[id]) assert.ok(!has(r, id), r + ' ' + id);
+  // the same card where the pasuk does say it: every son that is born, they came, I will see, He said again
+  assert.equal(at('shemos1', 'cv-l1-152'), 22); assert.equal(at('shemos2', 'cv-l1-026'), 17); assert.equal(at('shemos3', 'cv-l1-096'), 3); assert.equal(at('shemos3', 'cv-l1-190'), 15); assert.equal(at('shemos2', 'cv-l1-120'), 20);
+});
+
 test('"Check what I know" in Shemos 1 and in Bereishis 1 are two things, and both names fit the rule that is live today', () => {
   const rule = /^[a-z]{3,12}:[a-z0-9-]{1,30}$/, a = E.perekKey('1', 4), b = E.perekKey('shemos1', 7); assert.match(a, rule); assert.match(b, rule);
   const u = { [a]: 5, [b]: 9 }; assert.deepEqual(E.perekCheck(u, '1'), { start: 4, at: 5 }); assert.deepEqual(E.perekCheck(u, 'shemos1'), { start: 7, at: 9 }); assert.deepEqual(E.perekCheck(u, 'shemos2'), { start: 1, at: 0 });
@@ -62,7 +71,7 @@ test('pictures: a word uses the picture approved for any card of the same word, 
 
 test('dictionary and print: the words of one Shemos perek, in its order, on the same cards; Bereishis 1 is not mixed with Shemos 1', () => {
   const words = WB.book({ vocab: bank.entries, lists: builtin.filter(l => l.entries), perakim: data }), ids = (where, order) => WB.find(words, { where, order });
-  const s1 = ids('pshemos1', data.more.shemos1); assert.equal(s1.length, 73); assert.ok(s1.every((c, i) => c.ids.includes(data.more.shemos1[i])));
+  const s1 = ids('pshemos1', data.more.shemos1); assert.equal(s1.length, 67); assert.ok(s1.every((c, i) => c.ids.includes(data.more.shemos1[i])));
   assert.equal(ids('p1', data.perakim[1]).length, data.perakim[1].length);
   assert.equal(words.length, WB.book({ vocab: bank.entries, lists: builtin.filter(l => l.entries), perakim: { words: data.words, perakim: data.perakim } }).length, 'no new cards in the dictionary');
 });

@@ -61,13 +61,13 @@ test('Shemos: the teacher picks it, the boy practices it, one progress and one p
     await signInAdult(t, teacherAccount, SITE); await t.goto(SITE + '/shorashim/revamp/teacher.html?class=' + C, { waitUntil: 'domcontentloaded' }); await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     await t.locator('#changeList').click(); await expect(t.locator('#perekGrid .pk')).toHaveCount(50); await expect(t.locator('#seferNote')).toBeHidden();
     await t.getByRole('button', { name: 'Shemos', exact: true }).click(); await expect(t.locator('#perekGrid .pk')).toHaveCount(3); await expect(t.locator('#seferNote')).toHaveText('3 of 40 perakim are ready so far.'); await expect(t.locator('#pickUse')).toBeDisabled();
-    await t.locator('#perekGrid [data-key="c-shemos2"]').click(); await expect(t.locator('#pickNow')).toContainText('New: Shemos, Perek 2 (104 words)'); await fits(t, 'picker with Shemos'); await shot(t, 'teacher-picks-shemos-2');
+    await t.locator('#perekGrid [data-key="c-shemos2"]').click(); await expect(t.locator('#pickNow')).toContainText('New: Shemos, Perek 2 (95 words)'); await fits(t, 'picker with Shemos'); await shot(t, 'teacher-picks-shemos-2');
     await t.locator('#pickUse').click(); await expect(t.locator('#listName')).toContainText('Shemos, Perek 2', { timeout: 30000 }); await expect(t.locator('#switchBack')).toHaveText('↩ Back to Perek 1', { timeout: 45000 }); await expect(t.locator('#listNote')).toHaveText('The words of this perek of Shemos.'); await fits(t, 'teacher page on Shemos'); await shot(t, 'teacher-page-on-shemos-2');
 
     // ---- the boy: straight into it, nothing lost, no word check
     await home('Shemos, Perek 2'); await fits(a, 'home'); await shot(a, 'boy-shemos-2'); expect((await mine('load')).words, 'switching changed none of his words').toEqual(before.words);
     expect(await a.locator('#tiles .tile[data-id]').evaluateAll(l => l.map(x => (x as HTMLElement).dataset.id)).then(l => l.filter(x => !s2.includes(x!)))).toEqual([]);
-    await openMore(a); await fits(a, 'more'); await a.locator('#allWordsBtn').click(); await expect(a.locator('#allTitle')).toHaveText('Shemos, Perek 2: all words'); await expect(a.locator('#allBox .allrow')).toHaveCount(104);
+    await openMore(a); await fits(a, 'more'); await a.locator('#allWordsBtn').click(); await expect(a.locator('#allTitle')).toHaveText('Shemos, Perek 2: all words'); await expect(a.locator('#allBox .allrow')).toHaveCount(95);
     for (const id of both) await expect(a.locator('#allBox .allrow[data-id="' + id + '"]'), id + ': mastered in Bereishis is mastered here').toHaveAttribute('data-status', 'mastered');
     await expect(pic(a.locator('#allBox .allrow[data-id="' + LAND + '"]')), 'the picture of the other card of the same word').toBeVisible(); await a.locator('#allBox .allrow[data-id="' + LAND + '"]').scrollIntoViewIfNeeded(); await fits(a, 'all words'); await shot(a, 'boy-all-words-land-with-its-picture');
 
@@ -81,7 +81,7 @@ test('Shemos: the teacher picks it, the boy practices it, one progress and one p
     }
 
     // ---- dictionary and print: Shemos by itself, with the same picture
-    await home('Shemos, Perek 2'); await a.locator('#dictBtn').click(); await expect(a.locator('#dictWhere')).toHaveValue('pshemos2'); await expect(a.locator('#dictCount')).toHaveText('104 words');
+    await home('Shemos, Perek 2'); await a.locator('#dictBtn').click(); await expect(a.locator('#dictWhere')).toHaveValue('pshemos2'); await expect(a.locator('#dictCount')).toHaveText('95 words');
     await a.locator('#dictWhere').selectOption('pshemos1'); await expect(a.locator('#dictCount')).toHaveText(s1.length + ' words'); await a.locator('#dictFind').fill('land'); await expect(pic(a.locator('#dictBox .dictrow').first())).toBeVisible(); await fits(a, 'dictionary'); await shot(a, 'boy-dictionary-shemos-1');
     await home('Shemos, Perek 2'); await a.locator('#printBtn').click(); await expect(a.locator('#prWhat')).toHaveValue('pshemos2'); await expect(a.locator('#prWhat')).toContainText('All the words of Shemos, Perek 2'); await fits(a, 'print'); await shot(a, 'boy-print-cards');
 
