@@ -45,7 +45,8 @@ const lineIsClear = async (p: Page, where: string) => {
     for (const x of Array.from(document.querySelectorAll('button,a[href],input,select,textarea,iframe,canvas,[role=button]')) as HTMLElement[]) {
       const s = getComputedStyle(x); if (s.visibility === 'hidden' || s.pointerEvents === 'none' && x.tagName !== 'IFRAME') continue;
       let q = x.getBoundingClientRect(), t = q.top, bt = q.bottom;
-      for (let a = x.parentElement; a; a = a.parentElement) if (getComputedStyle(a).overflowY !== 'visible' && a !== document.documentElement) { const c = a.getBoundingClientRect(); t = Math.max(t, c.top); bt = Math.min(bt, c.bottom); }
+      const fixed = (n: Element) => getComputedStyle(n).position === 'fixed';   // a fixed button is not cut off by the page's own box
+      if (!fixed(x)) for (let a = x.parentElement; a; a = fixed(a) ? null : a.parentElement) if (!fixed(a) && getComputedStyle(a).overflowY !== 'visible' && a !== document.documentElement) { const c = a.getBoundingClientRect(); t = Math.max(t, c.top); bt = Math.min(bt, c.bottom); }
       if (q.width > 1 && bt - t > 1 && q.left < b.right && q.right > b.left && t < b.bottom - .5 && bt > b.top + .5) hits.push(x.tagName + '#' + x.id + ' ' + (x.textContent || '').trim().slice(0, 30));
     }
     // Really on top: nothing is drawn over the line, and nothing of the page behind shows in its strip on a full-window layer.
