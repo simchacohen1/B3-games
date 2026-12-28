@@ -1,6 +1,6 @@
 'use strict';
 // 24 Dec 2026, the owner: boys get no message only because the teacher opened Class Pointer or is looking. What stays: messages that ask a boy
-// to do something, and one quiet line on his Home page that is always the same.
+// to do something. The line that says his teacher or principal may look is not part of this change (#1587, PR 1590).
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -55,15 +55,8 @@ test('"tap to join" is only about class: no word about watching or screens',()=>
   const words=[...fn.matchAll(/textContent='([^']*)'|say='([^']*)'|aria-label','([^']*)'/g)].map(m=>m[1]||m[2]||m[3]).join(' ');
   assert.doesNotMatch(words,/watch|screen|shar|see|view|look|📺/i);
 });
-test('no "somebody can see you" message anywhere in the boys\' lesson code',()=>{
-  for(const f of ['activity-share.js','live-mirror-student.js','live-mirror-frame.js','student-present.js'])
-    assert.doesNotMatch(read('class-pointer-prototype/'+f),/can see your sols|(being|is|are) watch(ed|ing) you/i,f);
-});
-test('the boy\'s Home page always has the one quiet line, tied only to being signed in as a boy',()=>{
-  const home=read('index.html');
-  assert.equal(home.split('Your teachers can view your sols.tools page during class.').length,2,'said once');
-  assert.match(home,/<\/div>\n  <p id="teacherViewLine">Your teachers can view your sols\.tools page during class\.<\/p>/,'right after the name bar');
-  assert.match(home,/#studentBar:not\(\.hidden\):has\(#switchStudentBtn:not\(\.hidden\)\) ~ #teacherViewLine \{ display: block; \}/);
-  assert.equal((home.match(/teacherViewLine/g)||[]).length,3,'no script turns it on or off');
-  assert.doesNotMatch(share,/teacherViewLine/);
+test('this change never takes away the line that tells a boy his teacher or principal may look, and adds no second one on Home',()=>{
+  // Today it is in live-mirror-student.js; with #1587 it is in activity-share.js, always on the page.
+  assert.match(read('class-pointer-prototype/live-mirror-student.js')+share,/Your teacher or principal (can see your sols\.tools screen|may view your SOLS Tools screen)/);
+  assert.doesNotMatch(read('index.html'),/teacherViewLine|can view your sols\.tools page/);
 });
