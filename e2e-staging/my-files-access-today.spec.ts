@@ -35,7 +35,7 @@ const get = async (p: string) => (await rest(p)).json() as Promise<any>;
 const put = async (p: string, v: unknown) => expect((await rest(p, { method: 'PUT', body: JSON.stringify(v) })).ok).toBe(true);
 const clear = async () => { for (const c of [CLASS, CLASS2]) if (TOKEN && ownClass(c)) for (const p of [`${W}/oneLockSwitch/testClasses/${c}`, `${W}/oneLock/${c}`]) await rest(p, { method: 'DELETE' }); };
 const contexts: BrowserContext[] = [];
-let cleanFiles: (() => Promise<void>)[] = [];
+const cleanFiles: (() => Promise<void>)[] = [];
 test.beforeAll(clear);
 test.afterAll(async () => {
   for (const run of cleanFiles.reverse()) await run().catch(e => console.log('cleanup: ' + e));
@@ -188,21 +188,16 @@ test('My Files today: open with nothing opened, by link and by address, and what
   await t.getByRole('button', { name: /^Student Whiteboards/ }).click();
   await expect(boy.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 90000 });
   await shot(boy, 'teacher-gave-a-board');
-  const files = await boy.context().newPage();
-  await files.goto(`${PAGE}?liveClass=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  // His own page opens the tab (as the board's "See all my files" button does), so the tab has his sign-in.
+  const opened = boy.context().waitForEvent('page');
+  await boy.evaluate(url => { window.open(url, '_blank'); }, `${PAGE}?liveClass=${CLASS}`);
+  const files = await opened;
   await expectLibraryOpen(files);
-  await t.close();   // the teacher leaves: the lesson and the boards are over
-  await files.waitForTimeout(5000);
+  await t.getByRole('button', { name: /Close boards/ }).click();
+  await expect(boy.locator('#myBoard .boards-bar')).toBeHidden({ timeout: 60000 });
+  await expectLibraryOpen(files);   // the tab that was already open
   await files.reload({ waitUntil: 'domcontentloaded' });
   await expectLibraryOpen(files);
   for (const name of [own, board, sheet]) await expect(item(files, name)).toBeVisible({ timeout: 60000 });
-  await shot(files, 'after-the-teacher-left-still-open');
-  // The teacher's own page is gone, so the worksheet is removed from a fresh one.
-  cleanFiles[0] = async () => {
-    const again = await newPage(browser);
-    await signInAdult(again, teacher!, SITE);
-    await again.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-    await again.waitForFunction(() => (window as any).ClassPointerBridge?.started?.() && !!(window as any).FTTSavedWork, null, { timeout: 90000 });
-    await again.evaluate(async id => { await (window as any).FTTSavedWork.worksheets.remove(id); }, sent.id);
-  };
+  await shot(files, 'after-the-board-was-taken-back-still-open');
 });
