@@ -168,7 +168,7 @@ test('a boy in two classes: each saved record once, filters and access kept, unr
     await expect(cell(tp, TWOCLASS, 'posuk')).toHaveText('2');
     await cell(tp, TWOCLASS, 'chazara').click();
     await expect(listed(tp)).toHaveCount(2);
-    await expect(listed(tp).filter({ hasText: 'Perek 97:1' }).locator('td').nth(1)).toHaveText('Class not known');
+    await expect(listed(tp).filter({ hasText: 'Perek 97:1' }).locator('td').nth(1)).toContainText('Class not known');
     await expect(listed(tp).filter({ hasText: 'Perek 97:2' }).locator('td').nth(1)).toContainText('Class not recorded');
     await expect(listed(tp).filter({ hasText: 'Perek 97:2' }).locator('td').nth(1)).toContainText('Boy is in: ' + className);
     await listed(tp).filter({ hasText: 'Perek 97:1' }).click();

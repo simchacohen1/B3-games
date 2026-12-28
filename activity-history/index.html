@@ -84,6 +84,7 @@ tbody tr.row:focus{outline:2px solid #2563eb;outline-offset:-2px}
  tr.row td:before{content:attr(data-l)': ';font-size:12px;color:#94a3b8;font-weight:700}
  tr.detail td{padding:8px 12px}
 }
+.tcard .nk{font-size:20px;white-space:nowrap}
 td .cin{display:block;font-size:12px;color:#64748b}
 td.cell.unk{background:#fef3c7;color:#92400e;font-weight:700}
 </style>
@@ -350,7 +351,7 @@ function drawOverview(){
  $('cards').innerHTML=ids.map(id=>{
   const t=tot[id],x=H.TOOL_BY_ID[id],un=isUnread(id,'',f.classId);
   const pts=t.hasPoints?(t.points>0?'+':'')+fmtN(t.points)+' points':t.hasSpent?fmtN(t.spent)+' ★ spent':'';
-  return '<button type="button" class="card tcard'+(t.count||un?'':' zero')+'" data-tool="'+esc(id)+'"><div class="tn">'+esc(x.icon+' '+x.label)+'</div><div class="tc">'+(un&&!t.count?'Not known':t.count+(un?'+':'')+' <small>'+(t.count===1&&!un?'activity':'activities')+'</small>')+'</div><div class="tp">'+esc(pts)+'</div></button>';
+  return '<button type="button" class="card tcard'+(t.count||un?'':' zero')+'" data-tool="'+esc(id)+'"><div class="tn">'+esc(x.icon+' '+x.label)+'</div><div class="tc">'+(un&&!t.count?'<span class="nk">Not known</span>':t.count+(un?'+':'')+' <small>'+(t.count===1&&!un?'activity':'activities')+'</small>')+'</div><div class="tp">'+esc(pts)+'</div></button>';
  }).join('');
  const studs=Object.entries(people).filter(([,p])=>!f.classId||p.classNames[f.classId]).map(([id,p])=>({id,name:p.name,className:f.classId?'':p.className||''})).sort((a,b)=>a.name.localeCompare(b.name));
  const miss1=(tool,sid)=>isUnread(tool,sid,f.classId),g=H.toolGrid(rows,studs,ids,miss1);
