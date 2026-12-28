@@ -168,3 +168,30 @@ test('teacher and two boys with opposite progress see the same curriculum colors
   for (const [i, p] of [strong, weak].entries()) expect(JSON.parse(await p.evaluate(() => sessionStorage.getItem('yiddishStagingProgress') || ''))).toEqual(JSON.parse(JSON.stringify(saved[i])));
   expect(errors).toEqual([]);
 });
+
+// Only yes/no facts about each sign-in answer and list request; no names, tokens or passcodes.
+const traceSignIn = () => {
+  const log: string[] = (window as any).__trace = [], t0 = Date.now(), add = (x: string) => log.push(((Date.now() - t0) / 1000).toFixed(1) + 's ' + x);
+  let site: any, n = 0;
+  Object.defineProperty(window, 'B3SiteSettings', { configurable: true, get: () => site, set: v => {
+    site = v; const real = v.onAuthStateChanged; if (!real) return; const listen = real.bind(v);
+    v.onAuthStateChanged = (cb: any) => { const me = ++n; add('listener ' + me); return listen((user: any, ok: any, access: any) => { add('answer to ' + me + ': user ' + !!user + ', teacher ' + !!ok); return cb(user, ok, access); }); };
+  } });
+  addEventListener('unhandledrejection', e => add('unhandled ' + String((e.reason && (e.reason.code || e.reason.name)) || 'error').slice(0, 60)));
+};
+const traceList = () => {
+  const d = Object.getOwnPropertyDescriptor(window, 'YiddishAPI')!;
+  Object.defineProperty(window, 'YiddishAPI', { configurable: true, get: d.get, set: v => { d.set!.call(window, v); const call = v.call; v.call = async (a: string, x: any) => { const log = (window as any).__trace; try { const r = await call(a, x); log.push(a + ' ok'); return r; } catch (e: any) { log.push(a + ' failed: ' + String(e.message).slice(0, 80)); throw e; } }; } });
+};
+test('the teacher gets the class\'s own Story 1 words every time he opens Story 2', async ({ browser }) => {
+  const teacher = await open(browser); await teacher.addInitScript(traceSignIn); await teacher.addInitScript(traceList);
+  await signInAdult(teacher, teacherAccount!, SITE);
+  const bad: string[] = [];
+  for (let i = 1; i <= 8; i++) {
+    await teacher.goto(SITE + '/yiddish/story2/index.html?part=5&class=TEST-ALEF', { waitUntil: 'domcontentloaded' });
+    const good = await expect.poll(async () => { const w = byWord(await colors(teacher).catch(() => [])); return !w[REMOVED] && !!w['קעניג']; }, { timeout: 15000 }).toBe(true).then(() => true, () => false);
+    if (!good) bad.push('open ' + i + ': ' + (await teacher.evaluate(() => (window as any).__trace)).join(' | '));
+  }
+  expect(bad, 'opens that kept the standard list').toEqual([]);
+  expect(errors).toEqual([]);
+});
