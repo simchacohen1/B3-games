@@ -24,7 +24,7 @@ const problems = (p: Page) => p.evaluate(() => {
   const inList = (e: Element) => e.closest('.lboard, .lchips, .lset');
   els.forEach((a, i) => { const x = a.getBoundingClientRect(); if (!inList(a) && (x.left < -1 || x.top < -1 || x.right > innerWidth + 1 || x.bottom > innerHeight + 1)) out.push('OUTSIDE ' + name(a));
     els.slice(i + 1).forEach(b => { if (a.contains(b) || b.contains(a)) return; const y = b.getBoundingClientRect(); if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 2 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 2) out.push('OVERLAP ' + name(a) + ' / ' + name(b)); }); });
-  const d = document.documentElement; if (d.scrollHeight > innerHeight + 1 || d.scrollWidth > innerWidth + 1) out.push('PAGE SCROLLS'); return out;
+  const set = document.querySelector('.lset'); if (set && set.scrollHeight > set.clientHeight + 1) out.push('SETTINGS SCROLL ' + set.scrollHeight + ' > ' + set.clientHeight); const d = document.documentElement; if (d.scrollHeight > innerHeight + 1 || d.scrollWidth > innerWidth + 1) out.push('PAGE SCROLLS'); return out;
 });
 const fits = async (p: Page, what: string) => { for (const z of SIZES) { await p.setViewportSize(z); await p.waitForTimeout(300); await expect.poll(() => problems(p), { message: what + ' ' + z.width, timeout: 6000 }).toEqual([]); } };
 async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls: string) {

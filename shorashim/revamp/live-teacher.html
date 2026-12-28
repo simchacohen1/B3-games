@@ -6,7 +6,7 @@
 <title>Shorashim live game · Teacher view · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
 <link rel="stylesheet" href="style.css?v=20261228-source3">
-<link rel="stylesheet" href="live.css?v=20261228-live1">
+<link rel="stylesheet" href="live.css?v=20261228-live1b">
 <script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
@@ -29,8 +29,8 @@
       <label>Words <select id="lWords"></select></label>
       <div class="lrange"><label>Word <input id="lFrom" type="number" inputmode="numeric" min="1"></label><label>to <input id="lTo" type="number" inputmode="numeric" min="1"></label></div>
       <p class="rule" id="lNote"></p>
-      <label>How long <select id="lCount"></select></label>
-      <p class="rule">Only for this game. What the class learns in Shorashim stays the same, and no stars or progress change.</p>
+      <div class="lpair"><label>Length <select id="lCount"></select></label></div>
+      <p class="rule">Only for this game: the class’s words, stars and progress stay the same.</p>
       <button class="btn primary" id="lOpen" type="button">Open the lobby</button>
     </fieldset>
     <div class="card lgame" id="lGame"></div>
