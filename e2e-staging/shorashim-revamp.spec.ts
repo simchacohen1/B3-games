@@ -278,12 +278,12 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await expect(t.locator('#boysBody tr', { hasText: nameA })).toBeVisible(); await expect(t.locator('.startsel, .retake')).toHaveCount(0);
     await noScroll(t, 'teacher page before the tests');
 
-    // 3. Boy A (knows almost nothing) takes the placement test: "Not sure" every time, so he starts at level 1 after one level (5 words)
+    // 3. Boy A (knows almost nothing) takes the placement test: "Not sure" every time, so he stays where he is
 
     console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 3');
     await s.reload({ waitUntil: 'domcontentloaded' });
     const a = await takePlacement(s, bank, 1, true);
-    expect(a.asked).toBe(5);
+    expect(a.asked, 'his own check: 5 words where he is, then one more chance a little further on').toBe(10);
     await expect(s.locator('#pdoneText')).toHaveText('You go on from the same place.');
     await s.locator('#pgoBtn').click();
     await expect(s.locator('#v-home')).toBeVisible();
