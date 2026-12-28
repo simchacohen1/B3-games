@@ -68,3 +68,6 @@ test('Matching: a refresh keeps the pairs he found; the Hebrew card has only the
 test('the invitation goes out from the game itself, so the boys see it at once', () => {
   const s = read('live-host.js'); assert.match(s, /paint\(\); tell\(\); if/); assert.match(s, /function tell\(\)/); assert.equal((s.match(/[^\w.]invite\(\)/g) || []).length, 2, 'only where it is made and in tell()');
 });
+test('after a refresh the teacher keeps the words he chose for this game', () => {
+  const s = read('live-host.js'); assert.match(s, /watch\(live\[0\]\); recall\(\)/); assert.match(s, /watch\(code\); keep\(\)/); assert.match(s, /k\.code !== st\.code/);
+});
