@@ -105,10 +105,12 @@ test('Posuk Practice homework ticks by itself when the boy sends straight from P
       studentIds: [sender.id, drafter.id], items: [{ type: 'posuk', details: { sefer: 'Bereishis', perek: 1, from: 5, to: 5, skills: ['reading'] } }],
       autoDone: true, publishNow: true });
     assignmentId = made.id;
-    // A fresh class has every tool closed: open Homework and Posuk Practice (item posuk-practice-scroll) for an hour, as a teacher would.
+    // A fresh class has every tool closed and no practice window: open Homework and Posuk Practice (item posuk-practice-scroll)
+    // for an hour, and let the class practise Bereishis 1 (as posuk-boy-recordings.spec.ts does), as a teacher would.
     await t.evaluate(async ({ cls, until }) => {
-      const access = (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil');
-      await access.update({ homework: until, 'posuk-practice-scroll': until });
+      const db = (window as any).firebase.database();
+      await db.ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil').update({ homework: until, 'posuk-practice-scroll': until });
+      await db.ref('b3Games/workspaces/b3-2026/classes/' + cls + '/posukPracticeLimit').set({ startSefer: 'Bereishis', startPerek: 1, startPosuk: 1, endSefer: 'Bereishis', endPerek: 1, endPosuk: 31 });
     }, { cls: classId, until: Date.now() + 60 * 60 * 1000 });
 
     // Boy 1: straight to Posuk Practice, records and sends. Its own page asks Homework to look; the homework is Done.
