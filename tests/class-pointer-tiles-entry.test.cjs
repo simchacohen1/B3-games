@@ -9,7 +9,7 @@ const read=name=>fs.readFileSync(path.join(__dirname,'..','class-pointer-prototy
 test('My Whiteboard has its own Hebrew tiles button, only there, and it only opens the window',()=>{
   const d=read('teacher-dashboard.js');
   assert.match(d,/tilesBtn\.addEventListener\('click',\(\)=>window\.ClassPointerBoards\?\.pickWords\?\.\(\)\)/);
-  assert.match(read('teacher-dashboard.css'),/body\.boards-on \.cp-tiles-btn[^{]*\{display:none\}/,'never beside the Student Whiteboards button');
+  assert.match(read('teacher-dashboard.css'),/body:has\(#boardsView:not\(\[hidden\]\)\) \.cp-tiles-btn\{display:none\}/,'never beside the Student Whiteboards button');
   assert.match(d,/tilesBtn\.hidden=!onTeach\|\|!window\.ClassPointerBoards\?\.pickWords/);
 });
 

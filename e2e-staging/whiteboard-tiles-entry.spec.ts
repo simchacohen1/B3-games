@@ -105,7 +105,9 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
     await expect(p.locator('#studentBar')).toBeVisible({ timeout: 60000 });
   }));
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 180000 }).toBeGreaterThanOrEqual(2);
-  await tab('whiteboards').click();
+  // Opens Student Whiteboards and counts the Hebrew tiles buttons in that same instant, before any timer of the page.
+  const openBoards = () => t.evaluate(() => { (document.querySelector('.cp-workspace-tab[data-workspace="whiteboards"]') as HTMLElement).click(); return [...document.querySelectorAll('button')].filter(b => /Hebrew tiles/.test(b.textContent || '') && b.getClientRects().length).length; });
+  expect(await openBoards(), 'one Hebrew tiles button, the first time too').toBe(1);
   for (const p of [A, B]) await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 });
   await expect.poll(() => t.locator('.board-tile').count(), { timeout: 60000 }).toBe(2);
 
@@ -152,7 +154,7 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
     expect(await Promise.all([A, B].map(see)), when + ': the boys see what they saw').toEqual(before);
     expect(await Promise.all([A, B].map(work)), when + ': their boards are as they were').toEqual(away);
     for (const p of [A, B]) expect((await p.evaluate(() => (window as any).__got) as string[]).filter(x => x !== 'board-mode:false'), when + ': no whiteboard message').toEqual([]);
-    expect(await t.evaluate(() => document.body.classList.contains('boards-on')), when + ': Student Whiteboards is not open').toBe(false);
+    expect(await t.evaluate(() => (document.querySelector('#boardsView') as HTMLElement).hidden), when + ': Student Whiteboards is not open').toBe(true);
   };
   expect(await crowdedTop(t)).toEqual([]);
   await shot(t, 'teacher-hebrew-tiles-button-on-my-whiteboard');
@@ -201,12 +203,10 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
 
   // ---- The boys' own work was kept: going back to Student Whiteboards shows it again, untouched ----
   // The two Hebrew tiles buttons are never on the page together, not even while it changes over.
-  await t.evaluate(() => { const w = window as any; w.__most = 0; w.__watch = setInterval(() => { w.__most = Math.max(w.__most, [...document.querySelectorAll('button')].filter(b => /Hebrew tiles/.test(b.textContent || '') && b.getClientRects().length).length); }, 15); });
-  await tab('whiteboards').click();
+  expect(await openBoards(), 'one Hebrew tiles button at a time').toBe(1);
   for (const p of [A, B]) await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 });
   await expect.poll(async () => JSON.stringify(await Promise.all([A, B].map(work))), { timeout: 30000, message: 'the work they had started is still there' }).toBe(JSON.stringify(mine));
   await shot(A, 'boy-A-his-work-is-still-there');
-  expect(await t.evaluate(() => { const w = window as any; clearInterval(w.__watch); return w.__most; }), 'one Hebrew tiles button at a time').toBe(1);
   await tab('teach').click(); await expect(entry).toBeEnabled({ timeout: 30000 }); await t.waitForTimeout(3000);
   for (const p of [A, B]) await p.evaluate(() => { (window as any).__got.length = 0; });
 
