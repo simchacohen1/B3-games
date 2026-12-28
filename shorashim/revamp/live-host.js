@@ -21,7 +21,7 @@
   function paintWords() {
     const w = st.words, o = (k, t) => '<option value="' + esc(k) + '">' + esc(t) + '</option>', now = listFor(w.key);
     const own = Object.keys(w.custom).filter(k => k !== w.key && w.custom[k] && w.custom[k].name && !Src.perekOf(k));
-    $('lWords').innerHTML = (now.error ? '' : o(w.key, 'What the class learns now: ' + now.name)) + (w.key === Src.PATH ? '' : o(Src.PATH, 'Regular path'))
+    $('lWords').innerHTML = (now.error ? '' : o(w.key, now.name + ' (the class now)')) + (w.key === Src.PATH ? '' : o(Src.PATH, 'Regular path'))
       + (own.length ? '<optgroup label="My lists">' + own.map(k => o(k, w.custom[k].name)).join('') + '</optgroup>' : '')
       + '<optgroup label="Bereishis">' + Object.keys(w.perakim.perakim).filter(n => Src.perekKey(n) !== w.key).map(n => o(Src.perekKey(n), 'Perek ' + n)).join('') + '</optgroup>';
     $('lWords').onchange = wordsNote; wordsNote();
@@ -39,6 +39,14 @@
     const mode = C.modeOf($('lMode').value), qs = mode === 'space' ? C.manyQuestions(w.entries, C.SPACE_MAX, pics) : C.questions(w.entries, Number($('lCount').value), pics);
     if (qs.length < 4) throw new Error('These words are too few for a game. Choose more words.');
     return { mode, label: w.name, questions: qs, total: qs.length, seconds: C.MODES[mode].clock ? 60 * Number($('lTime').value) : 0 };
+  }
+
+  /* what he chose stays with his game, so after a refresh "Play again" does not quietly use other words */
+  const FIELDS = ['lMode', 'lWords', 'lFrom', 'lTo', 'lCount', 'lTime'];
+  function keep() { try { sessionStorage.setItem('shorashim-live', JSON.stringify({ code: st.code, v: FIELDS.map(id => ($(id) ? $(id).value : '')) })); } catch (e) { /* no storage: he chooses again */ } }
+  function recall() {
+    let k = null; try { k = JSON.parse(sessionStorage.getItem('shorashim-live') || 'null'); } catch (e) { return; } if (!k || k.code !== st.code || !Array.isArray(k.v)) return;
+    FIELDS.forEach((id, i) => { const x = $(id), v = String(k.v[i] || ''); if (!x || !v || (x.options && !Array.from(x.options).some(o => o.value === v))) return; x.value = v; if (x.options && x.onchange) x.onchange(); });
   }
 
   /* ---------- the room ---------- */
@@ -70,13 +78,13 @@
     for (let i = 0; i < 8 && !code; i++) { const c = C.newCode(); if (!(await roomRef(c).child('state').once('value')).exists()) code = c; }
     if (!code) throw new Error('Could not open a game. Try again.');
     await roomRef(code).set(Object.assign({ host: st.me.participantId, hostName: st.me.participantName, hostRole: 'teacher', state: 'lobby', round: 1, createdAt: stamp() }, g));
-    watch(code);
+    watch(code); keep();
   }
   async function start() { if (!C.here(st.room).length) throw new Error('No boys have joined yet.'); await st.ref.update({ state: 'playing', startedAt: stamp() }); }
   async function end() { const code = st.code; if (!st.ref || !st.room || st.room.state === 'ended') return; await st.ref.update({ state: 'ended', endedAt: stamp() }); await inviteRef(code).remove().catch(() => {}); }
   /* the same boys, new questions; words chosen on the left are used */
   async function again() {
-    const g = build(), r = st.room; await st.ref.set(Object.assign({ host: st.me.participantId, hostName: st.me.participantName, hostRole: 'teacher', state: 'lobby', round: (Number(r.round) || 1) + 1, createdAt: stamp(), players: C.again(r) }, g));
+    const g = build(), r = st.room; await st.ref.set(Object.assign({ host: st.me.participantId, hostName: st.me.participantName, hostRole: 'teacher', state: 'lobby', round: (Number(r.round) || 1) + 1, createdAt: stamp(), players: C.again(r) }, g)); keep();
   }
   async function close() { const code = st.code; unwatch(); st.room = null; st.code = ''; await Promise.all([roomRef(code).remove(), inviteRef(code).remove()]).catch(e => { console.error(e); status('The game may still be open. Refresh the page and close it again.', true); }); paint(); }
 
@@ -121,7 +129,7 @@
     const live = mine.find(([, r]) => r.state !== 'ended' && now() - Number(r.createdAt) < C.KEEP_MS);
     mine.forEach(([k]) => { if (!live || k !== live[0]) { roomRef(k).remove().catch(() => {}); inviteRef(k).remove().catch(() => {}); } });
     $('l-msg').classList.add('hidden'); $('l-body').classList.remove('hidden'); paint();
-    if (live) { watch(live[0]); }
+    if (live) { watch(live[0]); recall(); }
   }
   main().catch(fail);
 })();
