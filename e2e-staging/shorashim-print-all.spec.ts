@@ -64,6 +64,10 @@ test('print cards: the whole list, ranges, picks, a search, a perek and a class 
     await range(5, 5); await count(1); expect((await go()).ids).toEqual([all[4]]);
     for (const [a, b] of [[9, 3], [0, 4], [1, total + 1], ['', 4]]) { await range(a, b); await expect(t.locator('#status')).toContainText('Type two numbers from 1 to ' + total); await count(1); }
 
+    // ---- one short sheet for a real printer: the three cards that used to be cut off, and five more, saved as a file of two pages to try front and back on paper
+    const PAPER = ['cv-l2-054', 'cv-l2-173', 'cv-l3-087', 'cv-l1-127', 'cv-l1-200', 'cv-l3-093', 'cv-l3-063', 'cv-l3-062']; await t.locator('#prNone').click(); await listIds(total); for (const id of PAPER) await t.locator(`#prList .prword[data-id="${id}"]`).click(); await count(8); const paper = await go(); expect(paper.ids.slice().sort()).toEqual(PAPER.slice().sort()); expect(paper.sheets).toBe(1); expect(await pages()).toBe(2);
+    await t.emulateMedia({ media: 'print' }); await t.pdf({ path: path.join(SHOTS, 'duplex-test-sheet.pdf'), preferCSSPageSize: true, printBackground: true }); await t.emulateMedia({ media: null });
+
     // ---- parts: each prints its own sheets, the next part is ready by itself, and together they are everything
     await range(1, 170); await expect(t.locator('#prPart')).toBeVisible(); await t.locator('#prPart').selectOption('1'); const got: string[] = [];
     for (const part of [1, 2, 3]) { await expect(t.locator('#prGo')).toHaveText('Print part ' + part); if (part === 2) await shot(t, 'part-2-of-3'); got.push(...(await go()).ids); } expect(got).toEqual(all.slice(0, 170));
