@@ -171,3 +171,92 @@ test('Daily Points and Teacher Points rows keep the email of the teacher who gav
   assert.equal(rows.find(r => r.tool === 'daily').teacherEmail, 'rabbi.a@x.org');
   assert.deepEqual(rows.filter(r => r.tool === 'points').map(r => r.teacherEmail).sort(), ['rabbi.b@x.org', undefined].sort());
 });
+
+/* ---- One saved record = one row (made-up boys only) ---- */
+const names = { c1: 'Class One', c2: 'Class Two' };
+const inClass = (sid, id) => ({ sid, name: 'Boy ' + sid, classId: id, className: names[id] });
+/* What the page does: read every class, then keep each saved record once. */
+const load = (memberships, build, known) => C.oneRowPerRecord(memberships.flatMap(([sid, id]) => build(inClass(sid, id))), known || names);
+const BOTH = [['s1', 'c1'], ['s1', 'c2']];
+
+test('one saved try, chazara, Chayus day or practice of a boy in two classes is one row, with its points once', () => {
+  const chayus = { students: { s1: { days: { '2026-11-01': { level: 2, levelName: 'Strong', points: 3, minutes: 12 } } } } };
+  const rows = load(BOTH, w => [
+    ...C.posukRows(w, { '3_4': { a: { timestamp: 1000, hebrewScore: 90 } } }),
+    ...C.chazaraRows(w, { e1: { reviewApplied: true, perek: 1, posuk: 2, createdAt: 5 } }),
+    ...C.chayusRows(w, chayus), ...C.rashiProgressRows(w, { lastActive: 9 })
+  ]);
+  assert.deepEqual(rows.map(r => r.tool).sort(), ['chayus', 'chazara', 'posuk', 'rashi']);
+  const t = C.toolTotals(rows, ['chayus', 'posuk']);
+  assert.deepEqual([t.chayus.count, t.chayus.points, t.posuk.count], [1, 3, 1]);
+  const g = C.toolGrid(rows, [{ id: 's1', name: 'Boy' }], ['posuk', 'chazara', 'chayus', 'rashi']);
+  assert.equal(g.rows[0].total, 4);
+});
+
+test('different tries stay different: same posuk, same time, same score, another posuk with the same try id, another boy', () => {
+  const same = { timestamp: 1000, hebrewScore: 90 };
+  const rows = load([...BOTH, ['s2', 'c1']], w => C.posukRows(w, { '3_4': { a: same, b: same }, '3_5': { a: same } }));
+  assert.equal(rows.length, 6);
+  assert.equal(rows.filter(r => r.sid === 's1').length, 3);
+});
+
+test('the class filter still lists the work in each of his classes, and the dates still narrow it', () => {
+  const at = s => new Date(s + 'T12:00:00').getTime();
+  const rows = load([...BOTH, ['s2', 'c2']], w => C.posukRows(w, { '3_4': { a: { timestamp: at('2026-11-05') }, b: { timestamp: at('2026-11-09') } } }));
+  const n = f => C.applyFilters(rows, f).length;
+  assert.deepEqual([n({}), n({ classId: 'c1' }), n({ classId: 'c2' }), n({ classId: 'c3' })], [4, 2, 4, 0]);
+  assert.equal(n({ classId: 'c1', from: '2026-11-09', to: '2026-11-09' }), 1);
+  assert.equal(n({ classId: 'c2', student: 's1', tool: 'posuk', to: '2026-11-05' }), 1);
+});
+
+test('the class is named only when known: saved with the work, or his one class; never guessed, never a class the viewer may not see', () => {
+  const ev = saved => ({ e1: { reviewApplied: true, perek: 1, posuk: 2, createdAt: 5, ...(saved ? { workspaceClassId: saved } : {}) } });
+  const one = (m, saved, known) => { const r = load(m, w => C.chazaraRows(w, ev(saved)), known); assert.equal(r.length, 1); return r[0]; };
+  assert.equal(one(BOTH, 'c2').className, 'Class Two');
+  assert.equal(one([...BOTH].reverse(), 'c2').className, 'Class Two', 'the order the classes load in does not matter');
+  const none = one(BOTH, '');
+  assert.equal(none.className, C.CLASS_NOT_KNOWN);
+  assert.match(none.classNote, /not known here.*Class One, Class Two/);
+  assert.equal(one([['s1', 'c1']], '').className, 'Class One');
+  const hidden = one([['s1', 'c1']], 'secret-class', { c1: 'Class One' });
+  assert.equal(hidden.className, C.CLASS_NOT_KNOWN);
+  assert.doesNotMatch(hidden.className + hidden.classNote, /secret/);
+});
+
+test('work that belongs to one class stays separate for each class', () => {
+  const quiz = { quizzes: [{ key: 'q', title: 'Quiz A', attempts: [{ launchId: 'L1', status: 'completed', date: 4, correct: 8, total: 10, pct: 80 }] }] };
+  const cards = { cards: { k: { word: 'אמר', learnedAt: 9 } } };
+  assert.equal(load(BOTH, w => C.quizRows(w, quiz, { L1: { classId: w.classId } })).length, 2);
+  assert.equal(load(BOTH, w => C.shorashimRows(w, cards)).length, 2);
+  /* B3 ET and B3 WT keep these in one place, so there it is one record. */
+  assert.equal(load(BOTH, w => C.quizRows(w, quiz, { L1: {} })).length, 1);
+  assert.equal(load(BOTH, w => C.shorashimRows(w, cards, null, true)).length, 1);
+  const awards = C.rewardRows({ dailyAwards: { s1: { c1: { '2026-11-02': { points: 3, savedAt: 1 } }, c2: { '2026-11-02': { points: 3, savedAt: 1 } } } } }, { s1: { name: 'Boy', classId: 'c1', className: 'Class One' } });
+  assert.equal(C.oneRowPerRecord(awards, names).length, 2);
+});
+
+test('the saved records are not changed, and the ids other reports use stay the same', () => {
+  const saved = { '3_4': { a: { timestamp: 1000, hebrewScore: 90 } } }, before = JSON.stringify(saved);
+  const raw = C.posukRows(inClass('s1', 'c1'), saved), copy = JSON.stringify(raw);
+  C.oneRowPerRecord(raw, names);
+  assert.equal(JSON.stringify(saved), before);
+  assert.equal(JSON.stringify(raw), copy);
+  assert.equal(raw[0].id, 'posuk:c1:s1:3_4/a');
+});
+
+test('work that could not be read is not known: only that boy, tool and class, and it does not pull the average down', () => {
+  const un = C.unreadCheck([{ tool: 'posuk', sid: 'b', classId: 'c1' }]);
+  assert.deepEqual([un('posuk', 'b', ''), un('posuk', 'b', 'c1'), un('posuk', '', 'c1')], [true, true, true]);
+  assert.deepEqual([un('posuk', 'a', ''), un('chazara', 'b', ''), un('posuk', 'b', 'c2')], [false, false, false]);
+  const studs = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], rows = [{ sid: 'a', tool: 'posuk' }, { sid: 'a', tool: 'posuk' }];
+  assert.equal(C.toolGrid(rows, studs, ['posuk'], (t, s) => un(t, s, '')).avg.posuk, 2);
+  assert.equal(C.toolGrid(rows, studs, ['posuk']).avg.posuk, 1);
+});
+
+test('the page keeps each saved record once, and a failed read is told apart from an empty one', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../activity-history/index.html'), 'utf8');
+  assert.match(html, /H\.oneRowPerRecord\(allRows/);
+  assert.match(html, /if\(v===undefined\)miss\(tool,\[id\]\)/);
+  assert.match(html, /This is not known, not zero/);
+  assert.doesNotMatch(html, /Everything students did in every tool/);
+});
