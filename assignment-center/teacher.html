@@ -707,7 +707,7 @@ function assignmentCounts(a){var c={total:0,handedIn:0,approved:0,waiting:0,past
 function dateLine(a){var p=pubOf(a);if(p==='draft')return 'Created '+H.when(a.createdAt)+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date');return 'Given '+H.when(givenAt(a))+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date')}
 // Every boy's work that is handed in and waiting for a check, in every assignment the boys can see, oldest first.
 // Drafts are skipped (boys cannot see them). This one list feeds the home badge, the header badge and the strip.
-function waitingList(){var out=[];if(classLoading())return out;((state.data&&state.data.assignments)||[]).forEach(function(a){if(pubOf(a)==='draft')return;Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];if(isWaiting(a,s))out.push({a:a,id:id,s:s})})});
+function waitingList(){var out=[];if(state.data&&state.dataClassId!==state.classId)return out;((state.data&&state.data.assignments)||[]).forEach(function(a){if(pubOf(a)==='draft')return;Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];if(isWaiting(a,s))out.push({a:a,id:id,s:s})})});
   return out.sort(function(x,y){return sentAt(x.s)-sentAt(y.s)||String(x.s.name).localeCompare(String(y.s.name))})}
 function drawWaitingCount(){var n=waitingList().length;$('reviewCount').textContent=String(n);$('reviewCount').title=plural(n,'boy')+' waiting for your check';$('waitBadge').textContent=n+' waiting';$('waitBadge').hidden=!n;return n}
 function sortedAssignments(list){list=list.slice();var k=state.reportSort;

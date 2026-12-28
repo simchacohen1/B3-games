@@ -129,7 +129,7 @@ test('the waiting strip keeps every date and says so when days are chosen', () =
 // #1601 review 8147251320: while another class loads (or fails), nothing of the previous class is shown.
 test('class switch: list, waiting strip and side panel show loading at once, then error with Try again; days and view stay', () => {
   assert.match(page, /function classLoading\(\)\{return !!state\.data&&state\.dataClassId!==state\.classId\}/);
-  assert.match(page, /function waitingList\(\)\{var out=\[\];if\(classLoading\(\)\)return out;/, 'no previous-class waiting work (strip, badges)');
+  assert.match(page, /function waitingList\(\)\{var out=\[\];if\(state\.data&&state\.dataClassId!==state\.classId\)return out;/, 'no previous-class waiting work (strip, badges); written out so the badge test can run it alone');
   assert.match(page, /drawWaitingCount\(\);drawRange\(\);\n  if\(classLoading\(\)\)\{renderClassLoading\(\);return\}/, 'the report draws the loading state, after the days and before any list');
   const draw = page.match(/function renderClassLoading\(\)\{[^\n]*\n[^\n]*\n[^\n]*/)[0];
   for (const part of ["$('list').replaceChildren(loadingCard())", "$('sidePanel').replaceChildren(", "strip.replaceChildren(", "$('asgTabs').replaceChildren()"]) assert.ok(draw.includes(part), part);
