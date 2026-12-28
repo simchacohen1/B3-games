@@ -1,7 +1,7 @@
 import { test, expect, type Page, type BrowserContext } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
 
 // #1574 (27 Dec 2026), on the REAL staging homework server and Posuk Practice. Fictional teacher, fresh fictional boys.
 // The teacher gives a Posuk Practice homework (Bereishis 1:5, Reading). Boy 1 goes STRAIGHT to Posuk Practice (no homework link),
@@ -32,7 +32,11 @@ const shot = async (page: Page, name: string) => { await page.waitForTimeout(500
 // without assignment-center/homework-workbook.js). So every file on it is served from this run's own preview channel
 // (latest main + this branch, as the staging build made it); the page keeps the main staging address. Raw repo files are
 // never used: they still name the live servers, which the staging build rewrites. watchPage still blocks any live request.
-const LIVE_SERVER = /us-central1-b3-games\.cloudfunctions\.net|b3-games-default-rtdb\.firebaseio\.com|b3-games\.firebaseapp\.com|b3-games\.firebasestorage\.app/;
+// The live hosts come from staging-common's FORBIDDEN_HOSTS (the list watchPage blocks), so this file names none itself.
+// Only the live data and sign-in servers (database, functions, sign-in, storage) are checked in page text; website addresses
+// may appear in links on purpose. Any request to any of FORBIDDEN_HOSTS is still blocked by watchPage.
+const LIVE_SERVERS = FORBIDDEN_HOSTS.filter(h => /firebaseio|cloudfunctions|firebaseapp|firebasestorage/.test(h));
+const namesLiveServer = (text: string) => { const t = text.toLowerCase(); return LIVE_SERVERS.some(h => t.includes(h)); };
 async function serveBranch(page: Page) {
   await page.route(u => u.origin === HW_SITE, async r => {
     if (r.request().method() !== 'GET') return r.continue();
@@ -42,7 +46,7 @@ async function serveBranch(page: Page) {
     const type = resp.headers()['content-type'] || '';
     const body = await resp.body();
     // The staging guard files (/staging/*) list the live servers on purpose, to block them; every other page or script must not.
-    if (!u.pathname.startsWith('/staging/') && /text|javascript|json/.test(type) && LIVE_SERVER.test(body.toString('utf8'))) throw new Error(u.pathname + ' on the branch preview still names a live server; refusing to serve it.');
+    if (!u.pathname.startsWith('/staging/') && /text|javascript|json/.test(type) && namesLiveServer(body.toString('utf8'))) throw new Error(u.pathname + ' on the branch preview still names a live server; refusing to serve it.');
     return r.fulfill({ status: 200, headers: { 'content-type': type, 'cache-control': 'no-store' }, body });
   });
 }
