@@ -17,7 +17,7 @@ async function ownerClassIds(db,ownerId){
 async function teacherMayRead(db,uid,ownerId,classId,trace){
   const no=reason=>{if(trace)trace.reason=reason;return false;};
   const classIds=classId?[classId]:await ownerClassIds(db,ownerId);
-  if(!classIds.length)return no('student-has-no-class');
+  if(!classIds.length)return no('student-profile-has-no-class');
   if(trace)trace.classId=classIds.join(',');
   const teacher=await db.ref(`b3Games/workspaces/${WS}/teachers/${uid}`).get();
   if(teacher.child('active').val()!==true)return no('teacher-not-active');

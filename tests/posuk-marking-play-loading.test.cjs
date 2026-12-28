@@ -43,9 +43,9 @@ for(const f of FILES){
     let t = world(); put(t, W + '/classes/A/members/boy', undefined); assert.deepEqual(await ask(t), [false, 'student-not-active-member-of-class']);
     t = world(); put(t, W + '/classes/A/members/boy/active', false); assert.deepEqual(await ask(t), [false, 'student-not-active-member-of-class']);
     t = world(); put(t, W + '/classes/A/active', false); assert.deepEqual(await ask(t), [false, 'class-inactive']);
-    t = world(); put(t, S + '/memberships/b3-2026_A/active', false); assert.deepEqual(await ask(t), [false, 'student-has-no-class']);
-    t = world(); put(t, S + '/memberships/b3-2026_A/workspaceId', 'other'); assert.deepEqual(await ask(t), [false, 'student-has-no-class']);
-    t = world(); put(t, S, undefined); assert.deepEqual(await ask(t), [false, 'student-has-no-class']);
+    t = world(); put(t, S + '/memberships/b3-2026_A/active', false); assert.deepEqual(await ask(t), [false, 'student-profile-has-no-class']);
+    t = world(); put(t, S + '/memberships/b3-2026_A/workspaceId', 'other'); assert.deepEqual(await ask(t), [false, 'student-profile-has-no-class']);
+    t = world(); put(t, S, undefined); assert.deepEqual(await ask(t), [false, 'student-profile-has-no-class']);
   });
   test(who + 'unchanged: a class on his profile still decides alone, and so does the class in a gallery path', async () => {
     const t = world(); put(t, S + '/profile/classId', 'B'); put(t, W + '/classes/B/members/boy', { active:true });
