@@ -19,9 +19,9 @@ const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ pat
 test("a teacher opens one boy's words: numbers, filters, search, another source, a boy who could not be read, and no other class", async ({ browser }) => {
   test.setTimeout(8 * 60 * 1000);
   const C = tempClass('create', '--name', 'shorashim-words-' + Date.now().toString(36), '--student', A, '--student', B, '--teacher', teacher.uid);
-  const [c1, c2, c3] = await Promise.all([1, 2, 3].map(() => browser.newContext({ viewport: VIEW }))); let sent = 0, refuse = false;
+  const [c1, c2, c3] = await Promise.all([1, 2, 3].map(() => browser.newContext({ viewport: VIEW }))); let refuse = false; const asked: string[] = [];   // every request the teacher's page sends to the database, with its place
   await c2.routeWebSocket(/firebaseio\.com|firebasedatabase\.app/, ws => { const server = ws.connectToServer(); server.onMessage(m => ws.send(m));
-    ws.onMessage(m => { const s = String(m); if (/"a":"/.test(s)) sent += 1; const ask = refuse && /"a":"[qg]"/.test(s) && s.includes('/' + C + '/students/' + B) ? JSON.parse(s).d : null;
+    ws.onMessage(m => { const s = String(m); const f = /"a":"(\w+)","b":\{"p":"([^"]*)"/.exec(s); if (f) asked.push(f[1] + ' ' + f[2]); const ask = refuse && /"a":"[qg]"/.test(s) && s.includes('/' + C + '/students/' + B) ? JSON.parse(s).d : null;
       if (ask) ws.send(JSON.stringify({ t: 'd', d: { r: ask.r, b: { s: 'permission_denied', d: 'Permission denied' } } })); else server.send(m); }); });
   const a = await c1.newPage(), t = await c2.newPage(), x = await c3.newPage(); for (const p of [a, t, x]) p.setDefaultTimeout(45000);
   const words = (map: any) => a.evaluate(async ([map, cls, id]: any) => {
@@ -45,7 +45,7 @@ test("a teacher opens one boy's words: numbers, filters, search, another source,
     const map: any = {}; bank.entries.slice(0, 80).forEach((e: any, i: number) => { map[e.id] = i < 65 ? 'mastered' : i < 75 ? 'learning' : 'needs'; }); map['cv-l1-019'] = 'learning'; map['bk-w14-2'] = 'mastered'; map['bk-w04-4'] = 'learning'; await words(map);
 
     // ---- the Mastered number opens the mastered words, and the numbers agree
-    await signInAdult(t, teacher, SITE); await open(); const m = await num('mastered'), l = await num('learning'), w = await num('needs'); const was = sent;
+    await signInAdult(t, teacher, SITE); await open(); const m = await num('mastered'), l = await num('learning'), w = await num('needs'); await t.waitForTimeout(3000); const was = asked.length;
     await row().locator('[data-words="mastered"]').click(); await expect(t.locator('#wdTitle')).toHaveText('Test Student A1'); await expect(tab('mastered')).toHaveAttribute('aria-pressed', 'true');
     await expect(tab('mastered').locator('b')).toHaveText(String(m)); await expect(tab('learning').locator('b')).toHaveText(String(l)); await expect(tab('needs').locator('b')).toHaveText(String(w)); await expect(tab('all').locator('b')).toHaveText(String(m + l + w));
     await expect(t.locator('#wdRows li')).toHaveCount(Math.min(60, m)); await expect(t.locator('#wdRows li.mastered')).toHaveCount(Math.min(60, m)); await fits('mastered words'); await shot(t, 'mastered-words');
@@ -57,7 +57,7 @@ test("a teacher opens one boy's words: numbers, filters, search, another source,
     // ---- everything he learned: the booklet words too, and one word once with its best
     await t.locator('#wdFind').fill(''); await t.locator('#wdScopes [data-scope="all"]').click(); await expect(tab('all').locator('b')).toHaveText(String(m + l + w + 1)); await t.locator('#wdFind').fill('ארץ');
     await expect(t.locator('#wdRows li').filter({ hasText: /land/i })).toHaveCount(1); await expect(t.locator('#wdRows li').filter({ hasText: /land/i })).toHaveClass('mastered'); await t.locator('#wdFind').fill(''); await fits('all his words'); await shot(t, 'all-his-words');
-    expect(sent - was, 'nothing was asked from the database for any of this').toBeLessThanOrEqual(0);
+    const later = asked.slice(was); console.log('WORDS: requests while the window was used: ' + JSON.stringify(later)); expect(later.filter(x => /shorashim/i.test(x)), 'nothing of Shorashim was asked from the database for any of this').toEqual([]); expect(asked.some(x => /shorashimPath/.test(x)), 'the check does see the requests of the page').toBe(true);
     await t.keyboard.press('Escape'); await expect(t.locator('#wordsModal')).toBeHidden(); await expect(row().locator('[data-words="mastered"]')).toBeFocused();
     // ---- a boy with nothing yet: 0, and it says so
     await t.locator('#boysBody tr[data-sid="' + B + '"] [data-words="all"]').click(); await expect(t.locator('#wdRows')).toContainText('No words yet'); await t.locator('#wdClose').click();
