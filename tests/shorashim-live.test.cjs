@@ -67,3 +67,7 @@ test('a late save from the round before counts as nothing, and one boy plays in 
   const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', 'live.js'), 'utf8');
   assert.match(js, /up = \{ score: g\.score, q: g\.q, round: g\.round/); assert.match(js, /v !== g\.tab && st\.g === g\) moved\(g\)/);
 });
+test('a lock that comes while a boy is still joining keeps him out', () => {
+  const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', 'live.js'), 'utf8'), at = js.indexOf('head = await Promise.all'), look = js.indexOf('if (locked()) return lockedNow();', at), letIn = js.indexOf('const g = st.g = {', at);
+  assert.ok(at > 0 && look > at && look < letIn, 'the lock is looked at again after the answer and before he is let in');
+});
