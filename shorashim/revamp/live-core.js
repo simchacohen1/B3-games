@@ -69,7 +69,9 @@
   const leftMs = (room, now, offset) => (Number(room && room.seconds) > 0 && Number(room.startedAt) > 0 ? Math.max(0, Number(room.startedAt) + 1000 * Number(room.seconds) - (now + (Number(offset) || 0))) : Infinity);
   const clock = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
-  const players = room => Object.entries((room && room.players) || {}).filter(([, p]) => p && typeof p === 'object').map(([id, p]) => Object.assign({ id }, p, { name: String(p.name || 'Player').slice(0, 32), score: Number(p.score) || 0, q: Number(p.q) || 0, finishedAt: Number(p.finishedAt) || 0 }));
+  /* a line that a late save brought in from the round before counts as nothing */
+  const lineOf = (room, p) => (Number(room.round) > 0 && Number(p.round) > 0 && Number(p.round) !== Number(room.round) ? Object.assign({}, p, { score: 0, q: 0, finishedAt: 0, got: '' }) : p);
+  const players = room => Object.entries((room && room.players) || {}).filter(([, p]) => p && typeof p === 'object').map(([id, p]) => [id, lineOf(room, p)]).map(([id, p]) => Object.assign({ id }, p, { name: String(p.name || 'Player').slice(0, 32), score: Number(p.score) || 0, q: Number(p.q) || 0, finishedAt: Number(p.finishedAt) || 0 }));
   const here = room => players(room).filter(p => !p.left || p.finishedAt);   // a boy who finished counts, also when he closed the page
   const allDone = room => { const a = here(room); return a.length > 0 && a.every(p => p.finishedAt); };
   /* best first: more right, then done sooner, then further along. Two boys with the same score and no finish time yet share the place. */
