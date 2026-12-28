@@ -28,25 +28,21 @@ test.use({
 });
 
 const shot = async (page: Page, name: string) => { await page.waitForTimeout(500); return page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
-// This branch's pages exactly as the staging build made them (this run's own preview channel), served on the main staging
-// address. Raw repo files are not used: they still name the live servers, which the staging build rewrites.
-const BRANCH_FILES = ['/record_pesukim/student.html', '/assignment-center/student.html', '/assignment-center/homework-mode.js', '/assignment-center/homework-items.js'];
-const LIVE_HOST = /b3-games(\.firebaseapp\.com|\.firebasestorage\.app|-default-rtdb\.firebaseio\.com|\.cloudfunctions\.net|\.web\.app)/;
-const staged = new Map<string, string>();
-async function stagedFile(pathname: string) {
-  if (!staged.has(pathname)) {
-    const res = await fetch(SITE + pathname, { cache: 'no-store' });
-    if (!res.ok) throw new Error('Could not read ' + pathname + ' from the branch preview: ' + res.status);
-    const body = await res.text();
-    if (LIVE_HOST.test(body)) throw new Error(pathname + ' on the branch preview still names a live server; refusing to serve it.');
-    staged.set(pathname, body);
-  }
-  return staged.get(pathname)!;
-}
+// The homework server accepts only the main staging address, but that address may hold an older build (for example
+// without assignment-center/homework-workbook.js). So every file on it is served from this run's own preview channel
+// (latest main + this branch, as the staging build made it); the page keeps the main staging address. Raw repo files are
+// never used: they still name the live servers, which the staging build rewrites. watchPage still blocks any live request.
+const LIVE_SERVER = /us-central1-b3-games\.cloudfunctions\.net|b3-games-default-rtdb\.firebaseio\.com|b3-games\.firebaseapp\.com|b3-games\.firebasestorage\.app/;
 async function serveBranch(page: Page) {
-  await page.route(u => u.origin === HW_SITE && BRANCH_FILES.includes(u.pathname), async r => {
-    const pathname = new URL(r.request().url()).pathname;
-    await r.fulfill({ status: 200, contentType: (pathname.endsWith('.html') ? 'text/html' : 'text/javascript') + '; charset=utf-8', body: await stagedFile(pathname) });
+  await page.route(u => u.origin === HW_SITE, async r => {
+    if (r.request().method() !== 'GET') return r.continue();
+    const u = new URL(r.request().url());
+    const resp = await r.fetch({ url: SITE + u.pathname + u.search }).catch(() => null);
+    if (!resp || !resp.ok()) return r.continue();
+    const type = resp.headers()['content-type'] || '';
+    const body = await resp.body();
+    if (/text|javascript|json/.test(type) && LIVE_SERVER.test(body.toString('utf8'))) throw new Error(u.pathname + ' on the branch preview still names a live server; refusing to serve it.');
+    return r.fulfill({ status: 200, headers: { 'content-type': type, 'cache-control': 'no-store' }, body });
   });
 }
 async function boyPage(ctx: BrowserContext, boy: { name: string; passcode: string }, classId: string) {
@@ -86,6 +82,7 @@ test('Posuk Practice homework ticks by itself when the boy sends straight from P
   const tCtx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const t = await tCtx.newPage();
   const tw = await watchPage(t);
+  await serveBranch(t);
   const api = (body: any) => t.evaluate(async b => (window as any).HomeworkCommon.call(b, await (window as any).firebase.auth().currentUser.getIdToken()), { classId, ...body });
   const access = (op: string) => t.evaluate(async ({ cls, op }) => { try { await (window as any).B3SiteSettings.manageClassAccessAction(cls, 'submissionOpenChange', { op, rule: 'p:Bereishis_1' }); return true; } catch (_e) { return false; } }, { cls: classId, op });
   let assignmentId = '';
