@@ -41,7 +41,8 @@ async function serveBranch(page: Page) {
     if (!resp || !resp.ok()) return r.continue();
     const type = resp.headers()['content-type'] || '';
     const body = await resp.body();
-    if (/text|javascript|json/.test(type) && LIVE_SERVER.test(body.toString('utf8'))) throw new Error(u.pathname + ' on the branch preview still names a live server; refusing to serve it.');
+    // The staging guard files (/staging/*) list the live servers on purpose, to block them; every other page or script must not.
+    if (!u.pathname.startsWith('/staging/') && /text|javascript|json/.test(type) && LIVE_SERVER.test(body.toString('utf8'))) throw new Error(u.pathname + ' on the branch preview still names a live server; refusing to serve it.');
     return r.fulfill({ status: 200, headers: { 'content-type': type, 'cache-control': 'no-store' }, body });
   });
 }
