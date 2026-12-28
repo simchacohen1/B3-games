@@ -68,7 +68,11 @@ test('boy: longest card on a laptop, Chromebook and narrow screen; coloring stil
   const boy = await boyOn(browser, '2026-12-30', 586);
   // The two longest questions: N195 (586) and P180 (577) also keep the layout, answered.
   for (const [card, ref] of [[586, 'N195'], [577, 'P180']] as const) {
-    if (card === 577) await boy.evaluate(() => (window as any).eval('load')(577));
+    if (card === 577) {
+      // The date lock: a card of another day does not open from here. He goes back day by day, as a boy does.
+      await boy.evaluate(() => (window as any).eval('load')(577)); expect(await boy.evaluate(() => (window as any).eval('num'))).toBe(586);
+      for (let i = 0; i < 3; i++) await boy.locator('#yesterday').click();
+    }
     await pictureReady(boy, card); const long = await question(boy); expect(long.ref).toBe(ref);
     for (const [name, width, height] of [['laptop', 1366, 768], ['chromebook', 1280, 640]] as const) {
       await boy.setViewportSize({ width, height }); await boy.waitForTimeout(500);
@@ -78,6 +82,7 @@ test('boy: longest card on a laptop, Chromebook and narrow screen; coloring stil
       await shot(boy, 'long-' + ref + '-answered-' + name);
     }
   }
+  await boy.locator('#today').click(); await pictureReady(boy, 586);
   await boy.locator('#dayCards [data-card="587"]').click(); await pictureReady(boy, 587);
   for (const [name, width, height] of [['laptop', 1366, 768], ['chromebook', 1280, 640], ['narrow', 600, 900]] as const) {
     await boy.setViewportSize({ width, height }); await boy.waitForTimeout(500);
