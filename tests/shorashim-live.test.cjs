@@ -61,3 +61,9 @@ test('the invitation goes out from the game itself, so the boys see it at once',
 test('after a refresh the teacher keeps the words he chose for this game', () => {
   const s = read('live-host.js'); assert.match(s, /watch\(live\[0\]\); recall\(\)/); assert.match(s, /watch\(code\); keep\(\)/); assert.match(s, /k\.code !== st\.code/);
 });
+test('a late save from the round before counts as nothing, and one boy plays in one tab', () => {
+  const r = { round: 2, players: { a: { name: 'A', round: 1, score: 9, q: 9, finishedAt: 5 }, b: { name: 'B', round: 2, score: 1, q: 1 } } };
+  assert.deepEqual(C.ranked(r).map(p => p.id + p.score), ['b1', 'a0']); assert.equal(C.allDone({ round: 2, players: { a: r.players.a } }), false);
+  const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', 'live.js'), 'utf8');
+  assert.match(js, /up = \{ score: g\.score, q: g\.q, round: g\.round/); assert.match(js, /v !== g\.tab && st\.g === g\) moved\(g\)/);
+});
