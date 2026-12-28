@@ -8,6 +8,8 @@
 // Shapes (positions are 0..1 across and down the 16:9 board, and are the CENTER of a tile):
 //   activity = {kind:'tiles', tiles:[{id:'t1',text:'וַיֹּאמֶר'}], boxes:[{id:'b1',label:'שורש'}], instruction:''}
 //              and maybe style:{font,size:'large',color,bold}: how the words on the tiles look, the same on every student's board
+//              and for one word (board-words-core.js) word:'build'|'break', cue: the words shown large, say: the English that can be heard,
+//              and many:true on a box that takes several letters (they stand in the order of the word)
 //   state    = [{id:'t1', x, y, box:'b1' | ''}]   (drawing order: the last one is on top)
 // The text of a tile is never part of the state, so a student can only move tiles, never change the words.
 (function(root,factory){
@@ -15,7 +17,7 @@
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(root)root.ClassPointerTiles=api;
 })(typeof window!=='undefined'?window:null,function(){
-  const LIMITS={tiles:40,boxes:40,tileText:24,label:32,instruction:120,source:1500};
+  const LIMITS={tiles:40,boxes:40,tileText:24,label:32,instruction:120,source:1500,cue:40,say:60};
   const FONT='"David Libre","Frank Ruehl CLM","Times New Roman",serif';
   // How the words look. Only what is not the usual look is kept. Red and green are not offered: they mean wrong and right.
   const STYLE={
@@ -84,10 +86,12 @@
     const boxes=[],seenBox=new Set();
     for(const item of rawBoxes){
       if(!item||typeof item.id!=='string'||!ID.test(item.id)||item.id[0]!=='b'||seenBox.has(item.id))return null;
-      seenBox.add(item.id);boxes.push({id:item.id,label:clean(item.label,LIMITS.label)});
+      seenBox.add(item.id);boxes.push({id:item.id,label:clean(item.label,LIMITS.label),...(raw.word==='break'&&item.many===true?{many:true}:{})});
     }
-    const style=cleanStyle(raw.style);
-    return{kind:'tiles',tiles,boxes,instruction:clean(raw.instruction,LIMITS.instruction),...(style?{style}:{})};
+    const style=cleanStyle(raw.style),word=raw.word==='build'||raw.word==='break'?raw.word:'',cue=clean(raw.cue,LIMITS.cue),say=clean(raw.say,LIMITS.say);
+    // One word on a board: a few boxes and a few tiles, or it is not one.
+    if(word&&(!cue||!boxes.length||boxes.length>6||tiles.length>16))return null;
+    return{kind:'tiles',...(word?{word,cue,...(say?{say}:{})}:{}),tiles,boxes,instruction:clean(raw.instruction,LIMITS.instruction),...(style?{style}:{})};
   }
 
   // ---------- Layout: where the boxes are and where the tiles start ----------
@@ -108,6 +112,8 @@
   const grown=new WeakMap();
   function growOf(activity){
     if(activity.style?.size!=='large')return 1;
+    // Letters to take apart are already as large as their boxes allow.
+    if(activity.word)return activity.word==='build'?1.2:1;
     if(!grown.has(activity))grown.set(activity,[1.3,1.25,1.2,1.15,1.1,1.05].find(g=>roomFor(activity,g))||1);
     return grown.get(activity);
   }
@@ -120,9 +126,53 @@
     return rowHeight(Math.ceil(n/cols),grow)>=tall+.03&&activity.tiles.every(t=>estimateWidth(t.text,count,grow)*.95<=wide);
   }
 
+  // ---------- One word on a board ----------
+  // The place and the word on top, the tiles under it, the boxes at the bottom with their names inside.
+  const LABEL=.038;
+  const isLetter=text=>HEBREW.test(text);
+  const wordFont=activity=>activity.word==='build'?.045*growOf(activity):.035*Math.min(1,5/Math.max(1,activity.tiles.filter(t=>isLetter(t.text)).length));
+  const wordTile=(activity,text)=>wordFont(activity)*(Math.max(1,letterCount(text))*.62+1);
+  function wordBoxes(activity){
+    const matching=activity.boxes.some(b=>!b.many),row=(list,w,h,y)=>list.map((b,i)=>({...b,w,h,y,ty:y+(matching?.029:.02),x:.5+((list.length-1)/2-i)*(w+GAP)}));
+    if(activity.word==='build')return row(activity.boxes,Math.min(.2,(.94-(activity.boxes.length-1)*GAP)/activity.boxes.length),.27,.83);
+    const many=activity.boxes.filter(b=>b.many),one=activity.boxes.filter(b=>!b.many);
+    return[...row(many,.308,matching?.185:.27,matching?.68:.76),...row(one,.308,.185,.88)];
+  }
+  function wordHome(activity){
+    const place=(list,y)=>{
+      const rows=[[]];let wide=0;
+      for(const t of list){const w=wordTile(activity,t.text);if(wide+w>.92&&rows[rows.length-1].length){rows.push([]);wide=0}rows[rows.length-1].push({id:t.id,w});wide+=w+GAP}
+      const step=wordFont(activity)*1.9*(16/9)+GAP;
+      return rows.flatMap((r,n)=>{let right=.5+(r.reduce((s,t)=>s+t.w,0)+(r.length-1)*GAP)/2;return r.map(t=>{const x=right-t.w/2;right-=t.w+GAP;return{id:t.id,x:round(x),y:round(y+n*step),box:''}})});
+    };
+    if(activity.word==='build')return place(activity.tiles,.40);
+    return[...place(activity.tiles.filter(t=>isLetter(t.text)),.38),...place(activity.tiles.filter(t=>!isLetter(t.text)),.51)];
+  }
+  // Letters go only in the boxes for letters, meanings only in the boxes for meanings.
+  const fits=(activity,id,box)=>activity.word!=='break'||!!box.many===isLetter(activity.tiles.find(t=>t.id===id)?.text||'');
+  // Letters in one box stand beside each other in the order of the word, however they were put in.
+  function settle(activity,state){
+    const many=activity.boxes.some(b=>b.many)?wordBoxes(activity).filter(b=>b.many):[];if(!many.length)return state;
+    const order=new Map(activity.tiles.map((t,i)=>[t.id,i])),spots=new Map();
+    for(const b of many){
+      const ids=state.filter(t=>t.box===b.id).map(t=>t.id).sort((x,y)=>order.get(x)-order.get(y)),step=Math.min(wordFont(activity)*1.9,(b.w-.01)/Math.max(1,ids.length));
+      ids.forEach((id,i)=>spots.set(id,{x:round(b.x+((ids.length-1)/2-i)*step),y:round(b.ty)}));
+    }
+    return state.map(t=>spots.has(t.id)?{...t,...spots.get(t.id)}:t);
+  }
+  // The English that can be heard on a word board: the whole word, and the meanings that are written on it.
+  function sounds(activity){
+    if(!activity?.word)return[];
+    const list=[activity.say||'',...activity.boxes.map(b=>b.label.split(': ')[1]||''),...activity.tiles.map(t=>t.text)];
+    return Array.from(new Set(list.filter(t=>/[a-z]/i.test(t)&&t[0]!=='(')));
+  }
+  // The boxes whose check is over when words left or entered these: letters taken from one box always belong in another.
+  const touched=(activity,ids)=>activity?.boxes.some(b=>b.many&&ids.includes(b.id))?ids.concat(activity.boxes.filter(b=>b.many).map(b=>b.id)):ids;
+
   function boxLayout(activity){
     const list=activity.boxes,n=list.length;
     if(!n)return[];
+    if(activity.word)return wordBoxes(activity);
     const grow=growOf(activity),cols=colsOf(n),gap=GAP,w=boxWidth(cols,grow),rowH=rowHeight(Math.ceil(n/cols),grow),h=Math.min(.12*grow,rowH-.02);
     return list.map((box,i)=>{
       const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols),col=i%cols;
@@ -132,11 +182,11 @@
   }
   // Where a filled box's name goes: {at, size} below the middle of the box, as a share of the board's height. null: no room.
   function labelRoom(activity){
-    const n=activity.boxes.length;if(!n)return null;
+    const n=activity.boxes.length;if(!n||activity.word)return null;
     const grow=growOf(activity),tall=fontFraction(activity.tiles.length)*grow*1.9*(16/9),room=rowHeight(Math.ceil(n/colsOf(n)),grow)-tall;
     return room<.03?null:{at:tall/2+Math.min(room,.045)/2+.002,size:Math.min(room*.72,.034)};
   }
-  const homeState=activity=>trayRows(activity,growOf(activity)).state;
+  const homeState=activity=>activity.word?wordHome(activity):trayRows(activity,growOf(activity)).state;
   function trayRows(activity,grow){
     const count=activity.tiles.length,th=fontFraction(count)*grow*1.9*(16/9),gap=GAP;
     const state=[];let right=.96,y=TRAY.top+th/2;
@@ -154,37 +204,39 @@
   function cleanTile(activity,raw){
     if(!raw||typeof raw.id!=='string'||!activity.tiles.some(t=>t.id===raw.id)||!unit(raw.x)||!unit(raw.y))return null;
     const box=raw.box==null||raw.box===''?'':String(raw.box);
-    if(box&&!activity.boxes.some(b=>b.id===box))return null;
+    if(box&&!activity.boxes.some(b=>b.id===box&&fits(activity,raw.id,b)))return null;
     // A tile that is in a box always sits in the middle of that box, whatever place was sent.
-    if(box){const at=boxLayout(activity).find(b=>b.id===box);if(at)return{id:raw.id,x:round(at.x),y:round(at.y),box}}
+    if(box){const at=boxLayout(activity).find(b=>b.id===box);if(at)return{id:raw.id,x:round(at.x),y:round(at.ty??at.y),box}}
     return{id:raw.id,x:round(raw.x),y:round(raw.y),box};
   }
   // A saved or received list of tile places: only real tiles, each once, one tile per box; anything missing starts at home.
   function cleanState(activity,raw){
     if(!activity)return null;
-    const home=homeState(activity),out=[],seen=new Set(),used=new Set();
+    const home=homeState(activity),out=[],seen=new Set(),used=new Set(),many=id=>activity.boxes.some(b=>b.id===id&&b.many);
     if(Array.isArray(raw))for(const item of raw.slice(0,LIMITS.tiles)){
       const tile=cleanTile(activity,item);
       if(!tile||seen.has(tile.id))continue;
-      if(tile.box){if(used.has(tile.box))tile.box='';else used.add(tile.box)}
+      if(tile.box&&!many(tile.box)){if(used.has(tile.box))tile.box='';else used.add(tile.box)}
       seen.add(tile.id);out.push(tile);
     }
     for(const tile of home)if(!seen.has(tile.id))out.push(tile);
-    return out;
+    return settle(activity,out);
   }
   // One tile moved. Returns the new list (the tile is now on top), or null when it is not allowed:
-  // a box can hold only one tile.
+  // a box can hold only one tile (a box for letters holds many).
   function move(activity,state,raw){
     if(!activity||!Array.isArray(state))return null;
     const tile=cleanTile(activity,raw);if(!tile)return null;
-    if(tile.box&&state.some(t=>t.box===tile.box&&t.id!==tile.id))return null;
-    return state.filter(t=>t.id!==tile.id).concat(tile);
+    if(tile.box&&!activity.boxes.find(b=>b.id===tile.box).many&&state.some(t=>t.box===tile.box&&t.id!==tile.id))return null;
+    return settle(activity,state.filter(t=>t.id!==tile.id).concat(tile));
   }
 
   // ---------- Check answers ----------
   // A result = {marks:{b1:true,b2:false}, right, total, tries, first}. The teacher's page works it out and sends it to the one
   // student whose board it is: which of HIS boxes are right, never what belongs in them.
-  const isFull=(activity,state)=>!!activity&&activity.boxes.length>0&&Array.isArray(state)&&activity.boxes.every(b=>state.some(t=>t.box===b.id));
+  // A box for letters may stay empty (a word with no prefix), so there every letter must be in a box.
+  const isFull=(activity,state)=>!!activity&&activity.boxes.length>0&&Array.isArray(state)&&activity.boxes.every(b=>b.many||state.some(t=>t.box===b.id))&&
+    (!activity.boxes.some(b=>b.many)||activity.tiles.every(t=>!isLetter(t.text)||state.some(s=>s.id===t.id&&s.box)));
   function cleanResult(activity,raw){
     if(!activity||!raw||typeof raw!=='object'||!raw.marks||typeof raw.marks!=='object')return null;
     const total=activity.boxes.length,count=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max,marks={};
@@ -210,6 +262,10 @@
   }
   // The size of one tile in pixels on a board w wide.
   function tileSize(activity,text,w,ctx){
+    if(activity.word){
+      const font=wordFont(activity)*w,width=measure(text,font,ctx,activity.style);
+      return{w:Math.max(font*1.5,width==null?wordTile(activity,text)*w:width+font*.9),h:font*1.9,font};
+    }
     const count=activity.tiles.length,grow=growOf(activity),font=fontFraction(count)*grow*w,width=measure(text,font,ctx,activity.style);
     const textWidth=width==null?estimateWidth(text,count,grow)*w-font*1.1:width;
     return{w:Math.max(font*1.7,textWidth+font*1.1),h:font*1.9,font};
@@ -228,7 +284,7 @@
   // Which free box a dropped tile snaps into (its middle is inside the box), or ''.
   function boxFor(activity,state,id,x,y){
     for(const box of boxLayout(activity)){
-      if(Math.abs(x-box.x)<=box.w/2&&Math.abs(y-box.y)<=box.h/2+.02&&!state.some(t=>t.box===box.id&&t.id!==id))return box;
+      if(Math.abs(x-box.x)<=box.w/2&&Math.abs(y-box.y)<=box.h/2+.02&&fits(activity,id,box)&&(box.many||!state.some(t=>t.box===box.id&&t.id!==id)))return box;
     }
     return null;
   }
@@ -236,7 +292,7 @@
   // box that already holds a tile it goes back where it came from.
   function drop(activity,state,id,x,y,from){
     const box=boxFor(activity,state,id,x,y);
-    if(box)return{id,x:round(box.x),y:round(box.y),box:box.id};
+    if(box)return{id,x:round(box.x),y:round(box.ty??box.y),box:box.id};
     const full=boxLayout(activity).some(b=>Math.abs(x-b.x)<=b.w/2&&Math.abs(y-b.y)<=b.h/2+.02);
     if(full&&from)return{id,x:from.x,y:from.y,box:from.box&&!state.some(t=>t.box===from.box&&t.id!==id)?from.box:''};
     return{id,x:round(Math.min(1,Math.max(0,x))),y:round(Math.min(1,Math.max(0,y))),box:''};
@@ -257,15 +313,34 @@
     }
     return best.lines;
   }
+  // ✓ or ✗ in a small circle.
+  function badge(ctx,cx,cy,r,right){
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=right?'#15803d':'#dc2626';ctx.fill();
+    ctx.strokeStyle='#ffffff';ctx.lineWidth=Math.max(1.5,r*.3);ctx.lineCap='round';ctx.beginPath();
+    if(right){ctx.moveTo(cx-r*.45,cy+r*.02);ctx.lineTo(cx-r*.1,cy+r*.38);ctx.lineTo(cx+r*.48,cy-r*.36)}
+    else{ctx.moveTo(cx-r*.36,cy-r*.36);ctx.lineTo(cx+r*.36,cy+r*.36);ctx.moveTo(cx+r*.36,cy-r*.36);ctx.lineTo(cx-r*.36,cy+r*.36)}
+    ctx.stroke();
+  }
+  // The word of the board: the English to build, or the Hebrew to take apart with its English under it.
+  function paintCue(ctx,w,h,activity){
+    const hebrew=HEBREW.test(activity.cue);
+    ctx.fillStyle='#142642';ctx.direction=hebrew?'rtl':'ltr';
+    ctx.font=hebrew?fontCss(h*.12,activity.style):'700 '+h*.085+'px Arial, sans-serif';
+    ctx.fillText(activity.cue,w/2,h*(hebrew?.155:.18),w*.9);
+    if(hebrew&&activity.say){ctx.fillStyle='#475569';ctx.direction='ltr';ctx.font='600 '+h*.048+'px Arial, sans-serif';ctx.fillText(activity.say,w/2,h*.265,w*.9)}
+    ctx.direction='rtl';
+  }
   // marks (after Check answers): {box id: right or not}. A word in a checked box gets a green edge and ✓, or a red edge and ✗.
-  function paint(ctx,w,h,activity,state,marks){
+  // picked: the tile that was tapped and now waits for a box (word boards).
+  function paint(ctx,w,h,activity,state,marks,picked){
     if(!activity)return;
     ctx.save();
     ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';
     if(activity.instruction){
       ctx.fillStyle='#59667c';ctx.font='600 '+Math.max(9,h*.05)+'px Arial, sans-serif';
-      ctx.fillText(activity.instruction,w/2,h*.07,w*.92);
+      ctx.fillText(activity.instruction,w/2,h*(activity.word?.05:.07),w*.92);
     }
+    if(activity.word)paintCue(ctx,w,h,activity);
     const occupied=new Set((state||[]).map(t=>t.box).filter(Boolean));
     // A box that holds a word shows its name in small letters under the word, when the rows leave room for it.
     const under=labelRoom(activity);
@@ -274,7 +349,15 @@
       roundRect(ctx,x,y,bw,bh,Math.min(bw,bh)*.14);
       ctx.fillStyle=occupied.has(box.id)?'#ecfdf5':'#eff6ff';ctx.fill();
       ctx.setLineDash(occupied.has(box.id)?[]:[7,5]);ctx.lineWidth=2;ctx.strokeStyle=occupied.has(box.id)?'#10b981':'#60a5fa';ctx.stroke();ctx.setLineDash([]);
-      if(box.label&&!occupied.has(box.id)){
+      if(activity.word){
+        // The name stays inside the box, over the tiles. ✓ or ✗ is in the corner of the box, so it never covers a name.
+        const size=Math.max(9,Math.min(h*LABEL,w*.021));
+        ctx.fillStyle='#475569';ctx.font='700 '+size+'px Arial, sans-serif';ctx.direction='ltr';ctx.fillText(box.label,box.x*w,y+size*.95,bw*.86);ctx.direction='rtl';
+        if(typeof marks?.[box.id]==='boolean'){
+          roundRect(ctx,x,y,bw,bh,Math.min(bw,bh)*.14);ctx.lineWidth=4;ctx.strokeStyle=marks[box.id]?'#15803d':'#dc2626';ctx.stroke();
+          badge(ctx,x+size*.9,y+size*.95,size*.62,marks[box.id]);
+        }
+      }else if(box.label&&!occupied.has(box.id)){
         const size=Math.max(9,bh*.26);
         ctx.fillStyle='#64748b';ctx.font='600 '+size+'px '+FONT;ctx.direction=HEBREW.test(box.label)?'rtl':'ltr';
         const lines=labelLines(box.label,text=>ctx.measureText(text).width,bw*.9);
@@ -293,18 +376,14 @@
       const s=tileSize(activity,info.text,w,ctx),x=tile.x*w-s.w/2,y=tile.y*h-s.h/2;
       ctx.save();ctx.shadowColor='rgba(15,23,42,.28)';ctx.shadowBlur=s.font*.22;ctx.shadowOffsetY=s.font*.07;
       roundRect(ctx,x,y,s.w,s.h,s.font*.28);ctx.fillStyle='#ffffff';ctx.fill();ctx.restore();
-      roundRect(ctx,x,y,s.w,s.h,s.font*.28);const checked=tile.box&&marks&&typeof marks[tile.box]==='boolean'?marks[tile.box]:null;
-      ctx.lineWidth=checked===null?2:4;ctx.strokeStyle=checked===false?'#dc2626':checked?'#15803d':tile.box?'#10b981':'#2563eb';ctx.stroke();
+      roundRect(ctx,x,y,s.w,s.h,s.font*.28);const checked=tile.box&&marks&&typeof marks[tile.box]==='boolean'&&!activity.word?marks[tile.box]:null;
+      if(tile.id===picked){ctx.fillStyle='#fef3c7';ctx.fill()}
+      ctx.lineWidth=tile.id===picked?5:checked===null?2:4;ctx.strokeStyle=tile.id===picked?'#d97706':checked===false?'#dc2626':checked?'#15803d':tile.box?'#10b981':'#2563eb';ctx.stroke();
       ctx.fillStyle=activity.style?.color||STYLE.colors[0][0];ctx.font=fontCss(s.font,activity.style);
       ctx.direction=HEBREW.test(info.text)?'rtl':'ltr';ctx.fillText(info.text,tile.x*w,tile.y*h+s.font*.04,s.w);
       if(checked!==null){
         // On the top edge of its own tile, at the left (Hebrew words start at the right).
-        const r=s.font*.34,cx=x+r*.35,cy=y+r*.1;
-        ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=checked?'#15803d':'#dc2626';ctx.fill();
-        ctx.strokeStyle='#ffffff';ctx.lineWidth=Math.max(1.5,r*.3);ctx.lineCap='round';ctx.beginPath();
-        if(checked){ctx.moveTo(cx-r*.45,cy+r*.02);ctx.lineTo(cx-r*.1,cy+r*.38);ctx.lineTo(cx+r*.48,cy-r*.36)}
-        else{ctx.moveTo(cx-r*.36,cy-r*.36);ctx.lineTo(cx+r*.36,cy+r*.36);ctx.moveTo(cx+r*.36,cy-r*.36);ctx.lineTo(cx-r*.36,cy+r*.36)}
-        ctx.stroke();
+        const r=s.font*.34;badge(ctx,x+r*.35,y+r*.1,r,checked);
       }
     }
     ctx.restore();
@@ -335,39 +414,51 @@
   // board and for the teacher's large view of one student's board.
   function dragger(io){
     let grab=null,last=0;
+    // Word boards: tap a tile, then tap a box (the same as dragging it there). io.pick(id) shows which tile is waiting.
+    const waiting=()=>io.activity()?.word?io.picked?.()||'':'';
+    function boxUnder(p){const activity=io.activity(),id=waiting();return id?boxFor(activity,io.state()||[],id,p.x,p.y):null}
     const clamp=v=>Math.min(1,Math.max(0,v));
     function put(tile){io.apply({type:'board-tile',tile})}
+    const activityTap=()=>!!io.activity()?.word&&!!io.pick,near=p=>Math.hypot(p.x-grab.at.x,(p.y-grab.at.y)*9/16)<.012;
     return{
       active:()=>!!grab,
       // Is there a tile under this point? (Nothing is moved.)
-      hit(p){const activity=io.activity(),state=io.state();if(!activity||!state)return false;const {w,h}=io.size();return !!tileAt(activity,state,p,w,h)},
+      hit(p){const activity=io.activity(),state=io.state();if(!activity||!state)return false;const {w,h}=io.size();return !!boxUnder(p)||!!tileAt(activity,state,p,w,h)},
       down(p){
         const activity=io.activity(),state=io.state();if(!activity||!state)return false;
-        const {w,h}=io.size(),tile=tileAt(activity,state,p,w,h);if(!tile)return false;
-        grab={id:tile.id,dx:tile.x-p.x,dy:tile.y-p.y,from:{x:tile.x,y:tile.y,box:tile.box}};
+        const to=boxUnder(p),id=waiting(),was=id&&state.find(t=>t.id===id);
+        if(to&&was&&was.box!==to.id){io.pick('');put({id,x:to.x,y:to.ty??to.y,box:to.id});io.redraw();grab={done:true};return true}
+        const {w,h}=io.size(),tile=tileAt(activity,state,p,w,h);if(!tile){if(id){io.pick('');io.redraw()}return false}
+        grab={id:tile.id,at:p,dx:tile.x-p.x,dy:tile.y-p.y,from:{x:tile.x,y:tile.y,box:tile.box}};
         // Picking a tile up frees its box straight away and puts it on top.
-        put({id:tile.id,x:tile.x,y:tile.y,box:''});io.redraw();return true;
+        // (On a word board only when it is really dragged: a tap leaves it, and its ✓, where it is.)
+        if(!activityTap())put({id:tile.id,x:tile.x,y:tile.y,box:''});io.redraw();return true;
       },
       move(p,final){
-        if(!grab)return;
+        if(!grab||grab.done)return;
+        // A finger never holds quite still: a tap is not a drag yet.
+        if(activityTap()&&!grab.far){if(near(p))return;grab.far=true}
         if(!final&&Date.now()-last<70)return;
         last=Date.now();
         put({id:grab.id,x:clamp(p.x+grab.dx),y:clamp(p.y+grab.dy),box:''});
       },
       up(p){
         if(!grab)return;
-        const g=grab;grab=null;
+        const g=grab,tap=activityTap()&&!g.done&&!g.far&&(!p||near(p));grab=null;if(g.done)return;
         const activity=io.activity(),state=io.state();if(!activity||!state)return;
+        // A tap: the tile stays where it was and waits for a box. A second tap lets it go.
+        if(tap){io.pick(waiting()===g.id?'':g.id);io.redraw();return}
+        if(activity.word&&io.pick)io.pick('');
         const at=state.find(t=>t.id===g.id)||{x:g.from.x,y:g.from.y};
         const x=p?clamp(p.x+g.dx):at.x,y=p?clamp(p.y+g.dy):at.y;
         put(drop(activity,state,g.id,x,y,g.from));io.redraw();
       },
       cancel(){
-        if(!grab)return;const g=grab;grab=null;
+        if(!grab)return;const g=grab;grab=null;if(g.done||(activityTap()&&!g.far))return;
         put({id:g.id,x:g.from.x,y:g.from.y,box:g.from.box});io.redraw();
       }
     };
   }
 
-  return{LIMITS,FONT,STYLE,cleanStyle,growOf,parse,cleanActivity,defaultState,labelRoom,cleanState,cleanTile,move,isFull,cleanResult,unmark,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
+  return{LIMITS,FONT,STYLE,cleanStyle,growOf,parse,cleanActivity,defaultState,labelRoom,cleanState,cleanTile,move,isFull,cleanResult,unmark,touched,sounds,LABEL,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
 });

@@ -30,7 +30,7 @@
   function mount(o){
     const {el,button}=o,say=text=>{note.textContent=text||''};
     const st={kind:'pasuk',book:null,perek:0,nums:[],texts:{},total:0,ranging:false,from:0,part:null,partFrom:-1,together:true,list:[],style:{}};
-    let hebNum=String,turn=0,sending=false;
+    let hebNum=String,turn=0,sending=false,wordBox=null;
     const crumbs=el('nav','boards-src-crumbs'),body=el('div','boards-src-body'),picked=el('div','boards-src-picked'),out=el('div','boards-src-out'),note=el('p','boards-tiles-note');
     crumbs.setAttribute('aria-label','Where you are');note.setAttribute('role','status');
     o.root.append(crumbs,body,picked,out,note);
@@ -158,6 +158,11 @@
       }
       drawOut();
     }
+    // Several boards at once (one word on each): all of them, or none when there is no room.
+    function addAll(list){
+      if(st.list.length+list.length>20){say('That is more than 20 boards. Send these first.');return false}
+      st.list.push(...list.map(made=>({title:made.name,made})));clearPick();drawPicked();say('Added. Pick the next one, or press a button to make the boards.');
+    }
     // An activity from the cards goes on the list as a board of its own.
     function addActivity(made){
       if(st.list.length>=20){say('That is more than 20 boards. Send these first.');return}
@@ -181,9 +186,9 @@
       row.append(el('strong',null,st.list.length?'📝 '+n+' board'+(n===1?'':'s')+' from the list:':'📝 Just show text:'));
       // Activities open on the teacher's practice board; words go on the teacher's own whiteboard.
       const mine=acts?button('👁 Try these boards','Do them yourself first, on your own practice board. No student sees it',()=>void send(async make=>{const got=make(16/9);if(!got)return'That is too much for one list. Take a board off.';o.demo(got.pages.map(p=>p.made?{made:p.made}:{marks:marksOf(p)}));return''}),'main'):button('On my whiteboard','Add it to your own whiteboard as a new page. Nothing already there changes, and students see it only when you show it',()=>void send(o.toTeacher),'main');
-      const boys=button('Send to every student’s board','Every student gets their own fresh copy to highlight and draw on',()=>void send(o.toStudents),'main');
-      const ready=o.studentsReady();if(!ready)boys.title='Open Student Whiteboards first, then send';
-      mine.disabled=!n;boys.disabled=!n||!ready;row.append(mine,boys);
+      // On My Whiteboard nothing opens on a student's screen by itself: this button says so and asks first.
+      const ready=o.studentsReady(),boys=button('Send to every student’s board'+(ready?'':'…'),ready?'Every student gets their own fresh copy to highlight and draw on':'Asks first, then opens a whiteboard on every student’s screen',()=>void send(o.toStudents),ready?'main':'');
+      mine.disabled=!n;boys.disabled=!n;row.append(mine,boys);
       const add=button('＋ Add to a list of boards','Make several boards, one after the other. Pick this, then pick more',()=>{
         if(st.list.length+made.length>20){say('That is more than 20 boards. Send these first.');return}
         st.list.push(...made);clearPick();drawPicked();say('Added. Pick the next one, or press a button to make the boards.');
@@ -191,7 +196,13 @@
       if(made.length)row.append(add);out.append(row);
       const words=st.kind==='pasuk'&&st.nums.length===1,listing=st.list.length>0;
       o.chooser.setStyle(st.style);
-      if(words){o.chooser.use(S.words(S.phrase(st.texts[st.nums[0]],st.part)),S.refOf(pick(),hebNum),listing,{book:st.book.id,perek:st.perek,pasuk:st.nums[0]});out.append(el('strong',null,listing?'Or add an activity with these words to the list:':'Or an activity with these words (it goes to every student’s board):'),o.chooser.root)}
+      if(words){o.chooser.use(S.words(S.phrase(st.texts[st.nums[0]],st.part)),S.refOf(pick(),hebNum),listing,{book:st.book.id,perek:st.perek,pasuk:st.nums[0]});out.append(el('strong',null,listing?'Or add an activity with these words to the list:':ready?'Or an activity with these words (it goes to every student’s board):':'Or an activity with these words (only you see it until you send it):'),o.chooser.root)}
+      // Build the Word and Break Down the Word: only where we have words for them.
+      if(st.kind==='pasuk'&&st.nums.length&&(wordBox=wordBox||o.wordBox?.())){
+        wordBox.setStyle(st.style);
+        const phrase=st.nums.length===1&&st.part?S.words(S.phrase(st.texts[st.nums[0]],st.part)):null;
+        if(wordBox.use({book:st.book.id,perek:st.perek},st.nums,phrase,n=>S.refOf({...pick(),part:null},hebNum,[n]),listing))out.append(wordBox.root);
+      }
     }
     async function send(where){
       if(sending)return;
@@ -213,7 +224,7 @@
       drawOut();
     }
     return{
-      add:addActivity,
+      add:addActivity,addAll,
       // Opens on the perek used last time (kind: 'pasuk' or 'mishnah').
       async show(kind){
         if(st.kind===kind&&(st.book||st.total))return;

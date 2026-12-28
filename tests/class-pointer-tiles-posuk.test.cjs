@@ -108,10 +108,10 @@ test('check answers: nothing is said until every box is filled; then only right 
 });
 
 test('no outside translation: the tiles files never name one, and only our own word files are loaded',()=>{
-  const s=read('class-pointer-prototype/student-boards.js')+read('class-pointer-prototype/board-posuk-core.js');
+  const s=read('class-pointer-prototype/student-boards.js')+read('class-pointer-prototype/board-posuk-core.js')+read('class-pointer-prototype/board-words-core.js')+read('class-pointer-prototype/board-base-words.js');
   assert.doesNotMatch(s,/Metsudah|Kehot|classroomTranslations|fetchChapterTranslation/i);
   const loaded=[...s.matchAll(/[ [,]add\('([a-z-]+\/[^'?]+)/g)].map(m=>m[1]);
-  assert.deepEqual(loaded,['chazara-cycle/cycle-core.js','chazara-cycle/pesukim-text.js','shorashim/shoresh-bank.js','shorashim/chumash-vocab.js']);
+  assert.deepEqual(loaded,['chazara-cycle/cycle-core.js','chazara-cycle/pesukim-text.js','shorashim/shoresh-bank.js','shorashim/chumash-vocab.js','class-pointer-prototype/board-base-words.js','class-pointer-prototype/board-words-core.js']);
   for(const file of loaded)assert.ok(fs.existsSync(path.join(root,file)),file);
 });
 
