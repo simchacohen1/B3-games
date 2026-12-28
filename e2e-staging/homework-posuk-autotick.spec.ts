@@ -119,7 +119,11 @@ test('Posuk Practice homework ticks by itself when the boy sends straight from P
     await shot(b1.page, '01-boy1-sent-straight-from-posuk-practice');
     await b1.page.goto(HW_SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
     const card1 = b1.page.locator('[data-assignment-card="' + assignmentId + '"]');
-    await expect(card1).toBeVisible({ timeout: 45000 });
+    // Done homework lives under the Finished tab (To Do · 0, Finished · 1); open it to see the card.
+    await expect(b1.page.locator('#tab-finished')).toContainText('Finished · 1', { timeout: 45000 });
+    await expect(b1.page.locator('#tab-todo')).toContainText('To Do · 0');
+    await b1.page.locator('#tab-finished').click();
+    await expect(card1).toBeVisible({ timeout: 15000 });
     await expect(card1).toContainText(/— done/);
     await expect(card1.locator('[data-homework-left]')).toHaveCount(0);
     await shot(b1.page, '02-boy1-homework-ticked-and-done-by-itself');
