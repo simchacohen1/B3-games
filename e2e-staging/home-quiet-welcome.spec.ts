@@ -5,7 +5,7 @@ import { loadCredentials, signInAdult } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // #1584: the boys' home page has no rotating "Hi! Come do Posuk Practice" reminders. The title line is one quiet welcome: "Good morning, Mendel".
-// Real notices stay ("Your grades are in!", closed class: allow-now-class-lock.spec.ts). Fictional staging accounts, the run's own temporary class.
+// Real notices stay: red grade and redo badges here, "Your grades are in!" in posuk-grading-banner.spec.ts, a closed class in allow-now-class-lock.spec.ts. Fictional staging accounts, the run's own temporary class.
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="home-quiet-welcome.spec.ts"
 const SITE = String(process.env.FTT_WELCOME_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_WELCOME_PREVIEW must be a fun-torah-tools-staging address.');
@@ -53,10 +53,10 @@ test('a quiet welcome, no reminders, nothing moves, and no name is left after si
     await signIn(p, boys[0]!);
     await expect(welcome(p)).toBeVisible();
     expect(greetings().map(g => g + ', Test Student')).toContain((await welcome(p).innerText()).trim());
-    // A real notice still comes: this fictional boy has grades he has not looked at.
-    await expect(p.locator('#b3GradesBanner')).toContainText('Your grades are in!', { timeout: 60000 });
+    // A real notice still comes: this fictional boy's teacher asked him to record again, so his Posuk Practice tile has the red badge.
+    await expect(p.locator('a.game-card[data-game-id="posuk-practice-scroll"]').first()).toContainText('redo', { timeout: 60000 });
     await p.waitForTimeout(5000);
-    await shot(p, 'signed-in-1366x768-with-grades-notice');
+    await shot(p, 'signed-in-1366x768-with-redo-badge');
     // Two full old rotations (5.2 s a reminder, four tools), with the tab hidden and shown again in between: nothing shows and no tile moves.
     const before = await tiles(p), words = await welcome(p).innerText();
     await p.waitForTimeout(12000);
