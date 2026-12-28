@@ -34,6 +34,9 @@ async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls:
   await pick.or(p.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 }); if (await pick.isVisible()) await pick.click();
   await expect(p.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 }
+/* the game of this class, taken away by the teacher who opened it: deleting the temp class cannot (the rules give it to its host), and a game left open would be picked up by the next run */
+const clearGames = (t: Page, cls: string) => t.evaluate(async base => { const db = (window as any).firebase.database(), v = (await db.ref(base + '/games/shorashim-live/rooms').once('value')).val() || {}; for (const k of Object.keys(v)) { await db.ref(base + '/games/shorashim-live/rooms/' + k).remove(); await db.ref(base + '/rooms/shorashim-live-' + k).remove(); } }, `multiplayerCenter/workspaces/${WS}/classes/${cls}`);
+const clearLast = async (t: Page | undefined, cls: string) => { if (t) await Promise.race([clearGames(t, cls), new Promise(r => setTimeout(r, 15000))]).catch(e => console.error('the game was not cleared', String(e).slice(0, 160))); };
 /* what the database says to one read or one write */
 const ask = (p: Page, how: 'read' | 'set', where: string, value: any = null) => p.evaluate(async ([how, where, value]: any) => { const ref = (window as any).firebase.database().ref(where); try { if (how === 'read') await ref.once('value'); else await ref.set(value); return 'allowed'; } catch (e: any) { return /permission/i.test(String(e && (e.code || e.message))) ? 'refused' : 'error ' + e; } }, [how, where, value]) as Promise<string>;
 
@@ -44,7 +47,7 @@ test('a teacher runs a live race for his own class and two boys play it', async 
   const ctx = await Promise.all([1, 2, 3].map(() => browser.newContext({ viewport: VIEW }))), heard: string[] = [], errors: string[] = [];
   await ctx[0].exposeFunction('__heard', (t: string) => { heard.push(t); });
   await ctx[0].addInitScript(() => { let v: any; Object.defineProperty(window, 'SolsVoice', { configurable: true, get: () => v, set: x => { x.speak = (t: string) => { (window as any).__heard(String(t)); }; v = x; } }); });
-  const [a, b, t] = await Promise.all(ctx.map(c => c.newPage())); for (const p of [a, b, t]) { p.on('pageerror', e => errors.push(String(e))); p.on('dialog', d => d.accept().catch(() => undefined)); }
+  const [a, b, t] = await Promise.all(ctx.map(c => c.newPage())); for (const p of [a, b, t]) { p.on('pageerror', e => errors.push(String(e))); p.on('dialog', d => d.accept().catch(() => undefined)); p.setDefaultTimeout(60000); }
   const rooms = `multiplayerCenter/workspaces/${WS}/classes/${CA}/games/shorashim-live/rooms`;
   const room = async () => t.evaluate(async r => { const v = (await (window as any).firebase.database().ref(r).once('value')).val() || {}; const k = Object.keys(v); return { codes: k, room: v[k[0]] }; }, rooms) as Promise<any>;
   const record = (p: Page, id: string) => p.evaluate(async ([ws, cls, id]) => { const v = (await (window as any).firebase.database().ref(`shorashimPath/${ws}/${cls}/students/${id}`).once('value')).val() || {}; return JSON.stringify([v.words || null, (v.points && v.points.total) || 0, (v.profile && v.profile.start) || 0]); }, [WS, CA, id]);
@@ -54,6 +57,7 @@ test('a teacher runs a live race for his own class and two boys play it', async 
     await p.locator(right ? `.lq .choice[data-id="${q.answer}"]` : `.lq .choice:not([data-id="${q.answer}"])`).first().click(); await expect(p.locator('#liveNote')).toContainText(right ? 'Right!' : 'Not quite'); };
   try {
     await signInBoy(a, boyA!, CA); await signInBoy(b, boyB!, CA); await signInAdult(t, teacherAccount, SITE);
+    await t.goto(SITE + '/shorashim/revamp/live-teacher.html?class=' + CA, { waitUntil: 'domcontentloaded' }); await expect(t.locator('#l-body')).toBeVisible({ timeout: 60000 }); await clearGames(t, CA);   // nothing left open by an earlier run
     // ---- no game: a boy waits, and his Shorashim page shows no link
     await a.goto(SITE + '/shorashim/revamp/live.html', { waitUntil: 'domcontentloaded' }); await expect(a.locator('#liveBox')).toContainText('no game open right now', { timeout: 60000 }); await fits(a, 'waiting');
     await b.goto(SITE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(b.locator('#v-home').or(b.locator('#v-pintro')).locator('visible=true')).toBeVisible({ timeout: 45000 }); await expect(b.locator('#liveInvite')).toBeHidden();
@@ -106,6 +110,6 @@ test('a teacher runs a live race for his own class and two boys play it', async 
     expect(await t.evaluate(async p => JSON.stringify((await (window as any).firebase.database().ref(p).once('value')).val()), `shorashimPath/${WS}/${CA}/settings`), 'the class’s words are as they were').toBe(settings);
     expect(errors).toEqual([]);
   } finally {
-    await Promise.all(ctx.map(c => c.close())); for (const c of [CA, CB]) { try { tempClass('delete', c); } catch (e) { console.error('delete ' + c, String(e).slice(0, 200)); } }
+    await clearLast(t, CA); await Promise.all(ctx.map(c => c.close())); for (const c of [CA, CB]) { try { tempClass('delete', c); } catch (e) { console.error('delete ' + c, String(e).slice(0, 200)); } }
   }
 });
