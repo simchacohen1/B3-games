@@ -5,7 +5,7 @@
   const C = window.ShorashimLiveCore, L = window.ShorashimLists, S = window.ShorashimStore, Src = window.ShorashimSource;
   const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const now = () => Date.now(), stamp = () => firebase.database.ServerValue.TIMESTAMP;
-  const st = { db: null, me: null, P: null, room: null, code: '', ref: null, cb: null, words: null, pictures: {}, beat: 0, busy: false };
+  const st = { db: null, me: null, P: null, room: null, code: '', ref: null, cb: null, words: null, pictures: {}, beat: 0, told: '', busy: false };
   const status = (t, err) => { $('status').textContent = t || ''; $('status').classList.toggle('err', !!err); };
   const fail = e => { console.error(e); $('lmsg').textContent = (e && e.message) || 'Could not open this page.'; $('l-msg').classList.remove('hidden'); $('l-body').classList.add('hidden'); };
 
@@ -48,12 +48,14 @@
     return inviteRef(st.code).set({ host: st.me.participantId, hostName: st.me.participantName, hostRole: 'teacher', gameKey: 'shorashim', gameName: 'Shorashim with your teacher', gameUrl: '../shorashim/revamp/live.html', roomCode: st.code,
       state: r.state, playerCount: C.here(r).length, createdAt: r.createdAt || now(), updatedAt: stamp() }).catch(e => { console.warn('live invite', e); status('The boys may not see the invitation. Check your connection.', true); });
   }
+  /* the invitation follows the game itself: sent as soon as the game is really there, and again when it starts or a boy comes or goes */
+  function tell() { const r = st.room, is = [st.code, r.round, r.state, C.here(r).length].join(' '); if (r.state === 'ended') { st.told = ''; return; } if (is === st.told) return; st.told = is; invite(); }
   function watch(code) {
     unwatch(); st.code = code; st.ref = roomRef(code);
-    st.cb = st.ref.on('value', s => { const r = s.val(); st.room = r; if (!r) { unwatch(); paint(); return; } paint(); if (r.state === 'playing' && C.allDone(r)) end(); }, e => { console.error(e); status('The connection to the game was lost. Refresh the page to go on.', true); });
+    st.cb = st.ref.on('value', s => { const r = s.val(); st.room = r; if (!r) { unwatch(); paint(); return; } paint(); tell(); if (r.state === 'playing' && C.allDone(r)) end(); }, e => { console.error(e); status('The connection to the game was lost. Refresh the page to go on.', true); });
     st.beat = setInterval(invite, 4 * 60e3);
   }
-  function unwatch() { if (st.ref && st.cb) st.ref.off('value', st.cb); clearInterval(st.beat); st.ref = st.cb = null; st.beat = 0; }
+  function unwatch() { if (st.ref && st.cb) st.ref.off('value', st.cb); clearInterval(st.beat); st.ref = st.cb = null; st.beat = 0; st.told = ''; }
   const act = f => async () => { if (st.busy) return; st.busy = true; status(''); try { await f(); } catch (e) { console.error(e); status(/permission/i.test(String(e && (e.code || e.message))) ? 'You cannot open a game for this class.' : (e && e.message) || 'That did not work. Try again.', true); } finally { st.busy = false; } };
 
   async function openLobby() {
@@ -61,13 +63,13 @@
     for (let i = 0; i < 8 && !code; i++) { const c = C.newCode(); if (!(await roomRef(c).child('state').once('value')).exists()) code = c; }
     if (!code) throw new Error('Could not open a game. Try again.');
     await roomRef(code).set(Object.assign({ host: st.me.participantId, hostName: st.me.participantName, hostRole: 'teacher', state: 'lobby', round: 1, mode: 'race', createdAt: stamp() }, g));
-    watch(code); await invite();
+    watch(code);
   }
-  async function start() { if (!C.here(st.room).length) throw new Error('No boys have joined yet.'); await st.ref.update({ state: 'playing', startedAt: stamp() }); await invite(); }
+  async function start() { if (!C.here(st.room).length) throw new Error('No boys have joined yet.'); await st.ref.update({ state: 'playing', startedAt: stamp() }); }
   async function end() { const code = st.code; if (!st.ref || !st.room || st.room.state === 'ended') return; await st.ref.update({ state: 'ended', endedAt: stamp() }); await inviteRef(code).remove().catch(() => {}); }
   /* the same boys, new questions; words chosen on the left are used */
   async function again() {
-    const g = build(), r = st.room; await st.ref.set(Object.assign({ host: st.me.participantId, hostName: st.me.participantName, hostRole: 'teacher', state: 'lobby', round: (Number(r.round) || 1) + 1, mode: r.mode || 'race', createdAt: stamp(), players: C.again(r) }, g)); await invite();
+    const g = build(), r = st.room; await st.ref.set(Object.assign({ host: st.me.participantId, hostName: st.me.participantName, hostRole: 'teacher', state: 'lobby', round: (Number(r.round) || 1) + 1, mode: r.mode || 'race', createdAt: stamp(), players: C.again(r) }, g));
   }
   async function close() { const code = st.code; unwatch(); st.room = null; st.code = ''; await Promise.all([roomRef(code).remove(), inviteRef(code).remove()]).catch(e => { console.error(e); status('The game may still be open. Refresh the page and close it again.', true); }); paint(); }
 
@@ -107,7 +109,7 @@
     const live = mine.find(([, r]) => r.state !== 'ended' && now() - Number(r.createdAt) < C.KEEP_MS);
     mine.forEach(([k]) => { if (!live || k !== live[0]) { roomRef(k).remove().catch(() => {}); inviteRef(k).remove().catch(() => {}); } });
     $('l-msg').classList.add('hidden'); $('l-body').classList.remove('hidden'); paint();
-    if (live) { watch(live[0]); st.room = live[1]; invite(); }
+    if (live) { watch(live[0]); }
   }
   main().catch(fail);
 })();

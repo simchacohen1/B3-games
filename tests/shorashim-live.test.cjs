@@ -46,3 +46,6 @@ test('a live game never touches stars, words, levels or the class’s own word l
 test('the teacher is never a player, and the boy page listens to the state, not the whole room', () => {
   assert.doesNotMatch(read('live-host.js'), /child\('players/); const s = read('live.js'); assert.doesNotMatch(s, /roomRef\(code\)\.on|g\.ref\.on\(/); assert.match(s, /child\('questions'\)\.once/);
 });
+test('the invitation goes out from the game itself, so the boys see it at once', () => {
+  const s = read('live-host.js'); assert.match(s, /paint\(\); tell\(\); if/); assert.match(s, /function tell\(\)/); assert.equal((s.match(/[^\w.]invite\(\)/g) || []).length, 2, 'only where it is made and in tell()');
+});

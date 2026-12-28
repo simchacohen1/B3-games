@@ -690,7 +690,7 @@ body.boy .allrow .wpic{border:0;background:none}
 .quick{display:flex;flex-wrap:wrap;gap:8px 10px;justify-content:center;width:100%}
 .quick .act{display:flex;align-items:center;gap:7px;font-size:15px;padding:7px 14px;min-height:42px;white-space:nowrap}
 .morehead{width:100%}
-a.weeklink{text-decoration:none;margin-left:auto}
+a.weeklink{text-decoration:none;margin-left:auto}.weeklink:not(.hidden)~#liveInvite{margin-left:0}.tabs #liveInvite{background:#ffd23a}
 /* a search box and its choices on one line */
 .findrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .findrow input,.findrow select,.printpick>input,.printpick>select{font:inherit;font-size:17px;font-weight:700;padding:7px 12px;border:2px solid #b9d9ff;border-radius:12px;background:#fff;color:inherit;min-width:0}
