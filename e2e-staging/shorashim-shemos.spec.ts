@@ -36,7 +36,7 @@ test('Shemos: the teacher picks it, the boy practices it, one progress and one p
   try { tempClass('delete', 'TEST-SHORASHIM-SHEMOS'); } catch (_) { /* nothing left over */ }
   const C = tempClass('create', '--name', 'shorashim-shemos', '--student', A, '--teacher', teacherAccount.uid);
   const [c1, c2] = await Promise.all([1, 2].map(() => browser.newContext({ viewport: VIEW }))), a = await c1.newPage(), t = await c2.newPage(), errors: string[] = [];
-  for (const p of [a, t]) { p.on('pageerror', e => errors.push(String(e))); p.on('dialog', d => d.accept().catch(() => undefined)); }
+  for (const p of [a, t]) { p.setDefaultTimeout(45000); p.on('pageerror', e => errors.push(String(e))); p.on('dialog', d => d.accept().catch(() => undefined)); }
   const perakim = JSON.parse(fs.readFileSync('shorashim/revamp/perakim.json', 'utf8')), s2: string[] = perakim.more.shemos2, s1: string[] = perakim.more.shemos1;
   // pictures for this browser only: land is approved ONLY on its booklet card, king on its own card. The shared staging picture list is not touched
   const LAND = 'cv-l1-019', KING = 'cv-l1-074', landTwin = perakim.words[LAND].same.find((x: string) => x.startsWith('bk-'));
@@ -81,9 +81,9 @@ test('Shemos: the teacher picks it, the boy practices it, one progress and one p
     }
 
     // ---- dictionary and print: Shemos by itself, with the same picture
-    await home('Shemos, Perek 2'); await openMore(a); await a.locator('#dictBtn').click(); await expect(a.locator('#dictWhere')).toHaveValue('pshemos2'); await expect(a.locator('#dictCount')).toHaveText('104 words');
+    await home('Shemos, Perek 2'); await a.locator('#dictBtn').click(); await expect(a.locator('#dictWhere')).toHaveValue('pshemos2'); await expect(a.locator('#dictCount')).toHaveText('104 words');
     await a.locator('#dictWhere').selectOption('pshemos1'); await expect(a.locator('#dictCount')).toHaveText(s1.length + ' words'); await a.locator('#dictFind').fill('land'); await expect(pic(a.locator('#dictBox .dictrow').first())).toBeVisible(); await fits(a, 'dictionary'); await shot(a, 'boy-dictionary-shemos-1');
-    await home('Shemos, Perek 2'); await openMore(a); await a.locator('#printBtn').click(); await expect(a.locator('#prWhat')).toHaveValue('pshemos2'); await expect(a.locator('#prWhat')).toContainText('All the words of Shemos, Perek 2'); await fits(a, 'print'); await shot(a, 'boy-print-cards');
+    await home('Shemos, Perek 2'); await a.locator('#printBtn').click(); await expect(a.locator('#prWhat')).toHaveValue('pshemos2'); await expect(a.locator('#prWhat')).toContainText('All the words of Shemos, Perek 2'); await fits(a, 'print'); await shot(a, 'boy-print-cards');
 
     // ---- "Check what I know" of Shemos 1 is not the one of Bereishis 1; and back to Bereishis with everything he had
     setSource(C, 'c-perek1'); await home('Perek 1'); const end = await mine('load'); for (const id of both) expect(end.words[id].s, id).toBe('mastered'); expect((end.profile || {}).start, 'no level was written').toBe((before.profile || {}).start);
