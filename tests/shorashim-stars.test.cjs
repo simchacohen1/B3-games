@@ -32,6 +32,16 @@ test('marks older than 30 days are cleared away, the own mark and newer ones sta
   const old = 'best:s20260101-abcdefgh', r = save({ total: 5, unlocked: { [old]: 3, [B]: 2 } }, A, 1);
   assert.ok(!(old in r.unlocked)); assert.equal(r.unlocked[B], 2); assert.equal(r.unlocked[A], 1); assert.equal(S.markAge(A), 0); assert.ok(S.markAge(old) > 300);
 });
+test('a tab closed right after an answer: the stars wait on this computer, are sent once more, and count once', () => {
+  const m = new Map(), box = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k), key: i => [...m.keys()][i], get length() { return m.size; } };
+  const me = S.unsaved(box, 'w/c/me'), other = S.unsaved(box, 'w/c/other'), old = 'best:s20260101-abcdefgh';
+  me.keep(A, 10); me.keep(A, 30); other.keep(B, 5); me.keep(old, 9); m.set('something else', '1');
+  assert.deepEqual(me.list(), [{ mark: A, sent: 30 }], 'only his own, and nothing older than its mark'); assert.ok(m.has('something else')); assert.equal(m.size, 3);
+  me.done(A, 10); assert.equal(me.list().length, 1, 'an earlier save does not clear a newer award'); me.done(A, 30); assert.deepEqual(me.list(), []); assert.equal(other.list().length, 1);
+  const one = save({ total: 100 }, A, 30); assert.equal(S.starsAfter(one, { mark: A, sent: 30 }), undefined, 'it had arrived after all: not counted again');
+  const none = S.unsaved(null, 'x'); none.keep(A, 1); none.done(A, 1); assert.deepEqual(none.list(), [], 'a computer without storage');
+  assert.ok(app.indexOf('st.store.finishPoints()') > 0 && app.indexOf('st.store.finishPoints()') < app.indexOf('st.store.load()'), 'sent before his stars are read');
+});
 test('the page never sends a total, tries again by itself, and no screen starts with a made-up 0', () => {
   assert.doesNotMatch(app, /savePoints\(\{ total/); assert.match(app, /savePoints\(\{ mark, sent, unlocked/); assert.match(app, /setTimeout\(savePoints, s\.wait\)/);
   assert.match(html, /id="topPts"[^>]*>&#11088;<\/span>/);

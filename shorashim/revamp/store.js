@@ -52,7 +52,23 @@
     return o;
   }
 
+  /* What this computer has earned but not yet seen saved. A tab closed or refreshed right after an answer leaves its number here, and the next time he opens Shorashim on this
+     computer it is sent again under the same mark, so it still counts exactly once. Older than 20 days: dropped, before its mark is cleared from the saved record. */
+  function unsaved(box, who) {
+    const pre = 'shorashimStars:' + who + ':', safe = f => { try { return f(); } catch (e) { return undefined; } };   // no storage: only the closed-tab help is missing
+    return {
+      keep: (mark, sent) => safe(() => box.setItem(pre + mark, String(num(sent)))),
+      done: (mark, sent) => safe(() => { if (num(box.getItem(pre + mark)) <= num(sent)) box.removeItem(pre + mark); }),   // a newer award stays until its own save
+      list: () => safe(() => {
+        const keys = []; for (let i = 0; i < box.length; i++) { const k = box.key(i); if (k && k.indexOf(pre) === 0) keys.push(k); }
+        return keys.map(k => ({ mark: k.slice(pre.length), sent: num(box.getItem(k)) })).filter(x => { const ok = MARK_RE.test(x.mark) && x.sent > 0 && markAge(x.mark) <= 20; if (!ok) box.removeItem(pre + x.mark); return ok; });
+      }) || []
+    };
+  }
+
   function forStudent(db, ws, classId, studentId) {
+    let box = null; try { box = root.localStorage; } catch (e) { /* no storage */ }
+    const left = unsaved(box, [ws, classId, studentId].join('/'));
     const P = paths(ws, classId, studentId);
     const ref = p => db.ref(P.student + (p ? '/' + p : ''));
     return {
@@ -66,7 +82,9 @@
       saveDaily: (day, d) => ref('daily/' + day).set(clean(d)),
       /* Stars and rewards. Each open page saves how much it earned ALL TOGETHER (p.sent) under its own mark (p.mark), in the same step as the total. So a save that is sent
          twice (Wi-Fi dropped before the answer came back), refused and tried again, or passed by a newer one never counts twice and never gets lost. See starsAfter. */
-      savePoints: async p => { const res = await ref('points').transaction(was => starsAfter(was, p), undefined, false); return res.snapshot.val() || {}; },
+      savePoints: async p => { if (num(p.sent)) left.keep(p.mark, p.sent); const res = await ref('points').transaction(was => starsAfter(was, p), undefined, false); left.done(p.mark, p.sent); return res.snapshot.val() || {}; },
+      /* before his stars are read: what an earlier tab on this computer could not finish saving. Never holds up the page for more than 4 seconds. */
+      finishPoints() { const all = left.list().map(x => this.savePoints(x).catch(() => {})); return all.length ? Promise.race([Promise.all(all), new Promise(r => setTimeout(r, 4000))]) : Promise.resolve(); },
       readPoints: async () => (await ref('points').once('value')).val() || {},
       readUnlocked: async () => (await ref('points/unlocked').once('value')).val() || {},
       saveRetest: (key, at) => ref('points/unlocked/' + key).set(at),   // "Test my level again": see engine.js retests()
@@ -80,7 +98,7 @@
   function forDemo() {
     const none = () => Promise.resolve();
     return { paths: {}, load: async () => ({ profile: { start: 1, startBy: 'teacher', placedAt: Date.now() } }), saveWord: none, removeWord: none, saveWords: none, saveProfile: none,
-      saveSummary: none, saveDaily: none, savePoints: async () => ({}), readPoints: async () => null, readUnlocked: async () => ({}), saveRetest: none, saveBest: none, addSkip: none };
+      saveSummary: none, saveDaily: none, savePoints: async () => ({}), finishPoints: none, readPoints: async () => null, readUnlocked: async () => ({}), saveRetest: none, saveBest: none, addSkip: none };
   }
   const readSettings = async (db, ws, classId) => (await db.ref(paths(ws, classId).settings).once('value')).val() || {};
   const writeSettings = (db, ws, classId, s) => db.ref(paths(ws, classId).settings).set(clean(s));
@@ -111,5 +129,5 @@
   /* approve a picture straight from the owner page (a suggestion or one he picked): approved = { url, at }, and any proposal for it is cleared */
   const approveUrl = async (db, id, url) => { if (!/^https:\/\/[^ "'<>]{4,290}$/.test(String(url || ''))) throw new Error('bad picture'); await picRef(db, 'approved', id).set({ url: String(url), at: Date.now() }); await picRef(db, 'proposed', id).remove(); };
 
-  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, forDemo, starsOf, starsAfter, newMark, markAge, readSettings, writeSettings, updateSettings, switchSource, readList, readAllLists, writeList, deleteList, writeTeacherNote };
+  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, forDemo, starsOf, starsAfter, unsaved, newMark, markAge, readSettings, writeSettings, updateSettings, switchSource, readList, readAllLists, writeList, deleteList, writeTeacherNote };
 })(typeof window !== 'undefined' ? window : globalThis);

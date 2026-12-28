@@ -1373,6 +1373,7 @@
       const weekly = key === 'booklet';   // the class's own list is the Booklet: it goes by week too, with no word check and no levels
       st.list = act; st.listKey = key; tagRoots(act.bank); const bank = st.bank = weekly ? await bookletBank() : act.bank;
       st.store = st.demo ? S.forDemo() : S.forStudent(db, info.workspaceId, info.classId, studentId);
+      if (!st.demo && !st.readOnly) await st.store.finishPoints();   // stars of a tab that was closed right after an answer
       const data = await st.store.load();
       st.pictures = await S.readPictures(db).catch(() => ({}));
       st.allWords = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n) st.allWords[id] = n; });
