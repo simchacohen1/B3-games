@@ -31,6 +31,7 @@
   async function join(code) {
     if (locked()) return lockedNow(); leave(); view('joining'); note('⏳', 'Joining…');
     let head; try { head = await Promise.all(['state', 'host', 'round', 'mode'].map(k => roomRef(code).child(k).once('value'))); } catch (e) { console.error(e); return wait('This game is not for your class.'); }
+    if (locked()) return lockedNow();   // the lock came while he was joining: it is told only once, so look again before he is let in
     const [state, host, round, mode] = head.map(s => s.val());
     if (!/^teacher_/.test(String(host || '')) || (state !== 'lobby' && state !== 'playing')) return wait('That game is over. When your teacher opens a new one, it comes up here.');
     const g = st.g = { code, tab: Math.random().toString(36).slice(2, 10), ref: roomRef(code), mine: roomRef(code).child('players/' + st.me.participantId), state, round: Number(round) || 1, mode: mode || 'race', q: 0, score: 0, finishedAt: 0, questions: null, offs: [], timer: 0, kick: 0, shown: '' };
