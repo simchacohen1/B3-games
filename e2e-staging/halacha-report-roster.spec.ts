@@ -3,6 +3,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { findOverlaps } from '../e2e/helpers/overlap-detector';
 
 // Halacha teacher report: every boy of the chosen class is listed; completed, saved with none completed, nothing saved and could-not-be-read
 // are four different answers; a boy in two classes is listed once; the class stays chosen after a scrapbook; nothing is written.
@@ -30,7 +31,8 @@ const slug = CLASS.toLowerCase().replace(/[^a-z0-9]+/g, '_'), id = (n: string) =
 const SHARED = id('shared'), ZERO = id('zero'), NONE = id('none'), DENIED = id('denied'), SECONDBOY = id('second'), OTHERBOY = id('other');
 const SECOND = CLASS + '-SECOND', SECOND_NAME = 'Spec Second Class', OTHER = CLASS + '-OTHER', OTHER_NAME = 'Spec Not This Teacher';
 const book = (s: string) => `b3Games/students/${s}/halacha/siman1`;
-const shot = (p: Page, n: string) => p.screenshot({ path: path.join(SHOTS, n) });
+// The loading cover must be gone before a picture is taken (and it must really go).
+const shot = async (p: Page, n: string) => { await expect(p.locator('html')).not.toHaveAttribute('aria-busy', 'true'); await p.screenshot({ path: path.join(SHOTS, n) }); };
 // Makes reads of ONE address fail in this browser only (sessionStorage.specFail). Nothing on staging changes.
 const canFail = (p: Page) => p.addInitScript(() => {
   let v: any;
@@ -119,6 +121,7 @@ test('every boy of the class, four different answers, class kept, nothing writte
     await expect(row(OTHERBOY)).toHaveCount(0);
     expect(await p.locator('body').innerText()).not.toContain(OTHER_NAME);
     await shot(p, '4-all-classes-shared-boy-once.png');
+    for (const [w, h] of [[1024, 768], [1280, 720], [1366, 768]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(800); expect(await findOverlaps(p), `nothing overlaps at ${w}`).toEqual([]); }
     await open(p, `?class=${OTHER}`);
     await expect(row(OTHERBOY)).toHaveCount(0);
     await expect(p.locator('#fClass')).not.toHaveValue(OTHER);
