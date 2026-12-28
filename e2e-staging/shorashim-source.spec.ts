@@ -70,7 +70,7 @@ test('the teacher chooses the one source of the class: two classes, there and ba
     await signInAdult(t, teacherAccount, SITE); await teacherPage(); await expect(t.locator('#listName')).toContainText('Regular path');
     await t.evaluate(async ([ws, cls, id, es]: any) => { const w = window as any; await w.ShorashimStore.writeList(w.firebase.database(), ws, cls, id, { name: 'My twenty words', updatedAt: Date.now(), words: Object.fromEntries(es.map((e: any, i: number) => [e.id, { he: e.he, en: e.en, o: i }])) }); }, [WS, CA, LIST, own]);
     await signInBoy(a, boyA!, CA); await load(a); await mine(a, A, CA, 'clean'); await mine(a, A, CA, 'start');
-    const p12: string[] = perakim.perakim['12'], first = bank.entries.slice(0, 12).map((e: any) => [e.id, true]); await mine(a, A, CA, 'words', first.concat(p12.slice(0, 3).map(x => [x, true]), p12.slice(3, 9).map(x => [x, false]), own.slice(0, 6).map(e => [e.id, false])));
+    const p12: string[] = perakim.perakim['12'], inP12 = new Set<string>(p12.flatMap(x => [x, ...(perakim.words[x].same || [])])), first = bank.entries.filter((e: any) => !inP12.has(e.id) && !own.some(w => w.id === e.id)).slice(0, 12).map((e: any) => [e.id, true]);   /* words of no source he plays here: they must stay exactly as they are */ await mine(a, A, CA, 'words', first.concat(p12.slice(0, 3).map(x => [x, true]), p12.slice(3, 9).map(x => [x, false]), own.slice(0, 6).map(e => [e.id, false])));
     await home(a, ''); expect(await a.locator('#v-home').innerText()).not.toMatch(/level|perakim|my path/i); await expect(a.locator('[data-tab], #cdSkip, #sideLvl')).toHaveCount(0); await fits(a, 'regular path'); await shot(a, 'boy-regular-path');
     const before = kept(await mine(a, A, CA, 'load'));
 
@@ -102,7 +102,7 @@ test('the teacher chooses the one source of the class: two classes, there and ba
 
     // ---- and back to the regular path, with one button: his level, words and points are all there, and no word check
     await teacherPage(); const last = kept(await mine(a, A, CA, 'load')); await t.locator('#changeList').click(); await t.locator('#builtinRows .rowitem', { hasText: 'Regular path' }).click(); await use('Regular path');
-    await home(a, ''); const end = kept(await mine(a, A, CA, 'load')); expect(end, 'there and back: every word, level and point').toEqual({ ...last, completed: end.completed }); expect(end.start).toBe(before.start); expect(end.placedAt).toBe(before.placedAt); for (const [id] of first) expect(end.words[id].s, id).toBe('mastered'); await shot(a, 'boy-back-on-the-regular-path');
+    await home(a, ''); const end = kept(await mine(a, A, CA, 'load')); expect(end, 'there and back: every word, level and point').toEqual({ ...last, completed: end.completed }); expect(end.start).toBe(before.start); expect(end.placedAt).toBe(before.placedAt); for (const [id] of first) expect(end.words[id], id).toEqual(before.words[id]); await shot(a, 'boy-back-on-the-regular-path');
 
     // ---- who may not change it
     const tryAll = (p: Page, list: [string, string, any][]) => p.evaluate(async list => { const db = (window as any).firebase.database(), out: string[] = []; for (const [f, at, v] of list as any) { try { const r = db.ref(at); if (f === 'get') await r.once('value'); else await r.set(v); out.push(f + ' ' + at + ' allowed'); } catch (e: any) { if (!/permission/i.test(String(e.code || e.message))) out.push(String(e)); } } return out; }, list);
