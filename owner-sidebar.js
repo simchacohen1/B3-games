@@ -29,7 +29,8 @@
     // The school-wide games & tools defaults (starts open or closed, daily minutes, Learning/Recess category). Owner only.
     { id: 'games-defaults', icon: '🎮', title: 'Games & tools defaults', href: 'admin.html?tab=activities&panel=1' },
     { id: 'school-usage-report', icon: '📊', title: 'School usage report', href: 'school-usage-report/index.html?embed=1' },
-    { id: 'bug-reports', icon: '🐞', title: 'Bug reports', href: 'bug-reports/index.html?embed=1' }
+    { id: 'bug-reports', icon: '🐞', title: 'Bug reports', href: 'bug-reports/index.html?embed=1' },
+    { id: 'student-ideas', icon: '💡', title: 'Student ideas', href: 'student-ideas/index.html?embed=1' }
   ];
 
   // One entry per page: "Tool access overview" is a section INSIDE Owner Admin (its own menu has the button), so it has no
@@ -205,6 +206,12 @@
     }
   }
 
+  // The same old addresses on the redesigned Teacher Home (teacher-home.html passes ?adminPanel= and &adminHash= through here).
+  function resolvePanel(panel, hash) {
+    const alias = ALIASES[panel];
+    return alias ? { panel: alias.id, hash: hash || alias.hash } : { panel: panel, hash: hash };
+  }
+
   function unmount() {
     const doc = root.document;
     if (!doc) return;
@@ -213,7 +220,7 @@
     if (doc.body) doc.body.classList.remove('b3-owner-sidebar');
   }
 
-  const api = { items, mount, unmount, viewAsHref, BASE_ITEMS };
+  const api = { items, mount, unmount, viewAsHref, resolvePanel, BASE_ITEMS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.B3OwnerSidebar = api;
 })(typeof window === 'undefined' ? globalThis : window);

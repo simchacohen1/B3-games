@@ -104,7 +104,7 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
 <script src="../site-class.js?v=20261203"></script><script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body>
 <header class="top">
-  <a href="../teacher-home.html" id="home">← Teacher Home</a>
+  <span data-b3-nav></span>
   <h1>Class Activities</h1>
   <select id="classPick" aria-label="Class"></select>
   <input type="search" id="q" placeholder="Search activities" aria-label="Search activities" autocomplete="off">
@@ -172,7 +172,12 @@ Only if my activity keeps its own total, call SolsLab.setScore(total) instead, e
 Call SolsLab.onStart(function () { ... }) once when the page loads. The function must put the activity back to the first question with 0 points, ready to play. It runs when the teacher starts a competition.
 Never give points twice for the same answer, and give no points for wrong answers.
 Do not build a leaderboard, a start button, a countdown or a "time is up" screen for the competition: the site shows them.
-The activity must also work normally when there is no competition.</pre>
+The activity must also work normally when there is no competition.
+
+PART 3: FAIR AND EASY TO PLAY
+Never move to the next question by itself, not even in a competition. After an answer, show if it was right and wait until the student presses a big Next button (the Enter key too).
+Everything must fit on one screen without scrolling: the question, all the answers and the Next button. The space can be as small as 960 by 540, because the leaderboard may sit beside the activity. Keep the answer boxes small enough for that; pictures must shrink with the height of the window.
+Never take points away.</pre>
         <button class="b alt" id="copyHow" type="button">Copy this text</button>
       </details>
     </div>
@@ -190,12 +195,10 @@ The activity must also work normally when there is no competition.</pre>
 <script src="common.js?v=20261223-reports1"></script>
 <script src="../usage-log.js?v=20261203-usage1"></script>
 <script src="teacher-preview.js?v=20261210-activities-redesign"></script>
-<script src="../shared/live-scores.js?v=20261223-reports1"></script>
+<script src="../shared/live-scores.js?v=20261223-keep1"></script>
 <script>
 (function () {
   'use strict';
-  // Inside the owner sidebar panel the sidebar already has "Teacher Home", so the page's own link is hidden there.
-  try { if (window.top !== window.self) document.getElementById('home').style.display = 'none'; } catch (e) { /* cross-origin frame: leave it */ }
   var api = window.ClassActivitiesApi, el = api.el;
   var $ = function (id) { return document.getElementById(id); };
   var classes = [], activities = [], folders = [], maxBytes = 25 * 1024 * 1024, replacing = '';

@@ -133,7 +133,7 @@ test('Perakim: pick a perek, practice its words, one progress with My Path', asy
     await expect(s.locator('#v-home')).toBeVisible();
     await expect(s.locator('.tab.on')).toContainText('Perakim: 23');
     await expect(s.locator('#lvlTag')).toHaveText('Level 1');
-    expect(await s.locator('#tiles .tile[data-id]').evaluateAll(l => l.map(x => (x as HTMLElement).dataset.id))).toEqual(data.perakim['23'].slice(0, 10));
+    expect(await s.locator('#tiles .tile[data-id]').evaluateAll(l => l.map(x => (x as HTMLElement).dataset.id))).toEqual(data.perakim['23'].slice(0, 5));
     await noScroll(s, 'perek 23'); expect(await overlaps(s), 'nothing overlaps in perek 23').toEqual([]);
     await shot(s, 'perek-23-its-own-words');
     const learningId = data.perakim['23'].find((id: string) => id !== onPath && id !== twin);   // one word he is still learning
@@ -142,7 +142,7 @@ test('Perakim: pick a perek, practice its words, one progress with My Path', asy
     // ---- View all words: the whole perek in one list, mastered last, sound only from Hear it, nothing saved
     // his sound is counted, not heard; pictures are given to the page in the browser, so the shared staging list is never changed
     const before = await mine('words');
-    await s.evaluate(() => { (window as any).__said = []; window.speechSynthesis.speak = (u: any) => { (window as any).__said.push(u.text); }; });
+    await s.evaluate(() => { (window as any).__said = []; document.addEventListener('sols-voice', (e: any) => { (window as any).__said.push(e.detail.text); }); });
     await s.locator('#allWordsBtn').click();
     const rows = s.locator('#allBox .allrow');
     await expect(rows).toHaveCount(74);

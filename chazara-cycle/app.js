@@ -1,12 +1,19 @@
 /*
  * Chazara cycle page (new Chazara, built beside the old one; the old page is unchanged).
- * Screens: Start, Live, "Which pesukim did you review?", My pesukim, Choose a pasuk.
+ * Screens: Start, Live, Session summary, My pesukim, Choose a pasuk.
+ *
+ * What he reviews (owner, 27 Dec 2026): the pesukim his teacher marked as learned in class (Choose pesukim on the class
+ * report). His list fills itself; he never marks pesukim himself. In a live session he reads a pasuk aloud and presses Next:
+ * that saves his place and counts the pasuk (CC.advance), so there is nothing to tick afterwards and the next session
+ * starts where he stopped.
  *
  * Saved data:
- *   posukPractice/chazara/students/<student>/cycle   his cycle (see cycle-core.js). Written by the boy's own page,
- *                                                     under the rule that already lets him write his own Chazara record.
+ *   posukPractice/chazara/students/<student>/cycle   his place, counts and session log (see cycle-core.js). Written by the
+ *                                                     boy's own page, under the rule that already lets him write his own
+ *                                                     Chazara record. His teacher reads it (same rule) for the report.
  *   Points: never written here. The page reports one number per session (counted speaking seconds) to the Student
- *   Rewards server ("chazara-live-start" / "chazara-live-report"), which decides and pays 1 point per completed minute.
+ *   Rewards server ("chazara-live-start" / "chazara-live-report"), which decides and pays the points: 3 per completed minute
+ *   (owner, 27 Dec 2026). The page shows the rate the server sends (pointsPerMinute), so it always matches what is paid.
  * Sound never leaves the computer: the microphone feeds only the Chayus Meter's local sound detection.
  */
 (function () {
@@ -15,6 +22,7 @@
   const $ = id => document.getElementById(id);
   const SCREENS = ['loading', 'signedOut', 'start', 'live', 'after', 'pesukim', 'choose'];
   const REPORT_EVERY_MS = 15000;
+  const POINTS_PER_MINUTE = 3;   // until the server says otherwise (its pointsPerMinute); teacher preview uses this
   const state = {
     sid: '', name: '', preview: false, db: null, full: CC.normalize(null), cycle: CC.normalize(null), minutes: 5, extraKey: null,
     mic: null, live: null, lastSession: null, choice: null
@@ -44,6 +52,7 @@
     };
     document.querySelectorAll('.card.tall').forEach(card => fit(card, 380, 'height'));
     fit($('reviewList'), 110, 'maxHeight');
+    fit($('liveMany'), 150, 'maxHeight');
   }
   window.addEventListener('resize', () => fitScreen());
   let noticeTimer = 0;
@@ -131,8 +140,10 @@
       $('startFrac').textContent = pos.done + '/' + pos.size;
       $('startBar').style.width = (pos.size ? Math.round(pos.done / pos.size * 100) : 0) + '%';
     }
-    // An empty cycle cannot start a session: the Start button gives way to "add pesukim first".
+    // Nothing to review cannot start a session. Nothing chosen yet by his teacher is said plainly (not an empty list).
     $('startBtn').hidden = !pos.size; $('emptyStart').hidden = !!pos.size;
+    $('emptyStartText').textContent = state.choice ? 'Your teacher has not chosen any pesukim yet.' : 'Nothing to review yet. Your teacher will choose the pesukim you learned in class.';
+    $('ownListNote').hidden = !!state.choice || !pos.size;
     $('extraTag').hidden = !state.extraKey;
     if (state.extraKey) $('extraText').textContent = 'Extra practice: ' + refFor(state.extraKey) + ' (your place stays)';
     paintStartButton();
@@ -170,7 +181,6 @@
   };
   $('extraClear').onclick = () => { state.extraKey = null; paintCycleBox(); };
   $('myPesukimBtn').onclick = () => openPesukim();
-  $('emptyToPesukim').onclick = () => openPesukim();
   $('changeStart').onclick = () => openChoose('place');
   $('extraBtn').onclick = () => openChoose();
 
@@ -281,9 +291,11 @@
     const a = new Uint8Array(12); crypto.getRandomValues(a);
     return 's' + Array.from(a, b => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
   }
+  // His list from his place, round once. An extra-practice pasuk comes first and ALSO stays in its own place in the list, so
+  // going forward from it always reaches his place and moves it on.
   function viewKeys() {
     const keys = CC.fromPlace(state.cycle);
-    return state.extraKey ? [state.extraKey].concat(keys.filter(k => k !== state.extraKey)) : keys;
+    return state.extraKey && keys.includes(state.extraKey) && keys[0] !== state.extraKey ? [state.extraKey].concat(keys) : keys;
   }
   async function startLive() {
     if (!(await micOn())) return;
@@ -294,7 +306,8 @@
     const live = state.live = {
       sessionId: newSessionId(), minutes, elapsedMs: 0, lastTick: t0, paused: false, pausedBy: '',
       keys: viewKeys(), index: 0, viewed: new Set(), meter: CC.sessionMeter(METER, warm, t0), speak: CC.speakCounter(),
-      points: 0, serverOk: !state.preview, serverMessage: state.preview ? 'Teacher preview: no points are saved.' : '',
+      startedAt: Date.now(), counted: new Set(), reviewed: [], moved: 0, saving: Promise.resolve(),
+      points: 0, ppm: POINTS_PER_MINUTE, serverOk: !state.preview, serverMessage: state.preview ? 'Teacher preview: no points are saved.' : '',
       capped: false, heardEver: false, reportBusy: false, reportAgain: false, lastReportAt: Date.now(), reportedMinute: 0, finished: false,
       startPromise: Promise.resolve()
     };
@@ -304,6 +317,7 @@
     $('pauseBtn').textContent = '⏸ Pause';
     paintLiveCycle(); showPasuk(0);
     show('live');
+    setView(state.view);
     live.sampler = setInterval(sampleLive, 200);
     live.ticker = setInterval(tickLive, 250);
     tickLive();
@@ -312,6 +326,7 @@
       live.startPromise = server({ action: 'chazara-live-start', sessionId: live.sessionId }).catch(e => ({ ok: false, error: e && e.message }));
       const r = await live.startPromise;
       if (state.live !== live) return;
+      if (r && Number(r.pointsPerMinute) > 0) live.ppm = Number(r.pointsPerMinute);
       if (!r || r.ok === false || r.error) { live.serverOk = false; live.serverMessage = 'Points are not being saved: ' + ((r && r.error) || 'no answer from the server') + '.'; }
       else if (r.paused) { live.serverOk = false; live.serverMessage = 'Chazara points are switched off right now.'; }
       paintLiveFoot();
@@ -325,16 +340,83 @@
   }
   function showPasuk(i) {
     const live = state.live; if (!live || !live.keys.length) return;
-    live.index = Math.max(0, Math.min(live.keys.length - 1, i));
+    // Round and round (owner, 25 Dec 2026): Next on his last pasuk goes back to the first, Previous on the first goes to
+    // the last. Moving never ends the session and never touches the timer or points.
+    const n = live.keys.length;
+    live.index = ((Math.trunc(i) % n) + n) % n;
     const key = live.keys[live.index];
     live.viewed.add(key);
     $('liveRef').textContent = refFor(key) + (key === state.extraKey ? ' · extra practice' : '');
     fillHebrew($('liveHebrew'), key);
-    $('prevPasuk').disabled = live.index === 0;
-    $('nextPasuk').disabled = live.index >= live.keys.length - 1;
+    $('prevPasuk').disabled = n < 2;
+    $('nextPasuk').disabled = n < 2;
+    $('liveMany').querySelectorAll('.mrow').forEach((row, r) => row.classList.toggle('cur', r === live.index));
+    markedToTop(true);
   }
+  // Many pesukim: the marked pasuk sits at the top of the box, whole (not cut off at the bottom). Again a moment later,
+  // once the Hebrew of the rows above has filled in and moved it.
+  function markedToTop(smooth) {
+    const put = () => {
+      const box = $('liveMany'), cur = box.querySelector('.mrow.cur');
+      if (!cur || box.hidden) return;
+      box.scrollTo({ top: box.scrollTop + cur.getBoundingClientRect().top - box.getBoundingClientRect().top - 6, behavior: smooth ? 'smooth' : 'auto' });
+    };
+    put(); setTimeout(put, 450);
+  }
+  // Next (owner, 27 Dec 2026): moving forward from a pasuk is his own review of it, with nothing more for him to decide. It
+  // saves his place right away (the next session starts at the following pasuk) and counts the pasuk once this session.
+  // Review progress is not points: no mic check here. Points come only from the time the mic heard (the server decides).
+  function creditPasuk(key) {
+    const live = state.live; if (!live || !key) return;
+    const count = !live.counted.has(key);
+    live.counted.add(key);
+    live.saving = live.saving.then(async () => {
+      let res = null;
+      await changeCycle(cur => { res = CC.advance(cur, key, Date.now(), { count }); return res.cycle; });
+      if (res && res.counted) live.reviewed.push(key);
+      if (res && res.moved) live.moved += 1;
+      if (res && res.newRound) notice('🎉 You finished your whole cycle! It starts again.');
+      if (state.live === live) paintLiveCycle();
+    }).catch(e => { console.error(e); notice('Your place could not be saved. Check the internet.', true); });
+    return live.saving;
+  }
+  function nextPasuk() {
+    const live = state.live; if (!live) return;
+    creditPasuk(live.keys[live.index]);
+    showPasuk(live.index + 1);
+  }
+  // One pasuk or Many pesukim (owner, 25 Dec 2026). Only what is shown changes: the timer, mic and points go on as they were.
+  state.view = (() => { try { return localStorage.getItem('chazaraCycle_view') === 'many' ? 'many' : 'one'; } catch (_) { return 'one'; } })();
+  function setView(view) {
+    state.view = view === 'many' ? 'many' : 'one';
+    try { localStorage.setItem('chazaraCycle_view', state.view); } catch (_) {}
+    const many = state.view === 'many', live = state.live;
+    [['viewOne', !many], ['viewMany', many]].forEach(([id, on]) => { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    $('live').dataset.view = state.view;
+    $('liveHebrew').hidden = many;
+    $('liveMany').hidden = !many;
+    $('liveHint').textContent = many ? 'Read the marked pasuk aloud, then press Next.' : 'Read and translate this pasuk aloud, then press Next.';
+    if (many && live && live.manyFor !== live.sessionId) {
+      live.manyFor = live.sessionId;
+      const box = $('liveMany'); box.innerHTML = '';
+      live.keys.forEach(key => {
+        const row = document.createElement('div'); row.className = 'mrow'; row.dataset.key = key;
+        row.innerHTML = '<div class="mref"></div><p class="hebrew" lang="he" dir="rtl"></p>';
+        row.firstChild.textContent = refFor(key) + (key === state.extraKey ? ' · extra practice' : '');
+        fillHebrew(row.lastChild, key);
+        box.appendChild(row);
+      });
+    }
+    // Many pesukim keeps one marked pasuk with Previous / Next, like One pasuk: only the marked one can count, never the
+    // pesukim further down the box that he may not have read.
+    if (live) $('liveMany').querySelectorAll('.mrow').forEach((row, r) => row.classList.toggle('cur', r === live.index));
+    fitScreen();
+    if (many) markedToTop(false);
+  }
+  $('viewOne').onclick = () => setView('one');
+  $('viewMany').onclick = () => setView('many');
   $('prevPasuk').onclick = () => state.live && showPasuk(state.live.index - 1);
-  $('nextPasuk').onclick = () => state.live && showPasuk(state.live.index + 1);
+  $('nextPasuk').onclick = () => nextPasuk();
   function sampleLive() {
     const live = state.live, mic = state.mic;
     if (!live || live.paused || !mic || !mic.on) return;
@@ -368,15 +450,15 @@
     live.lastTick = now;
     const elapsed = live.elapsedMs / 1000;
     $('timer').textContent = CC.clock(elapsed);
-    const pts = live.serverOk ? live.points : Math.floor(counted() / 60);
+    const pts = live.serverOk ? live.points : Math.floor(counted() / 60) * live.ppm;
     $('livePoints').textContent = plural(pts, 'point', 'points');
-    $('nextPoint').textContent = live.capped ? "Today's points limit reached" : 'Next point at ' + CC.clock(CC.nextPointAt(elapsed, counted()));
+    $('nextPoint').textContent = live.capped ? "Today's points limit reached" : (live.ppm > 1 ? 'Next ' + live.ppm + ' points at ' : 'Next point at ') + CC.clock(CC.nextPointAt(elapsed, counted()));
     if (!live.paused && Date.now() - live.lastReportAt > REPORT_EVERY_MS) report();
     if (elapsed >= live.minutes * 60 && !live.ending) finishLive('time');
   }
   function paintLiveFoot() {
     const live = state.live; if (!live) return;
-    $('liveFoot').textContent = live.serverMessage || "You'll choose the pesukim you reviewed after you finish.";
+    $('liveFoot').textContent = live.serverMessage || 'Each time you press Next, your place is saved.';
   }
   async function report() {
     const live = state.live;
@@ -390,6 +472,7 @@
       const r = await server({ action: 'chazara-live-report', sessionId: live.sessionId, countedSeconds: Math.round(seconds * 10) / 10 });
       if (r && r.ok) {
         const before = live.points;
+        if (Number(r.pointsPerMinute) > 0) live.ppm = Number(r.pointsPerMinute);
         live.points = Math.max(live.points, Number(r.sessionPoints) || 0);
         live.reportedMinute = Math.max(live.reportedMinute, Math.floor(seconds / 60));
         live.capped = !!r.capped;
@@ -459,65 +542,61 @@
         r = await report();
       }
     }
+    // The pasuk on the screen at the end is not counted (he did not move on from it): it is where he starts next time.
+    await live.saving;   // every Next is saved before the summary shows
+    state.lastSession = { id: live.sessionId, startedAt: live.startedAt, minutes: live.minutes, elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) * live.ppm : live.points), ppm: live.ppm, serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, reviewed: live.reviewed.slice(), moved: live.moved, timeUp: why === 'time' };
     $('finishBtn').disabled = false;
-    state.lastSession = { elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) : live.points), serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, viewed: [...live.viewed], keys: live.keys.slice(), timeUp: why === 'time' };
     state.live = null;
+    await saveSessionLog();
     openAfter();
   }
+  // One line per session in his record, for his teacher: when, how long, and the pesukim he went through.
+  async function saveSessionLog() {
+    const s = state.lastSession; if (!s) return;
+    const row = { at: s.startedAt, end: Date.now(), secs: s.elapsed, heard: s.counted, minutes: s.minutes, keys: s.reviewed };
+    try { await changeCycle(cur => CC.recordSession(cur, s.id, row)); } catch (e) { console.warn('Session log not saved', e); }
+  }
 
-  // ---------- After: which pesukim did you review? ----------
-  let reviewGrid = null;
+  // ---------- After: session summary ----------
+  // Owner, 27 Dec 2026: nothing to tick. Every pasuk he moved on from with Next is already saved; the summary shows them,
+  // where he starts next time, and one optional tap for the pasuk he was reading when he finished.
   function openAfter() {
     const s = state.lastSession;
     const pos = CC.position(state.cycle);
-    $('afterPlace').textContent = pos.done + ' of ' + plural(pos.size, 'pasuk', 'pesukim') + ' reviewed this round';
+    $('afterPlace').textContent = pos.done + ' of ' + plural(pos.size, 'pasuk', 'pesukim') + ' this round';
     $('afterBar').style.width = (pos.size ? Math.round(pos.done / pos.size * 100) : 0) + '%';
-    $('afterNext').textContent = 'Next: ' + (pos.next ? refFor(pos.next) : '—');
+    $('afterNext').textContent = 'Next time you start at ' + (pos.next ? refFor(pos.next) : '—');
     $('sumTime').textContent = CC.clock(s.elapsed);
     const heard = s.heard;
     $('sumSound').classList.toggle('none', !heard);
     $('sumSoundText').textContent = heard ? 'Sound detected' : 'No sound detected';
     $('sumPoints').textContent = plural(s.points, 'point', 'points') + ' earned';
-    $('sumNote').textContent = state.preview ? 'Teacher preview: no points are saved.' : s.serverOk ? '(one point per completed minute)' : (s.message || 'Points could not be saved this time.');
-    const list = $('reviewList'); list.innerHTML = '';
-    // The pesukim he had in front of him during the session (still listed if his cycle changed on another computer meanwhile).
-    const keys = (s.keys && s.keys.length ? s.keys : viewKeys()).filter(k => CC.parseKey(k));
-    if (!keys.length) {
-      // Never a blank box: say why there is nothing to tick.
-      list.innerHTML = '<div class="empty">There are no pesukim to tick: your cycle is empty right now (it may have been changed on another computer). Your time is still saved. Add pesukim in My pesukim, then start again.</div>';
-    }
-    if (keys.length) reviewGrid = pasukGrid(list, keys, { multi: true, preferKey: keys[0], extraKey: state.extraKey });
-    else reviewGrid = null;
-    $('saveReviewed').disabled = false;
-    $('saveReviewed').textContent = keys.length ? 'Save reviewed pesukim ›' : 'Back to Start ›';
+    $('sumNote').textContent = state.preview ? 'Teacher preview: no points are saved.' : s.serverOk ? '(' + plural(s.ppm || POINTS_PER_MINUTE, 'point', 'points') + ' per completed minute)' : (s.message || 'Points could not be saved this time.');
+    paintReviewed();
     show('after');
     if (s.timeUp) notice('⏰ Time is up. Great Chazara!');
   }
-  $('saveReviewed').onclick = async () => {
-    const ticked = reviewGrid ? reviewGrid.picked() : [];
-    if (!ticked.length && !(await confirmBox("You didn't tick any pasuk. Go back without saving?"))) return;
-    $('saveReviewed').disabled = true;
-    try {
-      let result = null;
-      if (ticked.length) await changeCycle(cur => { result = CC.applyReviewed(cur, ticked, Date.now()); return result.cycle; });
-      state.extraKey = null;
-      const pos = CC.position(state.cycle);
-      if (result && result.newRound) notice('🎉 You finished your whole cycle! It starts again. Next: ' + refFor(pos.next));
-      else if (result && result.moved.length) notice('✔ Your place moved forward ' + plural(result.moved.length, 'pasuk', 'pesukim') + '. Next: ' + refFor(pos.next));
-      else if (result && result.extra.length) notice('✔ Saved as extra practice. Your place stays at ' + refFor(pos.next) + '.');
-      paintAll(); show('start');
-    } catch (e) {
-      console.error(e); notice(e.message || 'Could not save. Please try again.', true);
-      $('saveReviewed').disabled = false;
+  function paintReviewed() {
+    const s = state.lastSession, list = $('reviewList'), keys = s.reviewed;
+    $('reviewedTitle').textContent = keys.length ? '📖 You went through ' + plural(keys.length, 'pasuk', 'pesukim') : '📖 No pesukim saved this time';
+    list.innerHTML = '';
+    if (!keys.length) {
+      const d = document.createElement('div'); d.className = 'empty';
+      d.textContent = 'A pasuk is saved when you press Next to move on from it. Your review time is still saved.';
+      list.appendChild(d);
+    } else {
+      const wrap = document.createElement('div'); wrap.className = 'done-chips';
+      keys.forEach(k => { const c = document.createElement('span'); c.className = 'done-chip'; c.lang = 'he'; c.dir = 'rtl'; c.textContent = CC.hebRef(k, manySeforim(k)); wrap.appendChild(c); });
+      list.appendChild(wrap);
     }
-  };
-
+  }
+  $('afterDone').onclick = () => { state.extraKey = null; paintAll(); show('start'); };
   // ---------- The tap grid ----------
   // Picking a pasuk (owner, 22 Dec 2026): no long lists or drop-downs. Perek buttons on top (only perakim that have pesukim
   // here, so only the ones his teacher opened), then one big box per pasuk with its number and first words. One tap picks it.
   // multi: each tap ticks or unticks a box (Which pesukim did you review?). Returns picked() for the ticked keys.
   function pasukGrid(box, keys, opts) {
-    const { multi = false, preferKey = null, here = null, extraKey = null, onPick = null } = opts || {};
+    const { multi = false, preferKey = null, here = null, extraKey = null, onPick = null, mark = null } = opts || {};
     const { groups, start } = CC.gridGroups(keys, state.choice, preferKey);
     const picked = new Set(), many = new Set(groups.map(g => g.sefer)).size > 1;
     box.innerHTML = '';
@@ -526,8 +605,8 @@
     let shown = -1;
     const paintTabs = () => [...tabs.children].forEach((t, i) => {
       t.classList.toggle('on', i === shown); t.setAttribute('aria-selected', i === shown ? 'true' : 'false');
-      const n = groups[i].keys.filter(k => picked.has(k)).length;
-      t.querySelector('.ticks').textContent = multi && n ? ' · ' + n + ' ✓' : '';
+      const n = groups[i].keys.filter(k => mark ? !!(mark(k) || {}).cls : picked.has(k)).length;
+      t.querySelector('.ticks').textContent = (multi || mark) && n ? ' · ' + n + ' ✓' : '';
     });
     function showGroup(i) {
       shown = i; grid.innerHTML = '';
@@ -542,7 +621,16 @@
         b.setAttribute('aria-label', refFor(key) + (tag ? ' (' + tag + ')' : ''));
         const words = b.querySelector('.pbox-words');
         pasukText(key).then(t => { words.textContent = CC.firstWords(t); }).catch(() => { words.textContent = ''; });
-        const paint = () => { b.classList.toggle('on', picked.has(key)); if (multi) b.setAttribute('aria-pressed', picked.has(key) ? 'true' : 'false'); };
+        const tagEl = b.querySelector('.pbox-tag');
+        // mark(key) -> { cls: 'first' | 'last' | 'inrange', tag } paints the first-to-last range on the review screen.
+        const paint = () => {
+          b.classList.toggle('on', picked.has(key)); if (multi) b.setAttribute('aria-pressed', picked.has(key) ? 'true' : 'false');
+          if (!mark) return;
+          const m = mark(key) || {};
+          ['first', 'last', 'inrange'].forEach(c => b.classList.toggle(c, m.cls === c));
+          tagEl.textContent = m.tag || tag;
+        };
+        b._paint = paint;
         paint();
         b.onclick = () => {
           if (!multi) { if (onPick) onPick(key); return; }
@@ -562,121 +650,96 @@
     });
     box.append(tabs, grid);
     if (groups.length) showGroup(start);
-    return { picked: () => [...picked].sort(CC.compareKeys) };
+    return {
+      picked: () => [...picked].sort(CC.compareKeys),
+      refresh: () => { [...grid.children].forEach(b => b._paint && b._paint()); if (shown >= 0) paintTabs(); },
+      showKey: key => { const i = groups.findIndex(g => g.keys.includes(key)); if (i >= 0 && i !== shown) showGroup(i); }
+    };
   }
 
   // ---------- My pesukim ----------
-  // The perakim his teacher opened for the class (null = all). Pesukim of other perakim in his cycle are hidden (see setFull).
-  function allowedPick(pick) {
-    const c = state.choice;
-    if (!c || CC.perekAllowed(c, pick.sefer, pick.perek)) return pick;
-    return CC.classPerek(c);
-  }
-  // Where My pesukim opens. His teacher chose perakim: the perek the class is learning now (the newest one she opened),
-  // unless he already moved to another open perek on this visit. No choice: where he was last time, or his next pasuk.
+  // Owner, 27 Dec 2026: what he reviews, to look at; nothing to tick. His teacher's choice fills it (only the perakim and
+  // pesukim the class learned). One button per perek on top; it opens on the perek his class is learning now.
+  // "In review" never means he knows it: each pasuk shows how many times he went through it, and where he will start.
   let pickThisVisit = null;
-  function savedPick() {
-    const now = CC.classPerek(state.choice);
-    if (now) return pickThisVisit ? allowedPick(pickThisVisit) : now;
-    try { const v = JSON.parse(localStorage.getItem('chazaraCycle_pick') || 'null'); if (v && CC.seferInfo(v.sefer)) return allowedPick(v); } catch (_) {}
-    const next = CC.position(state.cycle).nextRef;
-    return allowedPick(next ? { sefer: next.sefer, perek: next.perek } : { sefer: 'Bereishis', perek: 1 });
+  function myPerakim() {
+    const out = [];
+    CC.sortedKeys(state.cycle).forEach(k => { const p = CC.parseKey(k), id = p.sefer + '_' + p.perek; if (!out.some(x => x.id === id)) out.push({ id, sefer: p.sefer, perek: p.perek }); });
+    return out;
   }
-  function fillPickers(pick) {
-    const sp = $('seferPick'), pp = $('perekPick'), c = state.choice;
-    pick = allowedPick(pick);
-    sp.innerHTML = '';
-    CC.SEFORIM.filter(s => !c || s.id === c.sefer).forEach(s => sp.add(new Option(s.hebrew, s.id)));
-    sp.value = pick.sefer;
-    const perakim = c ? c.perakim : Array.from({ length: CC.seferInfo(pick.sefer).perakim }, (_, i) => i + 1);
-    pp.innerHTML = '';
-    perakim.forEach(i => pp.add(new Option(CC.hebNum(i), String(i))));
-    pp.value = String(perakim.includes(Number(pick.perek)) ? pick.perek : perakim[0]);
-    // His teacher opened a few perakim: big perek buttons instead of the drop-downs (owner, 22 Dec 2026). One sefer: no ספר menu.
-    const chips = $('perekChips'), useChips = !!c && perakim.length <= 12;
-    chips.innerHTML = ''; chips.hidden = !useChips;
-    $('perekPickLabel').hidden = useChips; $('seferPickLabel').hidden = useChips;
-    if (useChips) perakim.forEach(i => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'perek-tab' + (String(i) === pp.value ? ' on' : '');
-      b.lang = 'he'; b.dir = 'rtl'; b.dataset.perek = String(i);
-      b.textContent = (perakim.length < 5 ? CC.seferInfo(sp.value).hebrew + ' ' : '') + 'פרק ' + CC.hebNum(i);
-      b.setAttribute('aria-pressed', String(i) === pp.value ? 'true' : 'false');
-      b.onclick = () => { if (pp.value === String(i)) return; pp.value = String(i); paintChips(); boyPicked(); loadPesukimList(); };
+  function savedPick(perakim) {
+    const has = pick => pick && perakim.find(x => x.sefer === pick.sefer && x.perek === Number(pick.perek));
+    const now = CC.classPerek(state.choice), next = CC.position(state.cycle).nextRef;
+    return has(pickThisVisit) || has(now) || has(next) || perakim[0] || null;
+  }
+  function fillPerakim(pick) {
+    const perakim = myPerakim(), chips = $('perekChips'), many = new Set(perakim.map(x => x.sefer)).size > 1;
+    pick = perakim.find(x => pick && x.sefer === pick.sefer && x.perek === Number(pick.perek)) || savedPick(perakim);
+    state.myPick = pick;
+    chips.innerHTML = ''; chips.hidden = !perakim.length;
+    perakim.forEach(x => {
+      const on = !!pick && x.id === pick.id;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'perek-tab' + (on ? ' on' : '');
+      b.lang = 'he'; b.dir = 'rtl'; b.dataset.perek = x.id;
+      b.textContent = (many || perakim.length < 5 ? CC.seferInfo(x.sefer).hebrew + ' ' : '') + 'פרק ' + CC.hebNum(x.perek);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.onclick = () => { if (on) return; pickThisVisit = x; fillPerakim(x); loadPesukimList(); };
       chips.appendChild(b);
     });
-    $('teacherChoice').hidden = !c;
-    $('teacherChoice').textContent = c ? ' · Your teacher chose ' + '\u2068' + CC.perakimLabel(c) + '\u2069' : '';
+    $('teacherChoice').textContent = state.choice ? 'Your teacher chose the pesukim you learned in class: ' + '\u2068' + CC.taughtLabel(state.choice) + '\u2069'
+      : 'Your teacher has not chosen the pesukim yet. These are the pesukim already in your list.';
   }
-  // Teacher changed the choice while My pesukim is open: show the new perakim right away.
+  // Teacher changed what the class learned while the page is open: show it right away.
   function choiceChanged() {
     setFull(state.full);
     if (!state.live) paintAll();
-    if ($('pesukim').hidden) return;
-    const before = $('seferPick').value + '_' + $('perekPick').value;
-    fillPickers({ sefer: $('seferPick').value, perek: Number($('perekPick').value) });
-    if ($('seferPick').value + '_' + $('perekPick').value !== before) loadPesukimList();
+    if (!$('pesukim').hidden) { fillPerakim(state.myPick); loadPesukimList(); }
   }
-  function paintChips() {
-    $('perekChips').querySelectorAll('.perek-tab').forEach(b => { const on = b.dataset.perek === $('perekPick').value; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-  }
-  function openPesukim() { fillPickers(savedPick()); show('pesukim'); loadPesukimList(); }
-  // Only a perek HE picks is remembered for this visit (so a perek the teacher opens later still comes up next time).
-  const boyPicked = () => { pickThisVisit = { sefer: $('seferPick').value, perek: Number($('perekPick').value) }; };
-  $('seferPick').onchange = () => { fillPickers({ sefer: $('seferPick').value, perek: 1 }); boyPicked(); loadPesukimList(); };
-  $('perekPick').onchange = () => { boyPicked(); loadPesukimList(); };
+  function openPesukim() { fillPerakim(null); show('pesukim'); loadPesukimList(); }
   $('pesukimDone').onclick = () => { paintAll(); show('start'); };
   let listToken = 0;
   async function loadPesukimList() {
-    const sefer = $('seferPick').value, perek = Number($('perekPick').value), token = ++listToken;
-    try { localStorage.setItem('chazaraCycle_pick', JSON.stringify({ sefer, perek })); } catch (_) {}
-    const list = $('pesukimList');
+    const pick = state.myPick, token = ++listToken, list = $('pesukimList');
+    if (!pick) {
+      list.innerHTML = '<div class="empty">' + (state.choice ? 'Your teacher has not chosen any pesukim yet.' : 'Nothing to review yet. Your teacher will choose the pesukim you learned in class.') + '</div>';
+      paintMine(); return;
+    }
     list.innerHTML = '<div class="empty">Loading the pesukim…</div>';
     let pesukim;
-    try { pesukim = await TXT.loadPerek(sefer, perek); }
+    try { pesukim = await TXT.loadPerek(pick.sefer, pick.perek); }
     catch (e) { if (token === listToken) list.innerHTML = '<div class="empty">The pesukim could not be loaded. Check the internet and try again.</div>'; return; }
     if (token !== listToken) return;
     list.innerHTML = '';
+    const mine = new Set(CC.sortedKeys(state.cycle));
     pesukim.forEach((text, i) => {
-      const key = CC.keyOf(sefer, perek, i + 1);
+      const key = CC.keyOf(pick.sefer, pick.perek, i + 1);
+      if (!mine.has(key)) return;   // only the pesukim he reviews
       const row = document.createElement('div'); row.className = 'prow'; row.dataset.key = key;
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'know';
+      const tag = document.createElement('span'); tag.className = 'here-tag off'; tag.textContent = '▶ You start here';
       const heb = document.createElement('p'); heb.className = 'hebrew'; heb.lang = 'he'; heb.dir = 'rtl'; heb.textContent = text;
       // Like a chumash: the pasuk's number in Hebrew letters, big, on the right just before the pasuk.
       const num = document.createElement('span'); num.className = 'pnum'; num.lang = 'he'; num.dir = 'rtl';
       const big = document.createElement('b'); big.textContent = CC.hebNum(i + 1);
       const times = document.createElement('span'); times.className = 'times'; times.lang = 'en'; times.dir = 'ltr'; times.hidden = true;
       num.append(big, times);
-      row.append(btn, heb, num);
-      btn.onclick = () => toggleKnow(key, btn);
+      row.append(tag, heb, num);
       list.appendChild(row);
     });
-    paintKnowButtons();
+    paintMine();
   }
-  function paintKnowButtons() {
-    const items = CC.normalize(state.cycle).items;
+  function paintMine() {
+    const next = CC.position(state.cycle).next;
     $('pesukimList').querySelectorAll('.prow').forEach(row => {
-      const btn = row.querySelector('.know'), inCycle = !!items[row.dataset.key];
-      // How many times he reviewed this pasuk ("×7"), also after it left his cycle.
+      // How many times he went through this pasuk ("×7").
       const times = CC.reviewCount(state.cycle, row.dataset.key), badge = row.querySelector('.times');
       badge.hidden = !times; badge.textContent = times ? '×' + times : '';
       badge.title = 'Reviewed ' + times + (times === 1 ? ' time' : ' times');
-      btn.classList.toggle('in', inCycle);
-      btn.innerHTML = inCycle ? 'In my cycle ✓' : '<span class="knob" aria-hidden="true"></span>I know this';
-      btn.setAttribute('aria-pressed', inCycle ? 'true' : 'false');
-      btn.title = inCycle ? 'Tap to take it out of your cycle' : 'Add this pasuk to your cycle';
+      row.querySelector('.here-tag').classList.toggle('off', row.dataset.key !== next);   // invisible, but keeps its column
+      row.classList.toggle('here', row.dataset.key === next);
     });
     const size = CC.position(state.cycle).size;
-    $('cycleCount').textContent = '📘 ' + plural(size, 'pasuk', 'pesukim') + ' in my cycle';
+    $('cycleCount').textContent = '📘 ' + plural(size, 'pasuk', 'pesukim') + ' to review';
   }
-  async function toggleKnow(key, btn) {
-    const inCycle = !!CC.normalize(state.cycle).items[key];
-    if (inCycle && !(await confirmBox('Take ' + refFor(key) + ' out of your cycle?'))) return;
-    btn.disabled = true;
-    try { await changeCycle(cur => inCycle ? CC.remove(cur, key, Date.now()) : CC.add(cur, key, Date.now())); }
-    catch (e) { console.error(e); notice(e.message || 'Could not save. Please try again.', true); }
-    finally { btn.disabled = false; paintKnowButtons(); }
-  }
-
   // ---------- Choose a pasuk (extra practice) ----------
   // mode 'extra': any pasuk of his cycle as extra practice (his place stays). mode 'place': where he starts (his place moves there).
   function openChoose(mode = 'extra') {
@@ -707,7 +770,7 @@
     const t = CC.reviewTotals(state.cycle, Date.now());
     $('reviewStats').textContent = '📖 Pesukim reviewed: ' + t.week + ' this week · ' + t.total + ' all-time';
   }
-  function paintAll() { paintStats(); paintCycleBox(); paintMinutes(); if (!$('pesukim').hidden) paintKnowButtons(); }
+  function paintAll() { paintStats(); paintCycleBox(); paintMinutes(); if (!$('pesukim').hidden) paintMine(); }
 
   // ---------- Who is here ----------
   function waitForAccount() {
@@ -741,7 +804,7 @@
       $('studentName').title = 'Sample cycle. Nothing is saved and no points are given.';
       if (!account.guest) {
         const a = document.createElement('a'); a.className = 'back'; a.href = 'teacher.html'; a.textContent = '📊 Class report';
-        document.querySelector('.who').insertBefore(a, document.querySelector('.who .back'));
+        document.querySelector('.who').appendChild(a);
       }
     }
     if (!state.preview) window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher

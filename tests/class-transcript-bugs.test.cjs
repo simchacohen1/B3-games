@@ -169,7 +169,7 @@ test('Rashi: a teacher whose sign-in is restored a moment late still gets the te
 /* ---------- Shorashim Back, Posuk Practice closed, Homework send more ---------- */
 test('Shorashim: the arrow and the browser\'s Back go to his levels, and the word check is left alone', () => {
   const s = read('shorashim/revamp/app.js');
-  assert.match(s, /backLink\.addEventListener\('click', ev => \{ if \(backToLevels\(\)\) ev\.preventDefault\(\); \}\)/);
+  assert.match(s, /backLink\.addEventListener\('click', ev => \{ ev\.preventDefault\(\); backToLevels\(\); \}\)/);
   assert.match(s, /addEventListener\('popstate'/); assert.match(s, /st\.mode !== 'place'/);
 });
 test('Posuk Practice says it is closed instead of doing nothing', () => {
@@ -185,6 +185,6 @@ test('Homework: handed in, the button says he can send more', () => {
 /* ---------- The lock: who closed it, and a question during a break ---------- */
 test('What\'s open, when: closing during a break asks first', () => {
   const s = read('one-lock-editor.js');
-  assert.match(s, /if \(g\.state === 'open' && !breakNow\(\)\) \{ setGroup\(cat, false, 0\); return; \}/);
+  assert.match(s, /if \(!on && !one && breakNow\(\) && !\(asking && asking\.yes\)\)/);
   assert.match(s, /'It is break until ' \+ when\(endsNow\(\)\)/);
 });
