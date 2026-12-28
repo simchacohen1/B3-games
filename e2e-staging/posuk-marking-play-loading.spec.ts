@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { credentials, teacherPage, openPosuk, wholePosuk, recordPart, partTexts, shooter, LAUNCH, VIEW } from './posuk-smaller-common';
 import { signInAdult } from './staging-common';
 import { branchBuild } from './branch-build';
@@ -17,15 +18,17 @@ test.skip(!SITE || !/^TEST-[A-Z0-9-]+$/.test(CLASS) || !credentials || !TOKEN, '
 test.use({ launchOptions: LAUNCH });
 test.setTimeout(420000);
 
-const rest = (p: string, method = 'GET') => fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(TOKEN)}`, { method });
+const rest = (p: string, method = 'GET', body?: unknown) => fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(TOKEN)}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+const classTool = (...args: string[]) => execFileSync(process.execPath, ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8', env: { ...process.env, ACCESS_TOKEN: TOKEN, FTT_STAGING_ID_TOKEN: '' } }).trim();
 const call = (page: Page, fn: string, body: unknown) => page.evaluate(async ({ url, body }) => {
   const token = await (window as any).firebase.auth().currentUser.getIdToken();
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({})); return { status: r.status, studentId: j.studentId as string | undefined, link: !!j.url, error: j.error as string | undefined };
 }, { url: FN + fn, body });
 
-let boyId = '';
+let boyId = '', second = '';
 test.afterAll(async () => {
+  if (second) classTool('delete', second);
   if (!/^student_[0-9a-f]{32}$/.test(boyId)) return;   // only the boy this run added
   for (const p of [`b3Games/students/${boyId}`, `b3Private/passcodes/${boyId}`, `b3Games/workspaces/b3-2026/classes/${CLASS}/members/${boyId}`, `b3Games/workspaces/b3-2026/students/${boyId}`,
     ...['submissions', 'attempts', 'reviews', 'excusals', 'allowedStudents'].map(k => `posukPractice/${k}/${boyId}`)]) await rest(p, 'DELETE');
@@ -112,4 +115,20 @@ test('Marking plays the recordings of a boy his teacher added, and says so when 
   if (!other) throw new Error('the second fictional teacher is missing');
   const op = await (await browser.newContext({ viewport: VIEW })).newPage(); await signInAdult(op, other, SITE);
   const no = await call(op, 'privateMediaUrl', { path: paths[0] }); expect({ status: no.status, link: no.link }).toEqual({ status: 403, link: false });
+
+  // ---- the same boy in a second class, taught by that other teacher: each recording stays with the class it was sent from
+  const links = async (p: string) => [(await call(tp, 'privateMediaUrl', { path: p })).status, (await call(op, 'privateMediaUrl', { path: p })).status];   // [his teacher, the other teacher]
+  const [wholeId, whole] = Object.entries(sub as Record<string, any>).find(([, s]) => !s.partAudio?.length)!, inParts = paths.find(p => /_part1_/.test(p))!;
+  expect(whole.classId, 'the server saved the class he was signed in to').toBe(CLASS);
+  const otherUid = await op.evaluate(() => (window as any).firebase.auth().currentUser.uid);
+  second = classTool('create', '--name', CLASS.slice(5) + '-B', '--student', boyId, '--teacher', otherUid).split(/\s+/).pop()!;
+  expect(await links(whole.audioStoragePath), 'sent from the first class').toEqual([200, 403]);
+  expect(await links(inParts), 'in parts, sent from the first class').toEqual([200, 403]);
+  await openBoy(); await openRow(3); await card.locator('.gm-play').click(); await played('#gradeBoyOne', 'a boy in two classes'); await shot(tp, 'playload-5-boy-in-two-classes');
+  const saveClass = async (v: string | null) => { expect((await rest(`posukPractice/submissions/${boyId}/${wholeId}/classId`, 'PUT', v)).ok).toBe(true); };
+  await saveClass(second); expect(await links(whole.audioStoragePath), 'sent from the second class').toEqual([403, 200]);
+  await saveClass(null); expect(await links(whole.audioStoragePath), 'no class saved and he is in two').toEqual([403, 403]);
+  await rest(`b3Games/students/${boyId}/profile/classId`, 'PUT', CLASS); expect(await links(whole.audioStoragePath), 'an old recording, class on his profile').toEqual([200, 403]);
+  await rest(`b3Games/students/${boyId}/profile/classId`, 'DELETE'); classTool('delete', second); second = '';
+  expect(await links(whole.audioStoragePath), 'an old recording, one class').toEqual([200, 403]);
 });

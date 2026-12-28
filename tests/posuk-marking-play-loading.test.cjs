@@ -18,9 +18,11 @@ function world(){
   put(t, W + '/teachers/tB', { active:true, classIds:{ B:true } });
   return t;
 }
+const SUB = '-O' + 'x'.repeat(18), DIR = 'posukPractice/boy/Bereishis_23_3', WHOLE = `${DIR}_combined_${SUB}.webm`, PART = `${DIR}_part2_${SUB}_1798500000000.webm`, LINE = `${DIR}_line1_${SUB}_1798500000000.webm`;
+const SAVED = 'posukPractice/submissions/boy/' + SUB;
 test('live and staging use the same check', () => {
   const [a, b] = FILES.map(f => fs.readFileSync(require.resolve(f), 'utf8').replace(/\r\n/g, '\n')); assert.equal(a, b);
-  for(const d of ['functions', 'functions-staging']) assert.match(fs.readFileSync('backend/' + d + '/private-media-url.js', 'utf8'), /return teacherMayRead\(db,identity\.uid,ownerId,classId/);
+  for(const d of ['functions', 'functions-staging']) assert.match(fs.readFileSync('backend/' + d + '/private-media-url.js', 'utf8'), /return teacherMayRead\(db,identity\.uid,ownerId,classId,(trace|undefined),path\)/);
 });
 test('a boy a teacher adds really has no class on his profile, only a membership', async () => {
   const saved = {};
@@ -32,7 +34,7 @@ test('a boy a teacher adds really has no class on his profile, only a membership
 });
 for(const f of FILES){
   const { teacherMayRead } = require(f), who = f.includes('staging') ? 'staging: ' : 'live: ';
-  const ask = async (t, uid = 'tA', cls = '') => { const trace = {}; return [await teacherMayRead(db(t), uid, 'boy', cls, trace), trace.reason]; };
+  const ask = async (t, uid = 'tA', cls = '', path = WHOLE) => { const trace = {}; const ok = await teacherMayRead(db(t), uid, 'boy', cls, trace, path); return ok === true ? [true] : [ok, trace.reason]; };
   test(who + 'his own teacher may listen; another class\'s teacher, a stranger and a switched-off teacher may not', async () => {
     assert.equal((await ask(world()))[0], true);
     assert.deepEqual(await ask(world(), 'tB'), [false, 'teacher-not-assigned-to-class']);
@@ -53,6 +55,35 @@ for(const f of FILES){
     assert.equal((await ask(t, 'tB'))[0], true);
     assert.equal((await ask(world(), 'tA', 'A'))[0], true);
     assert.deepEqual(await ask(world(), 'tB', 'A'), [false, 'teacher-not-assigned-to-class']);
+  });
+  const both = cls => { const t = world(); put(t, S + '/memberships/b3-2026_B', { workspaceId:'b3-2026', classId:'B', active:true }); put(t, W + '/classes/B/members/boy', { active:true });
+    put(t, SAVED, { classId:cls, audioStoragePath:WHOLE, partAudio:[null, { part:2, path:PART }], lineAudio:[{ line:1, path:LINE }] }); return t; };
+  test(who + 'a boy in two classes: only the teacher of the class saved on the recording, whole, in parts or by lines', async () => {
+    for(const file of [WHOLE, PART, LINE]){
+      assert.deepEqual(await ask(both('A'), 'tA', '', file), [true]); assert.deepEqual(await ask(both('A'), 'tB', '', file), [false, 'teacher-not-assigned-to-class']);
+      assert.deepEqual(await ask(both('B'), 'tB', '', file), [true]); assert.deepEqual(await ask(both('B'), 'tA', '', file), [false, 'teacher-not-assigned-to-class']);
+    }
+  });
+  test(who + 'a boy in two classes and no class saved: closed to both, and a look-alike file name does not borrow a class', async () => {
+    const why = [false, 'recording-has-no-class-and-student-is-in-several'];
+    for(const u of ['tA', 'tB']){
+      assert.deepEqual(await ask(both(null), u), why);
+      assert.deepEqual(await ask(both('A'), u, '', 'posukPractice/boy/chazara_23_3_x.webm'), why);
+      assert.deepEqual(await ask(both('A'), u, '', `posukPractice/boy/Other_1_1_combined_${SUB}.webm`), why);
+    }
+  });
+  test(who + 'the saved class is out of date (he left it, it closed, or its teacher was removed): closed, with no falling back to his other class', async () => {
+    let t = both('B'); put(t, W + '/classes/B/members/boy/active', false); put(t, S + '/memberships/b3-2026_B/active', false);
+    assert.deepEqual(await ask(t, 'tB'), [false, 'student-not-active-member-of-class']); assert.deepEqual(await ask(t, 'tA'), [false, 'teacher-not-assigned-to-class']);
+    t = both('B'); put(t, W + '/classes/B/active', false); assert.deepEqual(await ask(t, 'tB'), [false, 'class-inactive']);
+    t = both('B'); put(t, W + '/teachers/tB/classIds', { A:true }); assert.deepEqual(await ask(t, 'tB'), [false, 'teacher-not-assigned-to-class']);
+    t = both('B'); put(t, W + '/teachers/tB/active', false); assert.deepEqual(await ask(t, 'tB'), [false, 'teacher-not-active']);
+  });
+  test(who + 'a class on his profile keeps the access it always gave; the recording may add only its own saved class', async () => {
+    const t = both('B'); put(t, S + '/profile/classId', 'A'); put(t, W + '/classes/C', { active:true, members:{ boy:{ active:true } } });
+    put(t, S + '/memberships/b3-2026_C', { workspaceId:'b3-2026', classId:'C', active:true }); put(t, W + '/teachers/tC', { active:true, classIds:{ C:true } });
+    assert.deepEqual(await ask(t, 'tA'), [true]); assert.deepEqual(await ask(t, 'tB'), [true]); assert.deepEqual(await ask(t, 'tC'), [false, 'teacher-not-assigned-to-class']);
+    assert.deepEqual(await ask(t, 'tB', '', 'posukPractice/boy/Bereishis_23_3_hebrew_x.webm'), [false, 'teacher-not-assigned-to-class']);
   });
 }
 

@@ -44,7 +44,7 @@ async function canReadMedia(db,identity,path){
   if(ownerEmail||adminRow.val()===true)return true;
   const stagingPassword=identity.b3StagingAccount===true&&identity.firebase?.sign_in_provider==='password';
   if(identity.firebase?.sign_in_provider!=='google.com'&&!stagingPassword)return false;
-  return teacherMayRead(db,identity.uid,ownerId,classId);
+  return teacherMayRead(db,identity.uid,ownerId,classId,undefined,path);
 }
 exports.canReadMedia=canReadMedia;
 

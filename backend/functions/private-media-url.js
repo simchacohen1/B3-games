@@ -40,7 +40,7 @@ async function canReadMedia(db,identity,path,trace){
   const adminRow=await db.ref('b3Games/admins/'+identity.uid+'/active').get();
   if(ownerEmail||adminRow.val()===true)return true;
   if(identity.firebase?.sign_in_provider!=='google.com')return no('not-a-google-sign-in');
-  return teacherMayRead(db,identity.uid,ownerId,classId,trace);
+  return teacherMayRead(db,identity.uid,ownerId,classId,trace,path);
 }
 exports.canReadMedia=canReadMedia;
 
