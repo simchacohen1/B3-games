@@ -43,9 +43,11 @@ async function serveBranch(page: Page) {
     const resp = await r.fetch({ url: SITE + u.pathname + u.search }).catch(() => null);
     if (!resp || !resp.ok()) return r.continue();
     const type = resp.headers()['content-type'] || '';
-    const body = await resp.body();
+    // The page may move on while a file is on its way (sign-in goes straight to the next page): then the file is not needed.
+    let body: Buffer;
+    try { body = await resp.body(); } catch { return r.continue().catch(() => undefined); }
     if (!u.pathname.startsWith('/staging/') && /text|javascript|json/.test(type) && namesLiveServer(body.toString('utf8'))) throw new Error(u.pathname + ' on the branch preview still names a live server; refusing to serve it.');
-    return r.fulfill({ status: 200, headers: { 'content-type': type, 'cache-control': 'no-store' }, body });
+    return r.fulfill({ status: 200, headers: { 'content-type': type, 'cache-control': 'no-store' }, body }).catch(() => undefined);
   });
 }
 
