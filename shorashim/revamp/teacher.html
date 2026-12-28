@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shorashim · Teacher view · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
-<link rel="stylesheet" href="style.css?v=20261228-start1">
+<link rel="stylesheet" href="style.css?v=20261228-words1">
 <script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
@@ -61,6 +61,19 @@
     <div class="row"><button class="btn ghost" id="pickCancel" type="button">Cancel</button><button class="btn primary" id="pickUse" type="button" disabled>Use these words</button></div>
   </div>
 </div>
+<div class="modal hidden" id="wordsModal" role="dialog" aria-modal="true" aria-labelledby="wdTitle" data-overlap-ok="dialog: only open while looking at one boy's words">
+  <div class="mbox wordsbox">
+    <div class="wdtop"><h2 id="wdTitle"></h2><button class="btn ghost small" id="wdClose" type="button">✕ Close</button></div>
+    <p class="big-note hidden" id="wdErr">His words could not be read, so nothing is shown here. It does not mean he has none. Refresh the page to try again.</p>
+    <div id="wdBody">
+      <div class="wdbar" id="wdScopes" role="group" aria-label="Which words"><button type="button" data-scope="list">This class's words</button><button type="button" data-scope="all">All words he learned</button></div>
+      <div class="wdbar"><span id="wdFilters" role="group" aria-label="Status"><button type="button" data-status="mastered">Mastered <b>0</b></button><button type="button" data-status="learning">Learning <b>0</b></button><button type="button" data-status="needs">Needs work <b>0</b></button><button type="button" data-status="all">All <b>0</b></button></span><input id="wdFind" type="search" placeholder="Search Hebrew or English" aria-label="Search his words"></div>
+      <p class="rule" id="wdNote"></p>
+      <ul id="wdRows" class="scrollbox"></ul>
+      <button class="btn ghost small hidden" id="wdMore" type="button"></button>
+    </div>
+  </div>
+</div>
 <div class="modal hidden" id="oldModal" role="dialog" aria-modal="true" aria-labelledby="oldTitle" data-overlap-ok="dialog: only open while looking at the previous booklet">
   <div class="mbox oldbox">
     <h2 id="oldTitle">Previous booklet (saved records)</h2>
@@ -100,7 +113,7 @@
 <script src="rounds.js?v=20261208-skip"></script>
 <script src="store.js?v=20261228-source1"></script>
 <script src="teacher-lists.js?v=20261228-source1"></script>
-<script src="../../shared/report-view.js?v=20261222-reports1"></script><script src="teacher.js?v=20261228-start1"></script>
+<script src="../../shared/report-view.js?v=20261222-reports1"></script><script src="teacher-words.js?v=20261228-words1"></script><script src="teacher.js?v=20261228-words1"></script>
 <script defer src="../../back-nav.js"></script>
 </body>
 </html>
