@@ -26,6 +26,13 @@ test('a boy\'s progress cannot change the colors',()=>{
  for(const f of ['story2/vocab.js','reader.js'])assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'../yiddish',f),'utf8'),/credits|\.progress/,f+' does not read progress');
  assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'../yiddish/story2/index.html'),'utf8'),/story1Progress|\bst\.progress/);
 });
+test('a word the teacher took out of the class\'s Story 1 lessons is not colored as introduced',()=>{
+ const story1Words=words1.map(w=>w.id).filter(x=>x!==id('נעכטן')),kind=V.kinds({step:5,words1,words2,story1Words}),got=found(5,kind);
+ assert.equal(kind[id('נעכטן')],undefined);assert.equal(got['נעכטן'],undefined);assert.equal(got['גוטע'],'earlier');
+ assert.deepEqual(V.kinds({step:5,words1,words2,story1Words:null}),V.kinds({step:5,words1,words2}),'list not known: the standard list');
+ const html=fs.readFileSync(path.join(__dirname,'../yiddish/story2/index.html'),'utf8');
+ assert.match(html,/id="vocabEarlier">Previously introduced</);assert.ok(html.includes("' (standard word list)'"),'the legend says so when the class\'s list is not known');
+});
 test('whole words and phrases only; nekudos are kept inside, punctuation stays outside',()=>{
  const words=[{id:'a',yi:'יאר',en:'year'},{id:'b',yi:'גוט יאר',en:'good year'},{id:'c',yi:'ווייט',en:'far'}],kind={a:'learned',b:'new',c:'learned'};
  const cut=t=>V.ranges(t,words,kind).map(r=>t.slice(r.start,r.end)+':'+r.kind);
@@ -34,9 +41,10 @@ test('whole words and phrases only; nekudos are kept inside, punctuation stays o
  assert.deepEqual(cut('װײַט ווײַט וו\uFB1Fט'),['װײַט:learned','ווײַט:learned','וו\uFB1Fט:learned']);
 });
 test('both readers: the same two colors and legend, and Story 2 colors without a signed-in boy',()=>{
+ assert.match(fs.readFileSync(path.join(__dirname,'../yiddish/reader.js'),'utf8'),/<span class="vw earlier">Previously introduced<\/span>/);
  const read=f=>fs.readFileSync(path.join(__dirname,'../yiddish',f),'utf8'),html=read('story2/index.html'),one=read('reader.js');
  assert.match(html,/<script src="\.\.\/content\.js"><\/script><script src="vocab\.js\?v=/);
- for(const part of ['.vw.earlier{color:#11733b;background:#dcf5e5}','.vw.now{color:#1d4ed8;background:#dbeafe}','<span class="vw earlier">Previously introduced</span><span class="vw now">Learning now</span>']){assert.ok(html.includes(part),part);assert.ok(one.includes(part),part)}
- const paint=html.slice(html.indexOf('function paintVocab()'),html.indexOf('lessons.forEach((part,i)'));
+ for(const part of ['.vw.earlier{color:#11733b;background:#dcf5e5}','.vw.now{color:#1d4ed8;background:#dbeafe}','<span class="vw now">Learning now</span>']){assert.ok(html.includes(part),part);assert.ok(one.includes(part),part)}
+ const paint=html.slice(html.indexOf('function paintVocab()'),html.indexOf('// Without the class\'s own list'));
  assert.doesNotMatch(paint,/session|progress/i);
 });

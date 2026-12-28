@@ -36,7 +36,20 @@ const toWord = (page: Page, word: string) => page.evaluate(w => { const el = [..
 const uncovered = (page: Page, sel: string) => expect.poll(() => page.evaluate(q => ['#text', q].every(x => { const e = document.querySelector(x), r = e?.getBoundingClientRect(); if (!e || !r || !r.width) return false; const top = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(r.height / 2, 200)); return !!top && (e === top || e.contains(top)); }), sel), { message: 'nothing covers the story', timeout: 30000 }).toBe(true);
 const LEGEND = ['Previously introduced', 'Learning now'];
 const errors: string[] = [];
-const open = async (browser: Browser) => { const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage(); page.on('pageerror', e => errors.push(e.message)); return page; };
+// The class's own Story 1 list, as the server gives it to its boys (status) and its teacher (teacherStory1Words): here the teacher took one
+// word out. With ?noList=1 the server does not give it, as before pull request 1582 is live.
+const REMOVED = 'שיינע', CLASS_WORDS = words1.filter(w => w.yi !== REMOVED).map(w => w.id);
+const withClassWords = (list: string[]) => {
+  let api: any; const none = () => new URLSearchParams(location.search).get('noList') === '1';
+  Object.defineProperty(window, 'YiddishAPI', { configurable: true, get: () => api, set: v => {
+    const call = v.call.bind(v); api = v;
+    v.call = async (action: string, data: any) => {
+      if (action === 'teacherStory1Words') { if (none()) throw new Error('Unknown teacher action.'); return { classId: data.classId, story1Words: list }; }
+      const r = await call(action, data); if (action === 'status' && data?.story === 2) { if (none()) delete r.story1Words; else r.story1Words = list; } return r;
+    };
+  } });
+};
+const open = async (browser: Browser) => { const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage(); page.on('pageerror', e => errors.push(e.message)); await page.addInitScript(withClassWords, CLASS_WORDS); return page; };
 const step2 = async (page: Page, s: number) => { await page.locator('#lessonSelect').selectOption(String(s)); return colors(page); };
 
 async function signInBoy(page: Page, boy: { name: string; passcode: string; classId: string }) {
@@ -75,7 +88,9 @@ test('teacher and two boys with opposite progress see the same curriculum colors
   for (const p of [strong, weak]) await expect.poll(() => p.$$eval('#lessonSelect option', a => a.map(o => (o as HTMLOptionElement).disabled))).toEqual([false, false, false, false, false, false, true, true]);
 
   const six = await colors(teacher), words = byWord(six);
-  for (const yi of ['נעכטן', 'גוטע', 'שיינע']) { expect(C.known[5]).not.toContain(id(yi)); expect(words[yi], yi).toEqual(['earlier']); }   // Story 1, not on the step's review list
+  for (const yi of ['נעכטן', 'גוטע']) { expect(C.known[5]).not.toContain(id(yi)); expect(words[yi], yi).toEqual(['earlier']); }   // Story 1, not on the step's review list
+  expect(paras.slice(C.steps[5].first, C.steps[5].last + 1).some(t => plain(t).split(/[^א-ת]+/).includes(REMOVED)), 'the removed word is in the text').toBe(true);
+  expect(words[REMOVED], 'taken out of the class\'s Story 1 lessons: not marked as introduced').toBeUndefined();
   expect(words['קעניג']).toEqual(['earlier']);                                              // Story 2, step 1
   for (const yi of ['מלכה', 'פאפיר', 'פען', 'מדינה']) expect(words[yi], yi).toEqual(['now']);
   for (const yi of Object.keys(words)) expect([...words1, ...C.words.filter((w: any) => w.step <= 5)].map(w => w.yi)).toContain(yi);   // nothing else is colored
@@ -107,6 +122,14 @@ test('teacher and two boys with opposite progress see the same curriculum colors
   expect(await teacher.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
   const [legend, text] = [await teacher.locator('#vocabLegend').boundingBox(), await teacher.locator('#text').boundingBox()];
   expect(legend!.y + legend!.height).toBeLessThanOrEqual(text!.y + 1);
+
+  // The server does not give the class's list: the standard list, and the legend says so, for the teacher and the boys.
+  for (const p of [teacher, strong]) {
+    await p.goto(SITE + '/yiddish/story2/index.html?part=5&noList=1' + (p === teacher ? '&class=TEST-ALEF' : ''), { waitUntil: 'domcontentloaded' });
+    await expect(p.locator('#vocabLegend span')).toHaveText(['Previously introduced (standard word list)', 'Learning now'], { timeout: 60000 });
+    await expect.poll(async () => byWord(await colors(p))[REMOVED]).toEqual(['earlier']);
+  }
+  await uncovered(teacher, '#vocabLegend'); await shot(teacher, 'teacher-class-list-not-known');
 
   // ---- Story 1 ----
   // Staging has no Yiddish server, so the teacher's lesson settings are answered here with the standard lesson; the rest is the real page.
