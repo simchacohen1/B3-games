@@ -615,7 +615,8 @@ body.boy .allrow .wpic{border:0;background:none}
 .cpic.picemoji.n2::before{font-size:.56em}.cpic.picemoji.n3::before{font-size:.4em}
 .cpic .picimg{width:100%;height:100%;object-fit:contain}
 .choice.withpic .ctext{flex:1 1 0;min-width:0}
-.choices.rc .choice.withpic .cpic{width:clamp(40px,10vh,110px);height:clamp(40px,10vh,110px);font-size:clamp(28px,7.4vh,82px)}
+/* in the race the picture is never taller than its own answer, whatever the window (cqh = the height of the answer) */
+.choices.rc .cw.hasSay{container-type:size}.choices.rc .choice.withpic .cpic{width:min(clamp(40px,10vh,110px),100cqh - 12px);height:min(clamp(40px,10vh,110px),100cqh - 12px);font-size:min(clamp(28px,7.4vh,82px),70cqh - 9px)}
 @media (max-height:700px){.choice.withpic .cpic{width:44px;height:44px;font-size:32px}}
 
 /* ===== home fits the space it really has (boys' report 2026-12-16/17: "Play a round" and the top tabs cut off or on top of each other) =====
