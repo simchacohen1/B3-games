@@ -45,10 +45,10 @@ test('a boy hears the English and never the Hebrew: new word, review card, dicti
 
     // a new word: it says nothing by itself, and its 🔊 says the English
     await load(); await p.locator('#startBtn').click(); await expect(p.locator('#v-meet')).toBeVisible({ timeout: 20000 }); await p.waitForTimeout(1200); let s = await said(); expect(s.played + s.browser.length, 'nothing by itself').toBe(0); await hear('new word'); await p.screenshot({ path: path.join(SHOTS, '01-new-word.png') });
-    // a word dropped in its place says its English by itself
+    // a word dropped in its place says nothing; the 🔊 of its place does
     await load(); await p.evaluate(() => { (window as any).ShorashimRounds.planRound = () => [{ game: 'drag', n: 5 }]; }); await p.locator('#startBtn').click();
     for (let i = 0; i < 60 && !(await p.locator('.ddword').count()); i++) { await p.locator('#meetGo').click({ timeout: 300 }).catch(() => undefined); await p.waitForTimeout(200); }
-    const id = await p.locator('.ddword').first().getAttribute('data-id'), was = await said(); await p.locator('.ddword').first().click(); await p.locator(`.ddslot[data-id="${id}"] .ddplace`).click(); await expect.poll(async () => { const x = await said(); return x.played + x.browser.length; }, { timeout: 15000 }).toBeGreaterThan(was.played + was.browser.length); await clean('a word in its place');
+    const id = await p.locator('.ddword').first().getAttribute('data-id'), was = await said(); await p.locator('.ddword').first().click(); await p.locator(`.ddslot[data-id="${id}"] .ddplace`).click(); await p.waitForTimeout(1500); { const x = await said(); expect(x.played + x.browser.length, 'a right drop says nothing').toBe(was.played + was.browser.length); } await p.locator('.ddslot [data-say]').first().click(); await expect.poll(async () => { const x = await said(); return x.played + x.browser.length; }, { timeout: 15000 }).toBeGreaterThan(was.played + was.browser.length); await clean('a word in its place');
     // the dictionary
     await load(); await p.locator('#dictBtn').click(); await hear('dictionary'); await p.screenshot({ path: path.join(SHOTS, '02-dictionary.png') });
 

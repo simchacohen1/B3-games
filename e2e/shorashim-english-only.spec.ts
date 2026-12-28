@@ -35,25 +35,25 @@ for (const game of GAMES) test(`${game}: only English, on a computer with a Hebr
   await page.evaluate(g => { const R = (window as any).ShorashimRounds, real = R.planShoresh; R.planRound = () => [{ game: g, n: 3 }]; R.planShoresh = (w: any, o: any) => real(w, o).filter((x: any) => x.game === g); }, game);
   if (isShoresh(game)) await page.locator('#moreActs').click();
   await page.locator(isShoresh(game) ? '#shoreshBtn' : '#startBtn').click();
-  let pressed = 0, seen = false;
+  let pressed = 0, taps = 0, seen = false; const quiet = async (what: string) => expect((await clean(page, what)).filter(x => x.by === 'asked').length, what + ': nothing speaks without a tap on a 🔊').toBe(taps); const press = async (what: string) => { await quiet(what); const k = await pressAll(page, what); taps += k; pressed += k; };
   for (let i = 0; i < 40 && !seen; i++) {
     await page.waitForTimeout(250);
-    if (await page.locator('#v-meet:not(.hidden)').count()) { pressed += await pressAll(page, 'new word'); await page.locator('#meetGo').click(); continue; }
+    if (await page.locator('#v-meet:not(.hidden)').count()) { await press('new word'); await page.locator('#meetGo').click(); continue; }
     if (!(await page.locator('#v-q:not(.hidden)').count())) continue;
-    seen = (await page.locator('#v-q').getAttribute('data-game')) === game; pressed += await pressAll(page, game);
+    seen = (await page.locator('#v-q').getAttribute('data-game')) === game; await press(game);
     if (!seen) await page.evaluate(() => { const b = document.querySelector('#nextBtn:not(.hidden), #choices .choice:not([disabled]), #gameBoard .choice:not([disabled]), #gameBoard .target:not([disabled])') as HTMLElement | null; b?.click(); });
   }
   expect(seen, 'the game came up').toBe(true);
-  // answers too: tap the cards of the game for a while; whatever it says by itself is checked as well
+  // answers too: tap the cards of the game for a while. No answer, right or wrong, and no new screen may speak
   for (let i = 0; i < 6; i++) { await page.evaluate(() => { const b = Array.from(document.querySelectorAll('#v-q button:not([disabled]):not([data-say]), #v-q [tabindex="0"]')).filter(e => !(e as HTMLElement).closest('.hidden') && !/skip|leave|quit|back/i.test((e as HTMLElement).id + (e as HTMLElement).textContent)) as HTMLElement[]; b[Math.floor(b.length / 2)]?.click(); }); await page.waitForTimeout(250); }
-  pressed += await pressAll(page, game + ' after answers'); await clean(page, game); if (game !== 'shoot') expect(pressed, game + ' has something to hear').toBeGreaterThan(0);
+  await press(game + ' after answers'); await clean(page, game); if (game !== 'shoot') expect(pressed, game + ' has something to hear').toBeGreaterThan(0);
 });
 
-test('Dictionary, Words I know, review card: every 🔊 and the card that reads itself', async ({ context, page }) => {
+test('Dictionary, Words I know, review card: every 🔊, and the card says nothing when it is turned over', async ({ context, page }) => {
   await open(page, context, 'mc');
   for (const b of ['#dictBtn', '#knowBtn']) { await page.locator(b).click(); await page.waitForTimeout(400); await pressAll(page, b); await page.reload(); await page.locator('#startBtn').waitFor(); }
   const p2 = await context.newPage(); await open(p2, context, 'mc', { cards: true }); await p2.locator('#startBtn').click();
-  if (await p2.locator('#v-cards').isVisible()) { await p2.locator('#cdFace').click(); await p2.waitForTimeout(200); expect((await clean(p2, 'review card')).length).toBeGreaterThan(0); await pressAll(p2, 'review card'); }
+  if (await p2.locator('#v-cards').isVisible()) { await p2.locator('#cdFace').click(); await p2.waitForTimeout(400); expect(await clean(p2, 'turning the card')).toEqual([]); await pressAll(p2, 'review card'); }
   await clean(page, 'lists');
 });
 

@@ -42,7 +42,7 @@
 
   const st = { demo: false, bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, borrowed: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false, shSeen: {}, again: null };
 
-  /* the natural voice (shared/natural-voice.js). Only English is ever read aloud, never the Hebrew (owner 2026-12-27) */
+  /* the natural voice (shared/natural-voice.js). Only English is ever read aloud, never the Hebrew, and only when he taps a 🔊: no answer, card, screen or right match speaks by itself (owner 2026-12-28) */
     function speak(raw) { const text = window.ShorashimEnglish.only(raw); if (text && window.SolsVoice) window.SolsVoice.speak(text, { buttons: [...document.querySelectorAll('[data-say]')].filter(b => b.dataset.say === text) }); }
   if (window.SolsVoice) window.SolsVoice.warm();
   /* Every English word on the page has its own 🔊 that reads it aloud, and only when he presses it. */
@@ -655,13 +655,12 @@
     box.classList.toggle('hidden', !pic); box.innerHTML = pic ? Pics.html(pic, '') : '';
     $('cdEn').innerHTML = ''; $('cdRow').classList.add('off'); ['cdAgain', 'cdGot'].forEach(x => { $(x).disabled = true; });
   }
-  /* he tapped the Hebrew: the English, read aloud once, with a 🔊 to hear it again */
+  /* he tapped the Hebrew: the English, with a 🔊 to hear it. Turning the card says nothing (owner 2026-12-28) */
   function cardOpen() {
     const cd = st.cd; if (!cd || cd.open || C.step(cd.s) !== 'card') return; cd.open = true; const e = ent(cd.id);
     $('cdSay').textContent = 'Did you know it?'; $('cdFace').disabled = true;
     $('cdEn').innerHTML = '<span class="en' + (e.en.length > 14 ? ' long' : '') + '">' + esc(e.en).replace(/\//g, '/<wbr>') + '</span>' + say(e.en, 'big');
     $('cdRow').classList.remove('off'); ['cdAgain', 'cdGot'].forEach(x => { $(x).disabled = false; }); $('cdGot').focus({ preventScroll: true });
-    speak(e.en);
   }
   function cardSaid(got) { const cd = st.cd; if (!cd || !cd.open || cd.busy) return; cd.busy = true; cd.s = C.answer(cd.s, got); cardsKeep(cd.s); cardsTime(); cardsNext(); }
   /* A short check: real answers, saved and scored like any review answer (3 points right, 1 for trying). */
@@ -793,7 +792,7 @@
   const dropPic = img => { const box = img && img.closest && img.closest('.ppic, .dictrow .wpic'); if (!box) return; if (box.classList.contains('ppic')) { box.closest('.pc').classList.add('nopic'); box.remove(); } else { box.classList.add('none'); box.textContent = ''; } };
   document.addEventListener('error', ev => dropPic(ev.target), true);
   const flashData = (id, buttons) => { const e = ent(id); return { he: e.he, en: e.en, deco: st.deco[id] || '', pic: helpPic(id, 'flash'), onDeco: url => { st.deco[id] = url; }, buttons }; };
-  const gameCtx = onDone => ({ say, onDone, B, heb: id => hebPicHTML(id, st.act), hebPics, play: id => speak(ent(id).en), points: () => st.pointsTotal, choicePics, enChoice, markPics });
+  const gameCtx = onDone => ({ say, onDone, B, heb: id => hebPicHTML(id, st.act), hebPics, points: () => st.pointsTotal, choicePics, enChoice, markPics });
 
   /* Pictures on the English answers (owner 2026-12-20): in every Hebrew-to-English multiple choice (word check, rounds, word race, speed run)
      each answer shows the approved picture of ITS OWN word beside the meaning, all the same size, with its own 🔊 that only speaks (never answers).

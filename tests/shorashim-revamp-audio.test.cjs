@@ -17,7 +17,7 @@ test('every place that prints an English word also has its 🔊 button', () => {
 
 test('only English is ever read aloud, never the Hebrew, with or without a Hebrew voice on the computer (owner 2026-12-27)', () => {
   assert.doesNotMatch(app + games + html, /sayWord|sayhe|he-IL|SpeechSynthesisUtterance|speechSynthesis/, 'no Hebrew voice anywhere on the page');
-  assert.match(app, /play: id => speak\(ent\(id\)\.en\)/, 'a right drop in drag and drop reads the English');
+  assert.doesNotMatch(app + games, /\bplay: |o\.play\b/, 'a right drop in drag and drop says nothing (owner 2026-12-28)');
   const said = (app + games).match(/data-say="\$\{esc\(([^)]*)\)\}/g) || [];
   for (const x of said) assert.doesNotMatch(x, /\.he\b/, x);
   // run the real speak(): what reaches the voice is exactly the English it was given
@@ -26,13 +26,14 @@ test('only English is ever read aloud, never the Hebrew, with or without a Hebre
   speak('Son'); assert.deepEqual(heard, ['Son']);
 });
 
-test('nothing is ever spoken by itself: only his own tap speaks (a 🔊, a right drop, or turning over a review card)', () => {
+test('nothing is ever spoken by itself: only his own tap on a 🔊 speaks, not an answer, a right drop or turning over a card (owner 2026-12-28)', () => {
   for (const src of [app, games]) {
-    const calls = src.split('\n').filter(l => /\bspeak\(/.test(l) && !/function speak\(/.test(l) && !/play: id => speak\(ent\(id\)\.en\)/.test(l) && l.trim() !== 'speak(e.en);');
+    const calls = src.split('\n').filter(l => /\bspeak\(/.test(l) && !/function speak\(/.test(l));
+    assert.equal(calls.length, src === app ? 1 : 0, 'one place speaks: the tap on a 🔊');
     for (const l of calls) assert.match(l, /dataset\.say/, 'auto speech: ' + l.trim().slice(0, 100));
   }
   const open = app.slice(app.indexOf('function cardOpen()'), app.indexOf('function cardSaid('));
-  assert.equal(app.split('\n').filter(l => l.trim() === 'speak(e.en);').length, 1); assert.match(open, /\n\s+speak\(e\.en\);/, 'the review card reads its English when he taps it');
+  assert.doesNotMatch(open, /\bspeak\(/, 'turning the card says nothing'); assert.match(open, /say\(e\.en, 'big'\)/, 'and shows a 🔊');
   assert.ok(!/hear_to_heb/.test(games), 'no listening game');
   assert.ok(!/q\.prompt\.speak/.test(app + games), 'no listening prompt');
 });
