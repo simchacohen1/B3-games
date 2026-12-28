@@ -91,7 +91,7 @@ test('no Story 2 step open: Story 2 is locked, one Continue link for Story 1',as
  assert.deepEqual(errors,[]);await ctx.close();
 });
 
-test('finished Story 1: Story 2 opens as his story, with new words and “you know this” words',async()=>{
+test('finished Story 1: Story 2 opens as his story, with new words and “From Story 1” words',async()=>{
  const svc=backend({finished:true,story2Steps:2});const {page,ctx,errors}=await openPage(browser,svc,'student');
  const chips=await page.$$eval('#storyPath .story-chip',a=>a.map(x=>x.textContent));
  assert.match(chips[0],/Story 1: The Wine Merchant ✓/);assert.match(chips[1],/Story 2: Living Dream · you’re here/);
@@ -100,7 +100,7 @@ test('finished Story 1: Story 2 opens as his story, with new words and “you kn
  assert.equal(await page.$$eval('#segments button:not(:disabled)',a=>a.length),2);
  const cards=await page.$$eval('#words .word',a=>a.map(x=>({known:x.classList.contains('known'),tag:x.querySelector('.status').textContent,yi:x.querySelector('.yi').textContent})));
  const fresh=cards.filter(c=>!c.known),known=cards.filter(c=>c.known);
- assert.equal(fresh.length,4);assert.ok(known.length>=1);known.forEach(c=>assert.equal(c.tag,'✓ you know this'));
+ assert.equal(fresh.length,4);assert.ok(known.length>=1);known.forEach(c=>assert.equal(c.tag,'From Story 1'));
  const yi1=new Set(words1.map(w=>w.yi));fresh.forEach(c=>assert.ok(!yi1.has(c.yi.replace(/[\u0591-\u05C7]/g,'')),'new words are not Story 1 words'));
  await shot(page,'2-story2-step2-words');
  assert.ok(await pageScrolls(page)<=0,'no page scrolling at 1366x768');

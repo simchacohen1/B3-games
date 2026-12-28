@@ -127,3 +127,13 @@ test('B3 ET/WT classes use the legacy Story 2 paths, one track at a time',async(
  await x.service({action:'start',token,story:2,group:0,part:0});
  assert.ok(x.data['yiddishPrivate/story2/students/s1'].round);
 });
+test('the class\'s own Story 1 words go to its boys and its teacher alike, without students or progress; other teachers are refused',async()=>{
+ const x=setup(),token=await login(x),cfg=x.data['yiddishPrivate/classes/b3-2026/alpha/config'],removed=cfg.sections[1].words.pop();
+ const ids=cfg.sections.flatMap(s=>s.words),st=await x.service({action:'status',token,story:2});
+ assert.ok(!ids.includes(removed));assert.deepEqual(st.story1Words,ids);
+ finishStory1(x);assert.deepEqual((await x.service({action:'status',token,story:2})).story1Words,ids,'his progress changes nothing');
+ assert.deepEqual(await x.service({action:'teacherStory1Words',idToken:'teacher',classId:'alpha'}),{classId:'alpha',story1Words:ids});
+ await assert.rejects(x.service({action:'teacherStory1Words',idToken:'teacher',classId:'beta'}),e=>e.code===403);
+ await assert.rejects(x.service({action:'teacherStory1Words',idToken:'teacher',classId:'et'}),e=>e.code===403);
+ assert.equal((await x.service({action:'teacherLoad',idToken:'teacher',classId:'alpha'})).story2.teacherOnly,true);
+});

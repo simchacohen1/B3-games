@@ -28,6 +28,7 @@ window.YiddishStagingFixture=(function(){
     const studentId=String(data.studentId||sessionStorage.getItem('b3Games_studentId')||'staging-student');
     const student={id:studentId,name:sessionStorage.getItem('b3Games_studentName')||'Staging Student',classId};
     if(action==='login')return {token:'staging-yiddish-session',student};
+    if(action==='teacherStory1Words')return {classId,story1Words:story1Config(classId).sections.flatMap(s=>s.words)};
     if(action.startsWith('teacher'))throw new Error('This Yiddish action is not enabled on staging.');
     const all=load(),c1=story1Config(classId),c2=story2Config(classId);
     all[1]=all[1]||{words:{}};all[2]=all[2]||{words:{}};
@@ -38,7 +39,7 @@ window.YiddishStagingFixture=(function(){
     const n=data.story===2?2:1,c=n===2?c2:c1,p=all[n];
     if(action==='status'){
       if(n===1)return {student,config:c1,progress:all[1].words,round:pub(all[1].round),story1Done:finished,story2Open:open2>0};
-      return {student,story:2,locked:open2<1,story1Done:finished,config:c2,progress:all[2].words,story1Progress:all[1].words,round:all[2].round&&lastStep(all[2].round.group,all[2].round.part)<=open2?pub(all[2].round):null};
+      return {student,story:2,locked:open2<1,story1Done:finished,config:c2,story1Words:c1.sections.flatMap(s=>s.words),progress:all[2].words,story1Progress:all[1].words,round:all[2].round&&lastStep(all[2].round.group,all[2].round.part)<=open2?pub(all[2].round):null};
     }
     if(n===2&&open2<1)throw Object.assign(new Error('Your teacher has not opened Story 2 yet.'),{status:403});
     if(action==='storyAnswer'){if(n===2&&window.YIDDISH_STORY_2_CONTENT.steps.findIndex(s=>data.paragraph>=s.first&&data.paragraph<=s.last)>=open2)throw Object.assign(new Error('This step is not open yet.'),{status:403});return {ok:true}}

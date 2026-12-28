@@ -68,7 +68,7 @@ const STEP_SIZE=4;
 function partCount(g){return Math.max(1,Math.ceil(config.sections[g].words.length/STEP_SIZE))}
 function newWords(g,p){return config.sections[g].words.slice(p*STEP_SIZE,p*STEP_SIZE+STEP_SIZE)}
 function earlierWords(g,p){return [...config.sections.slice(0,g).flatMap(s=>s.words),...config.sections[g].words.slice(0,p*STEP_SIZE)]}
-// Story 1 words that come up in this Story 2 step: shown as "✓ you know this", not taught again.
+// Story 1 words that come up in this Story 2 step: shown as "From Story 1", not taught again. He may not have learned them yet: Story 2 does not need Story 1 finished.
 function knownWords(g,p){return story===2?((C2.known||[])[stepNumber(g,p)-1]||[]).filter(id=>word(id)):[]}
 // Review words: known Story 1 words in this step first, then earlier words of this story,
 // then (in Story 2) other Story 1 words. The ones he knows least come first.
@@ -136,7 +136,7 @@ function render(){
   $('readStory').textContent=`📖 Continue Story ${story}: ${STORY_NAMES[story]} — Step ${stepNumber(group,part)}`;
   $('title').textContent=showAll?'My vocabulary':`Story ${story} · Step ${stepNumber(group,part)} · new words`;
   $('words').classList.toggle('all-words',showAll);
-  const card=(id,known)=>{const w=word(id);if(!w)return;const c=node('article','',known?'word known':'word'),st=status(best(id));c.append(known?node('span','✓ you know this','status known'):node('span',st,'status '+st.toLowerCase()));const yi=node('div',w.yiNikud||w.yi,'yi');yi.lang='yi';c.append(yi,node('div',w.en));$('words').append(c)};
+  const card=(id,known)=>{const w=word(id);if(!w)return;const c=node('article','',known?'word known':'word'),st=status(best(id));c.append(known?node('span','From Story 1','status known'):node('span',st,'status '+st.toLowerCase()));const yi=node('div',w.yiNikud||w.yi,'yi');yi.lang='yi';c.append(yi,node('div',w.en));$('words').append(c)};
   if(showAll){
     const mine=allMyWords();
     mine.story1.forEach(id=>card(id));
@@ -145,7 +145,7 @@ function render(){
   }else if(stepOpen(group,part)){
     newWords(group,part).forEach(id=>card(id));
     knownWords(group,part).forEach(id=>card(id,true));
-    if(story===2)$('words').append(node('p','Words with “✓ you know this” are from Story 1. The games mix them in as review.','note'));
+    if(story===2)$('words').append(node('p','Words marked “From Story 1” were taught in Story 1. The games mix them in as review.','note'));
     else if(earlierWords(group,part).length)$('words').append(node('p','The games will also mix in some review words from earlier steps.','note'));
   }else $('words').append(node('p','Your teacher will open your next section soon.'));
   if(window.B3Guest&&window.B3Guest.isGuest())$('words').append(node('p','🔓 Guest preview: Step 1 only. Sign in to unlock all 8 steps.','note'));

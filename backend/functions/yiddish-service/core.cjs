@@ -108,6 +108,7 @@ const cfg2=async c=>withStory2(await get(config2Path(c)),c);
 // Story 1 is finished once every Story 1 word has been through a completed practice round,
 // which happens when the boy has finished a practice round in every Story 1 step.
 function story1Done(c,progress){const ids=(c.sections||[]).flatMap(s=>s.words||[]);const p=progress||{};return ids.length>0&&ids.every(id=>Number(p[id]?.rounds)>=1)}
+const story1Words=c=>(c.sections||[]).flatMap(s=>s.words||[]);
 // Practice round, Story Detective and answers, shared by both stories.
 async function practice(b,who,c,path,opts){
  if(b.action==='start'){allowed(c,who,b.group);const shuffle=a=>a.map(v=>({v,n:crypto.randomInt(1000000)})).sort((a,b)=>a.n-b.n).map(x=>x.v);const secWords=c.sections[b.group].words;let selected=secWords,part=null;if(b.part!==undefined&&b.part!==null){part=Number(b.part);const parts=Math.max(1,Math.ceil(secWords.length/4));if(!Number.isInteger(part)||part<0||part>=parts)fail(400,'Choose a valid step.');const openSteps=c.unlockedSteps&&c.unlockedSteps[who.classId];const stepNo=c.sections.slice(0,b.group).reduce((n,s)=>n+Math.max(1,Math.ceil(s.words.length/4)),0)+part+1;if(Number.isInteger(openSteps)&&stepNo>openSteps)fail(403,'This step is not open yet.');const fresh=secWords.slice(part*4,part*4+4);const earlier=[...c.sections.slice(0,b.group).flatMap(s=>s.words),...secWords.slice(0,part*4)];const prog=(await get(path))?.words||{};const review=opts.review?opts.review({stepNo,earlier,prog,shuffle}):shuffle(earlier).sort((x,y)=>(prog[x]?.credits||0)-(prog[y]?.credits||0)).slice(0,4);selected=[...fresh,...review]}const yiOf=id=>opts.pool.find(w=>w.id===id)?.yi;const round={id:random(),group:b.group,part,version:c.version,index:0,started:now(),items:shuffle(selected).map(id=>({wordId:id,choices:shuffle([id,...shuffle(opts.pool.filter(w=>w.id!==id&&w.yi!==yiOf(id)).map(w=>w.id)).slice(0,3)])})),results:{},responses:{}};await store.tx(path,p=>{p=p||{};p.rounds=p.rounds||{};p.rounds[round.id]=round;p.round=round;const ids=Object.keys(p.rounds).sort((a,b)=>(p.rounds[b]?.started||0)-(p.rounds[a]?.started||0));for(const id of ids.slice(6))delete p.rounds[id];return p});return {round:publicRound(round)}}
@@ -134,8 +135,10 @@ return async function handle(b,ip='unknown'){
     students[id]=await get(studentPath(classId,id))||{};
     students2[id]=await get(student2Path(classId,id))||{};
    }
-   return {config:c,roster,students,classId,storyGranted:await storyGranted(classId),storyTimes:await storyTimes(),owner:access.owner,story2:{config:await cfg2(classId),students:students2}};
+   return {config:c,roster,students,classId,storyGranted:await storyGranted(classId),storyTimes:await storyTimes(),owner:access.owner,story2:{config:await cfg2(classId),students:students2,teacherOnly:true}};   // teacherOnly: open steps alone decide (issue 1580)
   }
+  // Only the words in this class's Story 1 lessons: no students, no progress. The story reader colors them for the teacher as for the boys.
+  if(b.action==='teacherStory1Words')return {classId,story1Words:story1Words(await cfg(classId))};
   if(b.action==='teacherSaveTimes'){
    if(!access.owner)fail(403,'Only the owner account can change the story times.');
    const v=validateTimes(b.starts,b.ends);
@@ -179,7 +182,7 @@ return async function handle(b,ip='unknown'){
   }
   if(b.action==='teacherSetUnlock'&&b.story===2){
    // Opens Story 2 stages for one track. Only the open-step numbers are saved for Story 2;
-   // boys still see Story 2 only after they finish Story 1.
+   // they alone decide which steps the boys can use (issue 1580).
    if(!await storyGranted(classId))fail(403,'The admin has not given this class a Yiddish story yet.');
    const track=String(b.track||''),steps=b.steps,expected=b.expectedSteps;
    if(!validKey(track))fail(400,'Choose a valid track.');
@@ -262,14 +265,15 @@ return async function handle(b,ip='unknown'){
   // Finishing Story 1 is reported (story1Done) but is not needed.
   const p1=await get(path)||{},done=story1Done(c,p1.words),c2=await cfg2(who.classId),path2=student2Path(who.classId,who.id);
   const openSteps=Number(c2.unlockedSteps[who.classId])||0,partsIn=s=>Math.max(1,Math.ceil(s.words.length/4)),stepsBefore=g=>c2.sections.slice(0,g).reduce((n,s)=>n+partsIn(s),0);
+  // story1Words: the words in this class's own Story 1 lessons (the same for every boy, no progress), for the story colors.
   // The last step a round uses; a round without a step uses its whole section.
   const lastStep=(g,part)=>stepsBefore(g)+(Number.isInteger(part)?part+1:partsIn(c2.sections[g])),closed=r=>lastStep(r.group,r.part)>openSteps;
-  if(b.action==='status'){const p2=await get(path2)||{};return {student:who,story:2,locked:openSteps<1,story1Done:done,config:c2,progress:p2.words||{},story1Progress:p1.words||{},round:p2.round&&!closed(p2.round)?publicRound(p2.round):null}}
+  if(b.action==='status'){const p2=await get(path2)||{};return {student:who,story:2,locked:openSteps<1,story1Done:done,config:c2,story1Words:story1Words(c),progress:p2.words||{},story1Progress:p1.words||{},round:p2.round&&!closed(p2.round)?publicRound(p2.round):null}}
   if(openSteps<1)fail(403,'Your teacher has not opened Story 2 yet.');
   if(b.action==='start'&&(b.part===undefined||b.part===null)&&c2.sections[b.group]&&lastStep(b.group,null)>openSteps)fail(403,'This step is not open yet.');
   if(b.action==='storyAnswer'&&Number(b.paragraph)<=c2.sections[b.group]?.last&&story2.steps.findIndex(s=>Number(b.paragraph)>=s.first&&Number(b.paragraph)<=s.last)>=openSteps)fail(403,'This step is not open yet.');
   const p1w=p1.words||{};
-  // Review words: the Story 1 words that come up in this stage ("you know this"), then
+  // Review words: the Story 1 words that come up in this stage ("From Story 1"), then
   // earlier Story 2 words, then other Story 1 words. Up to 4, like Story 1.
   return practice(b,who,c2,path2,{closed,pool:[...words2,...words],review:({stepNo,earlier,prog,shuffle})=>{const cred=x=>Number((prog[x]||p1w[x])?.credits||0);const out=[];const add=list=>{for(const x of list)if(out.length<4&&!out.includes(x))out.push(x)};add(shuffle(story2.known[stepNo-1]||[]));add(shuffle(earlier).sort((x,y)=>cred(x)-cred(y)));add(shuffle(c.sections.flatMap(s=>s.words)).sort((x,y)=>cred(x)-cred(y)));return out}});
  }
