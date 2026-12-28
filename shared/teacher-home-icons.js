@@ -54,6 +54,7 @@
     'multiplayer-center': rect(5, 14, 38, 22, PK, 11) + line('M15 20v10M10 25h10') + circ(32, 21, 2.500, W) + circ(37, 26, 2.500, W) + circ(27, 26, 2.500, W) + circ(32, 31, 2.500, W),
     /* --- reports --- */
     'class-dashboard': rect(6, 8, 36, 32, W, 4) + rect(12, 26, 6, 10, B, 1) + rect(21, 18, 6, 18, G, 1) + rect(30, 12, 6, 24, O, 1),
+    'class-reports': rect(8, 6, 32, 36, W, 4) + rect(12, 11, 7, 26, B, 2) + line('M23 15h12M23 23h12M23 31h8'),
     'activity-history': circ(24, 24, 17, W) + line('M24 13v11l8 5') + circ(24, 24, 1.500, K),
     /* --- section headers and the weekly-marks strip --- */
     'sec-live': circ(24, 26, 5, R) + line('M14 16a14 14 0 0 0 0 20M34 16a14 14 0 0 1 0 20M8 10a22 22 0 0 0 0 32M40 10a22 22 0 0 1 0 32'),
@@ -67,6 +68,8 @@
     'homework': rect(10, 6, 28, 36, W, 4) + line('M16 16h16M16 23h16M16 30h10') + path('M30 42l2-8 12-12 6 6-12 12z', Y) + line('M42 22l6 6'),
     'approvals': circ(24, 24, 17, G) + line('M15 24l7 7 12-14', 4),
     'class-times': circ(24, 24, 17, L) + line('M24 13v11l8 5'),
+    /* a light hoop: the sidebar is dark blue in every look, and a dark one disappears on it */
+    'whats-open': '<path d="M15 23v-7a9 9 0 0 1 18 0v7" fill="none" stroke="#dbe6f7" stroke-width="4.5"/>' + rect(8, 21, 32, 23, Y, 4) + circ(24, 31, 3, K) + line('M24 32v6', 3),
     'follow-teacher': rect(5, 8, 38, 26, B, 4) + rect(9, 12, 30, 18, L, 2) + line('M17 40h14M24 34v6') + circ(24, 20, 3, R),
     'act-as-student': person(24, 24, O) + path('M13 12l11-6 11 6-11 6z', K),
     'send-share': path('M5 22L43 6 31 42 22 28z', B) + line('M22 28L43 6'),
@@ -99,6 +102,7 @@
     'record-mishnayos': R2(6, 31, 36, 10, DK, 2) + R2(9, 20, 33, 10, '#8f5de0', 2) + R2(6, 9, 34, 10, DP, 2) + '<path d="M10 33v6M12 33v6M13 22v6M15 22v6M10 11v6M12 11v6" stroke="#ffd23f" stroke-width="1.8" stroke-linecap="round"/>' + HI('M8 10h30v2H8z'),
     'rashi-letters': P2('M7 10l5-2 12 2 12-2 5 2v28l-5-2-12 2-12-2-5 2z', '#f7e2a8') + TX(24, 30, 15, '#7a1f1f', '&#x5E8;&#x5E9;&#x5F4;&#x5D9;'),
     'shorashim': P2('M8 41c2-7 7-9 16-9s14 2 16 9z', '#8a5a2b') + '<path d="M24 33V22" stroke="#2f8f4e" stroke-width="3" stroke-linecap="round" fill="none"/>' + P2('M24 25C24 15 17 11 8 12c0 9 6 14 16 13z', '#3fbf6a') + P2('M24 21c0-8 6-12 15-11 0 8-6 12-15 11z', '#2bb673') + HI('M12 14c4 0 7 2 9 5-4-1-7-2-9-5z'),
+    'sols-shoroshim': R2(6, 9, 36, 33, '#ffffff', 4) + P2('M6 13a4 4 0 0 1 4-4h28a4 4 0 0 1 4 4v6H6z', '#1a3ed4') + '<path d="M14 5v8M34 5v8" stroke="' + D + '" stroke-width="3" stroke-linecap="round"/>' + TX(24, 37, 19, '#1a3ed4', '&#x5E9;', 'serif'),
     'chazara': '<path d="M8 24a16 16 0 0 1 28-10" fill="none" stroke="#3a6fd8" stroke-width="5" stroke-linecap="round"/><path d="M40 24a16 16 0 0 1-28 10" fill="none" stroke="#5aa9ff" stroke-width="5" stroke-linecap="round"/>' + P2('M38 5l1 13-12-3z', '#3a6fd8', 1.4) + P2('M10 43l-1-13 12 3z', '#5aa9ff', 1.4),
     'gematria': TX(24, 35, 32, '#ff9f1c', '&#x5D2;&#x5DE;', 'serif'),
     'halacha': '<path d="M24 9v29" stroke="' + D + '" stroke-width="5" stroke-linecap="round"/><path d="M24 9v29" stroke="#ffc83a" stroke-width="2.6" stroke-linecap="round"/>' + P2('M14 42h20l-3-5H17z', '#ff9f1c') + '<path d="M8 15h32" stroke="' + D + '" stroke-width="4.4" stroke-linecap="round"/><path d="M8 15h32" stroke="#ffc83a" stroke-width="2" stroke-linecap="round"/>' + C2(24, 8, 3.4, '#ffd23f') + '<path d="M8 15l-5 13M8 15l5 13M40 15l-5 13M40 15l5 13" stroke="' + D + '" stroke-width="1.2"/>' + P2('M2 28h14c0 5-3 7-7 7s-7-2-7-7z', '#ffd23f') + P2('M32 28h14c0 5-3 7-7 7s-7-2-7-7z', '#ffd23f'),
@@ -107,6 +111,7 @@
     'weekly-quiz': R2(8, 8, 28, 34, '#e3efff', 3) + R2(15, 5, 14, 7, '#3a6fd8', 2) + '<path d="M13 20h4M13 27h4M13 34h4" stroke="#3a6fd8" stroke-width="3" stroke-linecap="round"/><path d="M21 20h10M21 27h10M21 34h6" stroke="#9aa6bd" stroke-width="2.4" stroke-linecap="round"/>' + P2('M31 36l12-19 4 3-12 19-6 2z', '#ffc83a') + P2('M41 17l4 3 2-3-4-3z', '#ef476f', 1.4),
     'class-activities': R2(7, 9, 34, 24, '#2f6fd6', 3) + R2(10, 12, 28, 18, '#7cc0ff', 1.5, 0) + P2('M21 16l11 6-11 6z', '#ffffff', 1.5) + P2('M3 35h42l-4 6H7z', '#cfd8e6') + HI('M11 13h16l-6 16H11z'),
     'class-dashboard': R2(5, 7, 38, 27, '#1e5aa8', 3) + R2(8, 10, 32, 21, '#eaf4ff', 1.5, 0) + R2(12, 22, 5, 7, '#3a86ff', 1, 1.2) + R2(20, 17, 5, 12, '#2bb673', 1, 1.2) + R2(28, 13, 5, 16, '#ffc83a', 1, 1.2) + '<path d="M24 34v5M15 41h18" stroke="' + D + '" stroke-width="3" stroke-linecap="round"/>',
+    'class-reports': R2(6, 5, 36, 38, '#ffffff', 4) + R2(10, 9, 9, 30, '#3a6fd8', 2) + '<path d="M24 15h13M24 24h13M24 33h8" stroke="#2a9d5b" stroke-width="3.4" stroke-linecap="round"/>',
     'activity-history': R2(5, 9, 32, 30, '#ffffff', 4) + P2('M5 13a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v6H5z', '#e63946') + '<path d="M12 6v6M30 6v6" stroke="' + D + '" stroke-width="3" stroke-linecap="round"/><path d="M11 25h4M19 25h4M27 25h4M11 32h4M19 32h4" stroke="#9aa6bd" stroke-width="3" stroke-linecap="round"/>' + C2(36, 34, 9, '#ffffff') + '<path d="M36 28v6l4 2" fill="none" stroke="' + D + '" stroke-width="2.2" stroke-linecap="round"/>'
   };
   Object.keys(RICH).forEach(function (k) { ICONS[k] = RICH[k]; });

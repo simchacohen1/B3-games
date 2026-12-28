@@ -44,17 +44,29 @@
       saveProfile: p => ref('profile').set(clean(p)),
       saveSummary: s => ref('summary').set(clean(s)),
       saveDaily: (day, d) => ref('daily/' + day).set(clean(d)),
-      /* field by field: a second tab with an older list never takes away a reward or a retest (both are kept under unlocked) */
-      savePoints: p => { const u = { total: p.total }; Object.keys(p.unlocked || {}).forEach(k => { u['unlocked/' + k] = p.unlocked[k]; }); return ref('points').update(clean(u)); },
+      /* field by field: a second tab with an older list never takes away a reward or a retest (both are kept under unlocked). Best times are left out: this tab may hold an older, slower one (saveBest) */
+      savePoints: p => { const u = { total: p.total }; Object.keys(p.unlocked || {}).filter(k => !/^best:/.test(k)).forEach(k => { u['unlocked/' + k] = p.unlocked[k]; }); return ref('points').update(clean(u)); },
       readUnlocked: async () => (await ref('points/unlocked').once('value')).val() || {},
       saveRetest: (key, at) => ref('points/unlocked/' + key).set(at),   // "Test my level again": see engine.js retests()
+      /* A best time (tenths of a second), written only when it is faster than the one saved, whichever tab or computer that came from. Returns the best one. */
+      saveBest: async (key, time) => { const res = await ref('points/unlocked/' + key).transaction(was => (Number(was) > 0 && Number(was) <= time ? undefined : time)); return Number(res.snapshot.val()) || time; },
       /* one more "Skip this activity" for a game style: skips/<style> is a plain count, added to atomically (two tabs cannot lose one) */
       addSkip: style => { if (!/^[a-z0-9]{2,12}$/.test(String(style))) return Promise.resolve(); return ref('skips/' + style).transaction(n => Math.min(100000, (Number(n) || 0) + 1)); },
     };
   }
+  /* A teacher showing Shorashim to the class: the same calls as forStudent, but nothing is ever read from or written to any boy. */
+  function forDemo() {
+    const none = () => Promise.resolve();
+    return { paths: {}, load: async () => ({ profile: { start: 1, startBy: 'teacher', placedAt: Date.now() } }), saveWord: none, removeWord: none, saveWords: none, saveProfile: none,
+      saveSummary: none, saveDaily: none, savePoints: none, readUnlocked: async () => ({}), saveRetest: none, saveBest: none, addSkip: none };
+  }
   const readSettings = async (db, ws, classId) => (await db.ref(paths(ws, classId).settings).once('value')).val() || {};
   const writeSettings = (db, ws, classId, s) => db.ref(paths(ws, classId).settings).set(clean(s));
   const updateSettings = (db, ws, classId, patch) => db.ref(paths(ws, classId).settings).update(clean(patch));   // changes only the named fields
+  /* The teacher chooses another source for the class: the setting and its line in the log (source.js) are written together, so there is never one without the other.
+     Only the class changes: nothing of any boy is touched. */
+  const switchSource = (db, ws, classId, o) => { const P = paths(ws, classId), log = P.lists + '/' + o.logId; if (!LIST_ID.test(o.logId)) throw new Error('bad list');
+    return db.ref().update({ [P.settings + '/listKey']: o.key, [P.settings + '/listName']: o.name, [P.settings + '/updatedAt']: o.at, [log + '/name']: 'Source log', [log + '/updatedAt']: o.at, [log + '/words/' + o.entry.id]: o.entry.word }); };
   const LIST_ID = /^c-[a-z0-9]{3,38}$/;
   const listRef = (db, ws, classId, id) => { if (!LIST_ID.test(String(id || ''))) throw new Error('bad list'); return db.ref(paths(ws, classId).lists + '/' + id); };
   const readList = async (db, ws, classId, id) => (await listRef(db, ws, classId, id).once('value')).val();
@@ -77,5 +89,5 @@
   /* approve a picture straight from the owner page (a suggestion or one he picked): approved = { url, at }, and any proposal for it is cleared */
   const approveUrl = async (db, id, url) => { if (!/^https:\/\/[^ "'<>]{4,290}$/.test(String(url || ''))) throw new Error('bad picture'); await picRef(db, 'approved', id).set({ url: String(url), at: Date.now() }); await picRef(db, 'proposed', id).remove(); };
 
-  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, readSettings, writeSettings, updateSettings, readList, readAllLists, writeList, deleteList, writeTeacherNote };
+  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, forDemo, readSettings, writeSettings, updateSettings, switchSource, readList, readAllLists, writeList, deleteList, writeTeacherNote };
 })(typeof window !== 'undefined' ? window : globalThis);

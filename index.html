@@ -111,27 +111,24 @@
     }
     body.admin-panel-open .admin-panel{width:min(360px,calc(100vw - 24px))}
   }
-  /* Friendly student nudges for important daily practice tools. */
+  /* Friendly student nudges for important daily practice tools. The message has its own spot at the right of the
+     place's heading row (it never floats over a tile or a heading); its tile gets a glow ring in the gap around it. */
   .game-card{position:relative;overflow:visible}
+  .game-group-head > div:not(.student-nudge){flex:1 1 auto;min-width:0}
   .student-nudge{
-    position:absolute;z-index:20;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);
-    width:max-content;max-width:180px;margin:0;padding:9px 11px;
+    flex:0 1 200px;margin:0 0 0 auto;align-self:center;padding:6px 10px;
     border:2px solid #93c5fd;border-radius:14px;
     background:#fff;color:#1e3a8a;font-size:13px;font-weight:800;line-height:1.25;
-    text-align:left;box-shadow:0 8px 20px rgba(15,23,42,.16);
-    pointer-events:none;animation:nudgeHello .5s cubic-bezier(.2,.8,.2,1) both,nudgeFloat .8s ease-in-out .55s 3;
+    text-align:left;box-shadow:0 6px 16px rgba(15,23,42,.12);
+    pointer-events:none;animation:nudgeHello .5s cubic-bezier(.2,.8,.2,1) both;
   }
-  .student-nudge::after{
-    content:"";position:absolute;right:26px;bottom:-8px;width:14px;height:14px;
-    background:#fff;border-right:2px solid #93c5fd;border-bottom:2px solid #93c5fd;
-    transform:rotate(45deg);
-  }
+  .game-card.nudge-target{outline:3px solid #93c5fd;outline-offset:3px;animation:nudgeGlow 1.2s ease-in-out 3}
   .student-nudge-wave{display:inline-block;margin-right:3px;animation:nudgeWave 1.4s ease-in-out 2;transform-origin:70% 70%}
-  @keyframes nudgeHello{from{opacity:0;transform:translate(-50%,8px) scale(.88)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
-  @keyframes nudgeFloat{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-3px)}}
+  @keyframes nudgeHello{from{opacity:0;transform:translateY(6px) scale(.92)}to{opacity:1;transform:none}}
+  @keyframes nudgeGlow{0%,100%{outline-color:#93c5fd}50%{outline-color:#2563eb}}
   @keyframes nudgeWave{0%,100%{transform:rotate(0)}25%{transform:rotate(18deg)}50%{transform:rotate(-10deg)}75%{transform:rotate(14deg)}}
   @media(max-width:560px){
-    .student-nudge{max-width:150px;font-size:12px;padding:8px 9px}
+    .student-nudge{flex-basis:150px;font-size:12px;padding:5px 8px}
   }
 
   .version-modal{position:fixed;inset:0;background:rgba(15,23,42,.48);z-index:10000;display:flex;align-items:center;justify-content:center;padding:18px}
@@ -162,7 +159,10 @@
   .home-class-lock:hover{background:#334155}
   .home-access-modal{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
   .home-access-modal.hidden{display:none}
+  body:has(#homeAccessModal:not(.hidden)) #b3-report-bug-root{display:none!important}   /* it would float over the open window's own buttons */
   .home-access-card{width:min(780px,100%);height:min(92vh,1000px);background:#f1f5f9;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  /* The lock page ("What's open, when") needs the width; the old Class Access panel does not. */
+  .home-access-card.wide{width:min(1500px,100%)}
   .home-access-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;background:#172033;color:#fff;font-weight:900;font-size:18px}
   .home-access-head button{border:0;border-radius:999px;background:#fff;color:#172033;font-size:20px;font-weight:900;width:38px;height:38px;cursor:pointer}
   .home-access-card iframe{flex:1;width:100%;border:0;background:#f1f5f9}
@@ -197,9 +197,6 @@
 .game-group-grid .yiddish-icon{width:clamp(36px,10vw,74px);height:clamp(36px,10vw,74px)}
 .game-group-grid .student-card-shell>.game-card{padding-right:clamp(3px,1vw,12px);padding-top:clamp(30px,6vw,24px)}
 .game-group-grid .card-lock{width:clamp(26px,5vw,42px);height:clamp(26px,5vw,42px);font-size:clamp(14px,2.8vw,24px);right:clamp(3px,.8vw,7px);top:clamp(3px,.8vw,7px)}
-/* Chumash Cheder has five tiles: each Practice tile sits next to its חידון tile, two per row, with Chazara across the bottom. */
-.game-group[data-game-group="learn"] .game-group-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row}
-.game-group[data-game-group="learn"] .game-group-grid>[data-game-id="chazara"],.game-group[data-game-group="learn"] .game-group-grid>:has(>[data-game-id="chazara"]){grid-column:1/-1}
 @media(min-width:760px){
  .game-group-grid .game-card{min-height:64px;padding:10px 8px;gap:clamp(6px,.9vw,10px);flex-direction:row}
  .game-group-grid .card-title{font-size:clamp(14px,1.6vw,18px);text-align:left}
@@ -246,7 +243,6 @@ body{background:linear-gradient(180deg,#d9f4ff 0%,#eaf9fd 32%,#f4fbf4 100%);padd
 .island-roots .game-group-grid{grid-template-columns:minmax(0,1fr);max-width:280px;margin:auto}
 .island-roots .game-card{min-height:182px}
 .island-place .game-card:focus-visible{outline:4px solid #1d6cc7;outline-offset:3px}
-@media(min-width:850px){.island-place[data-game-group="skills"]{grid-column:1}.island-place[data-game-group="more-learning"]{grid-column:2}}
 @media(max-width:750px){.island-map{grid-template-columns:1fr;border-radius:34px;padding:14px;gap:16px;border-width:6px}.island-intro{padding:15px}.island-place{padding:16px}.island-place .game-group-grid{gap:10px}.island-place .game-card{min-height:130px}.island-main .game-card{min-height:150px}}
 @media(max-width:380px){.island-place .game-group-grid{grid-template-columns:1fr}.island-place .game-group-icon{font-size:42px}}
 @media(prefers-reduced-motion:reduce){.island-place .game-card{transition:none}}
@@ -336,12 +332,9 @@ body > .subtitle::after {
 .game-group.island-place::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 8px; background: var(--c); }
 .game-group.island-place:hover { transform: translateY(-3px); }
 
-.island-map > .game-group:nth-of-type(1) { --c: #f59e0b; --soft: #fef3c7; --deep: #78350f; } /* Chumash Cheder */
-.island-map > .game-group:nth-of-type(2) { --c: #22c55e; --soft: #dcfce7; --deep: #14532d; } /* Shorashim Grove */
-.island-map > .game-group:nth-of-type(3) { --c: #ec4899; --soft: #fce7f3; --deep: #831843; } /* Skills Library */
-.island-map > .game-group:nth-of-type(4) { --c: #6366f1; --soft: #e0e7ff; --deep: #312e81; } /* Beis Midrash */
-.island-map > .game-group:nth-of-type(5) { --c: #f97316; --soft: #ffedd5; --deep: #7c2d12; } /* Class Village */
-.island-map > .game-group:nth-of-type(6) { --c: #0ea5e9; --soft: #e0f2fe; --deep: #0c4a6e; } /* Challenge Playground */
+.island-map > .game-group[data-game-group="learning"] { --c: #22c55e; --soft: #dcfce7; --deep: #14532d; } /* same colours as Teacher Home */
+.island-map > .game-group[data-game-group="class"] { --c: #ec4899; --soft: #fce7f3; --deep: #831843; }
+.island-map > .game-group[data-game-group="labs"] { --c: #6366f1; --soft: #e0e7ff; --deep: #312e81; }
 
 .game-group .game-group-head { align-items: center !important; gap: 14px !important; margin-bottom: 16px !important; }
 .game-group .game-group-icon {
@@ -373,6 +366,44 @@ body > .subtitle::after {
 .game-group .game-card:active { transform: translateY(2px) !important; box-shadow: 0 2px 0 color-mix(in srgb, var(--c) 45%, transparent) !important; }
 .game-group .card-icon { font-size: 44px !important; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .12)); }
 .game-group .card-title { font-family: 'Fredoka', sans-serif !important; font-size: 19px !important; font-weight: 600 !important; color: var(--deep) !important; line-height: 1.2 !important; overflow-wrap: normal; word-break: normal; }
+/* Two big groups across the page, tiles in rows: nothing squeezed, and a hidden tool leaves no gap. */
+.game-container.island-map { grid-template-columns: minmax(0, 1fr) !important; }
+.island-map > .game-group[data-game-group] .game-group-grid { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)) !important; grid-auto-flow: row !important; grid-auto-columns: auto; }
+.game-group-grid > .student-card-shell:not(:has(> .game-card:not(.hidden):not(.tile-locked-out))) { display: none; }
+.island-map .game-group-grid .student-card-shell > .game-card { padding: 14px 8px 12px !important; min-height: 134px; }
+.game-group .card-art { display: block; width: 64px; height: 64px; font-size: 0 !important; }
+.game-group .card-art svg, .game-group .card-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.game-group .game-group-icon svg { width: 44px; height: 44px; }
+/* The rows of tiles are wide, so these two stay at the top of the page instead of floating over the tiles when it scrolls. */
+body:has(#gamesArea:not(.hidden)) > .admin-button, body:has(#gamesArea:not(.hidden)) > .approval-button { position: absolute; }
+/* Once the tiles are showing on a laptop, the sky header and headings get shorter so the tools fit on one screen. */
+@media (min-width: 900px) {
+  body:has(#gamesArea:not(.hidden)) > h1 { font-size: 34px !important; padding-top: 24px !important; }
+  body:has(#gamesArea:not(.hidden)) > .subtitle { font-size: 15px !important; padding-bottom: 34px !important; }
+  body:has(#gamesArea:not(.hidden)) > .subtitle::after { height: 24px; }
+  body:has(#gamesArea:not(.hidden)) { padding-bottom: 16px; }
+  body:has(#gamesArea:not(.hidden)) #studentBar.student-bar { margin-top: 2px !important; padding-block: 6px !important; }
+  /* Name, class and My files on one line. */
+  body:has(#gamesArea:not(.hidden)) #studentBar.student-bar { max-width: min(1000px, 94vw) !important; width: fit-content; flex-wrap: wrap; }
+  #studentBar.student-bar > div:first-child { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; }
+  #studentBar.student-bar > div:first-child > br { display: none; }
+  #studentBar.student-bar .student-saved-files, #studentBar.student-bar #changeClassWrap { margin-top: 0 !important; }
+  body:has(#gamesArea:not(.hidden)) .sign-in-cards { margin-block: 0; }
+  #gamesArea { max-width: 1320px; }
+  .island-intro { margin: 0 auto 6px !important; padding: 0 !important; }
+  .island-intro > div { display: flex; align-items: baseline; justify-content: center; gap: 14px; }
+  .island-intro h2 { font-size: 26px !important; }
+  .island-intro p { font-size: 16px !important; margin: 0 !important; }
+  .game-container.island-map { max-width: none !important; gap: 18px !important; padding: 0 12px 20px !important; }
+  .game-group.island-place { padding: 16px 18px 14px !important; }
+  .game-group .game-group-head { margin-bottom: 8px !important; }
+  .game-group .game-group-icon { width: 40px !important; height: 40px !important; min-width: 40px; border-radius: 12px; }
+  .game-group .game-group-icon svg { width: 32px; height: 32px; }
+  .game-group .game-group-title { font-size: 23px !important; }
+  .island-map > .game-group[data-game-group] .game-group-grid { gap: 12px !important; }
+  .island-map .game-group-grid .student-card-shell > .game-card { padding: 9px 6px 8px !important; min-height: 116px; gap: 6px !important; }
+  .island-map .game-group-grid .card-title { font-size: 18px !important; }
+}
 .game-group .game-card.activity-closed { background: #f1f5f9 !important; box-shadow: none !important; border: 2px dashed #cbd5e1 !important; }
 
 /* ---- Teacher Tools ---- */
@@ -422,7 +453,7 @@ body > .subtitle::after {
 <script src="test-login-link.js?v=20261107-testword"></script>
 <script src="student-tool-controls.js" defer></script>
 <script defer src="assignment-center/home-link.js?v=20261027-staging"></script>
-<script src="follow-teacher/core.js?v=20261214-shorashim-new" defer></script>
+<script src="follow-teacher/core.js?v=20261221-chazara-cycle" defer></script>
 <script src="follow-teacher/student.js?v=20261206-follow-reattach1" defer></script>
 <script src="guest-mode.js?v=20261011-guest" defer></script>
 <script src="shared/signin-network-help.js?v=20261214-filter-help2" defer></script>
@@ -444,18 +475,18 @@ document.addEventListener("DOMContentLoaded",function(){
   });
 });
 </script>
-<script src="shared/home-tool-registry.js?v=20261216-shakla1"></script>
+<script src="shared/teacher-home-icons.js?v=20261223-sols1"></script><script src="shared/home-tool-registry.js?v=20261224-tiles3"></script>
 <script src="approval-queue.js?v=20261021-approvals" defer></script>
 <script src="student-roster-csv.js?v=20261118-roster1" defer></script>
 <script src="record_pesukim/grading-queue.js" defer></script>
 <script src="record_pesukim/posuk-word-marks-core.js?v=20261122-student" defer></script>
 <script src="rashi-letters/rashi-letter-marks-core.js" defer></script>
-<script src="shared/grade-alerts-core.js?v=20261203-grades" defer></script>
+<script src="shared/grade-alerts-core.js?v=20261223-comment" defer></script>
 <script src="shared/redo-notice.js?v=20261203-grades" defer></script>
 <script src="grade-alerts.js?v=20261208-rashi-quiet" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
 <script defer src="school-clock.js?v=20261215-1"></script>
-<script defer src="student-lock.js?v=20261215-three1" data-feature="home"></script>
+<script defer src="student-lock.js?v=20261220-ol6" data-feature="home"></script>
 <script src="/b3-loading.js?v=20261213-label" data-label="Loading…" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
 <body>
   <h1>Fun Torah Tools</h1>
@@ -496,7 +527,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
   <div id="gamesArea" class="hidden">
     <div id="specialAccessNote" class="special-access-note hidden">Special access from Rabbi Cohen: while Fun Torah Tools is locked, only the activity or activities shown below are available to you.</div>
-    <div class="island-intro"><div><h2>Welcome to Learning Island!</h2><p>Choose a place to explore.</p></div></div>
+    <div class="island-intro"><div><h2>Welcome to Learning Island!</h2><p>Tap a picture to start.</p></div></div>
     <div class="game-container island-map" id="islandMap" aria-label="Learning Island destinations"></div>
     <script>document.getElementById("islandMap").innerHTML=B3HomeToolRegistry.renderMap({audience:"student"});</script>
     <p id="disabledMessage" class="disabled-note hidden">No activities are available right now.</p>
@@ -525,7 +556,7 @@ document.addEventListener("DOMContentLoaded",function(){
   <div id="homeClassBar" class="home-class-bar hidden">
     <label for="homeClassSelect">Class</label>
     <select id="homeClassSelect" aria-label="Choose class"><option value="et">B3 ET</option><option value="wt">B3 WT</option></select>
-    <button id="homeClassLock" class="home-class-lock" type="button" title="Open Class Access for this class" aria-label="Open Class Access for this class">🔒</button>
+    <button id="homeClassLock" class="home-class-lock" type="button" title="What this class can open" aria-label="What this class can open">🔒</button>
   </div>
   <div id="homeAccessModal" class="home-access-modal hidden" role="dialog" aria-modal="true" aria-labelledby="homeAccessTitle">
     <div class="home-access-card">
@@ -1379,10 +1410,16 @@ document.addEventListener("DOMContentLoaded",function(){
   function setLoginMsg(t){el("loginMsg").textContent=t||"";}
 
   function showChecking(){if(isAuthorizedTeacher){renderStudentAccess();return;}el("loginCard").classList.add("checking");el("loginCard").querySelector("h2").textContent="Opening Fun Torah Tools…";setLoginMsg("");}
+  // The reminder lives in its place's heading row, and its tile wears a glow ring: clear both together.
+  // Kept next to showLogin, which uses it (tests run this part of the page on its own).
+  function clearStudentNudges(){
+    document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+    document.querySelectorAll(".game-card.nudge-target").forEach(c=>c.classList.remove("nudge-target"));
+  }
   function showLogin(){
     if(isAuthorizedTeacher){renderStudentAccess();return;}
     el("loginCard").classList.remove("checking");el("loginCard").querySelector("h2").textContent="Student Sign In";
-    document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+    clearStudentNudges();
     el("loginCard").classList.remove("hidden");
     el("studentBar").classList.add("hidden");
     el("lockedCard").classList.add("hidden");
@@ -1439,8 +1476,7 @@ document.addEventListener("DOMContentLoaded",function(){
   function markStudentToolVisited(gameId){
     if(!myStudentId||!studentNudgeMessages[gameId])return;
     try{localStorage.setItem(studentNudgeVisitKey(gameId),String(Date.now()));}catch(e){}
-    const card=gameDefinitions.find(g=>g.id===gameId)?.element;
-    card?.querySelector(".student-nudge")?.remove();
+    if(document.querySelector('.student-nudge[data-for="'+gameId+'"]'))clearStudentNudges();
   }
   function updateGameGroupVisibility(){
     document.querySelectorAll(".game-group").forEach(group=>{
@@ -1456,7 +1492,7 @@ document.addEventListener("DOMContentLoaded",function(){
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden){
       if(studentNudgeRotationTimer){clearTimeout(studentNudgeRotationTimer);studentNudgeRotationTimer=null}
-      document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+      clearStudentNudges();
     }else renderStudentNudges();
   });
   function renderStudentNudges(){
@@ -1464,7 +1500,7 @@ document.addEventListener("DOMContentLoaded",function(){
       clearTimeout(studentNudgeRotationTimer);
       studentNudgeRotationTimer=null;
     }
-    document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+    clearStudentNudges();
     if(isAuthorizedTeacher||!myStudentId||!myClassId)return;
 
     const eligibleGames=gameDefinitions.filter(game=>
@@ -1476,7 +1512,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
     let index=0;
     const showNext=()=>{
-      document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+      clearStudentNudges();
       if(document.hidden)return;
       if(isAuthorizedTeacher||!myStudentId||!myClassId)return;
 
@@ -1490,12 +1526,17 @@ document.addEventListener("DOMContentLoaded",function(){
       const game=stillEligible[index++];
       const bubble=document.createElement("span");
       bubble.className="student-nudge";
+      bubble.dataset.for=game.id;
       bubble.setAttribute("aria-hidden","true");
       bubble.innerHTML='<span class="student-nudge-wave">👋</span>'+studentNudgeMessage(game.id);
-      game.element.appendChild(bubble);
+      // Its own spot at the right of the place's heading row, never on top of a tile or a heading.
+      const head=game.element.closest(".game-group")?.querySelector(".game-group-head");
+      if(!head)return;
+      head.appendChild(bubble);
+      game.element.classList.add("nudge-target");
 
       studentNudgeRotationTimer=setTimeout(()=>{
-        bubble.remove();
+        clearStudentNudges();
         studentNudgeRotationTimer=setTimeout(showNext,700);
       },4500);
     };
@@ -1593,6 +1634,8 @@ document.addEventListener("DOMContentLoaded",function(){
     "halacha/index.html":"Teachers teach a Halacha lesson together with the class.",
     "halacha/teacher.html":"Teachers review the Halacha work students handed in.",
     "chavrusa/index.html":"Teachers pick a chavrusa (learning partner) for each student each day.",
+    "sols-shoroshim/index.html":"Rabbi Kosofsky's weekly word lists for B2–B8, with Matching, Multiple Choice and Flashcards.",
+    "sols-shoroshim/teacher.html":"Teacher page: the school's current week and each boy's best scores.",
     "my-island/index.html":"Boys grow their own island with their Student Rewards points: land, buildings and upgrades.",
     "name-picker/index.html":"Teachers spin a wheel to pick a student fairly."
   };
@@ -1652,10 +1695,8 @@ document.addEventListener("DOMContentLoaded",function(){
   }
   function startGuestTour(){
     window.B3Guest.tour([
-      {selector:'[data-game-group="learn"]',title:"Learn & Practice",text:"Daily practice: record pesukim, keep a chazara chart, and learn shorashim."},
-      {selector:'[data-game-group="more-learning"]',title:"More Learning",text:"Rashi letters, Yiddish stories and words, Halacha, and Gematria."},
-      {selector:'[data-game-group="class"]',title:"My Class",text:"The Class Gallery shows the class's work, and Student Rewards shows points earned. In Guest Mode these show sample students."},
-      {selector:'[data-game-group="challenge"]',title:"Tests & Challenges",text:"Quiz Center, practice quizzes, and the live Game Show."},
+      {selector:'[data-game-group="learning"]',title:"Learning",text:"Daily practice: record pesukim, review with Chazara, and learn Rashi letters, Shorashim, Yiddish, Halacha and Gematria."},
+      {selector:'[data-game-group="class"]',title:"Class",text:"The daily checklist, rewards, quizzes, the Class Gallery and games. In Guest Mode these show sample students."},
       {selector:'#teacherToolsSection',title:"Teacher Tools",text:"What teachers use: a live class pointer, dashboards, a name picker, and more. Guests can look, but these open only for signed-in teachers."}
     ]);
   }
@@ -1736,7 +1777,7 @@ document.addEventListener("DOMContentLoaded",function(){
       el("loginCard").classList.add("hidden");
       el("studentBar").classList.remove("hidden");
       el("studentNameLabel").textContent=currentUser?.displayName||currentUser?.email||"Teacher";
-      el("studentClassLabel").textContent="Teacher access · ET/WT locks do not apply";
+      el("studentClassLabel").textContent="";
       el("switchStudentBtn").classList.add("hidden");
       el("lockedCard").classList.add("hidden");
       el("gamesArea").classList.remove("hidden");
@@ -1770,6 +1811,35 @@ document.addEventListener("DOMContentLoaded",function(){
     {const kind=myClassId==="wt"||(myClassId!=="et"&&/WT/i.test(String(myClassRecord?.name||"")))?"wt":"et";
       document.querySelectorAll('.game-card[data-game-id="chayus-meter"][data-class-href-'+kind+']').forEach(a=>a.setAttribute("href",a.getAttribute("data-class-href-"+kind)));}
 
+    // THE ONE LOCK (docs/ONE-LOCK-PLAN.md, step 6): once the owner's switch is on, the home page shows exactly the tiles the server says
+    // are open for this boy (all his classes, each in its own time). Nothing else shows. Class Pointer is always open.
+    const oneLockNow=window.B3StudentLock?.oneLock?.();
+    if(oneLockNow&&window.B3OneLockClient){
+      const isOpenNow=id=>window.B3OneLockClient.isOpen(oneLockNow,id);
+      let visible=0;
+      gameDefinitions.forEach(game=>{
+        const show=!hiddenByOwner(game.id)&&B3HomeToolRegistry.classHasTile(game.id,myClassId)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&gameCards.some(card=>card.dataset.gameId===game.id&&isOpenNow(card.dataset.tileKey||card.dataset.gameId));
+        game.element.classList.toggle("hidden",!show);
+        game.element.classList.remove("activity-closed");
+        game.element.querySelector(".activity-closed-badge")?.remove();
+        if(show)visible++;
+      });
+      gameCards.forEach(card=>card.classList.toggle("tile-locked-out",!isOpenNow(card.dataset.tileKey||card.dataset.gameId)));
+      daveningTileFor([]);
+      updateGameGroupVisibility();
+      renderAllowNote([],"");
+      el("specialAccessNote")?.classList.add("hidden");
+      el("studentClassLabel").textContent=String(myClassRecord?.name||classLabels[myClassId]||myClassId||"Class");
+      if(!visible){
+        el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");
+        el("lockedTitle").textContent=oneLockNow.emergency?"Everything is closed right now":"Nothing is open right now";
+        el("lockedMessage").textContent=oneLockNow.emergency?"Check back soon!":"Your teacher opens things when it is time. Check back soon!";
+        return;
+      }
+      el("lockedCard").classList.add("hidden");el("gamesArea").classList.remove("hidden");
+      el("disabledMessage").classList.add("hidden");
+      return;
+    }
     // Open or closed right now: one timetable and one choice per class (class-day.js). It is still loading for a moment: nothing yet.
     const dayRules=window.B3ClassDay;
     if(!dayRules||!myClassScheduleLoaded)return;
@@ -1797,7 +1867,7 @@ document.addEventListener("DOMContentLoaded",function(){
       }
       const grants=myClassRecord?.toolGrants||{};
       // A tile for one class only (Shakla v'Tarya) goes by the class itself, not by a tool grant.
-      const hasTool=id=>B3HomeToolRegistry.classTile(id)?B3HomeToolRegistry.classHasTile(id,myClassId):window.B3StudentTools.granted(myClassRecord,id);
+      const hasTool=id=>B3HomeToolRegistry.classTile(id)?B3HomeToolRegistry.classHasTile(id,myClassId):B3HomeToolRegistry.everyClass(id)||window.B3StudentTools.granted(myClassRecord,id);
       let visible=0;
       gameDefinitions.forEach(game=>{
         const show=!hiddenByOwner(game.id)&&(allowTile(game.id)||(window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&hasTool(game.id)&&(openNow(game.id)||familyStar(game.id))));
@@ -1970,6 +2040,8 @@ document.addEventListener("DOMContentLoaded",function(){
     autoPicking=false;
   }
   window.addEventListener("b3:current-class",()=>{manualClassPick=false;autoPickCurrentClass();});
+  // The one lock answered or changed (student-lock.js): draw the tiles again.
+  window.addEventListener("b3:one-lock",()=>{try{renderStudentAccess();}catch(e){console.error(e);}});
   async function enterStudent(r){
     if(!isStudentPreview){
       const pin=String(sessionStorage.getItem("b3Games_classPin")||"").trim();
@@ -2926,8 +2998,15 @@ document.addEventListener("DOMContentLoaded",function(){
     renderStudentOverrideControls();
   }
 
-  let homepageTeacherChecked=false,homepageStudentChecked=false;
+  let homepageTeacherChecked=false,homepageStudentChecked=false,goingToTeacherHome=false;
+  // Teacher Home is where a signed-in teacher, principal or the owner starts. Only the plain home page sends them there: any
+  // ?query (such as ?boys=1, "See the boys' home page" on Teacher Home) or #hash stays here. Not a boy's tab or student view, and
+  // not another admin: Teacher Home sends those back here, so the two pages would bounce for ever.
+  function startsOnTeacherHome(o){
+    return Boolean(o.authorized&&(o.role!=="admin"||o.owner)&&!o.search&&!o.hash&&!o.studentTab&&!o.framed);
+  }
   function finishHomepageBootstrap(){
+    if(goingToTeacherHome)return; // keep "Opening…" up until Teacher Home loads, never a flash of the sign-in form
     if(isAuthorizedTeacher||(homepageTeacherChecked&&homepageStudentChecked))
       document.documentElement.classList.remove("b3-home-auth-pending");
   }
@@ -2938,10 +3017,18 @@ document.addEventListener("DOMContentLoaded",function(){
   const siteClassNow=()=>{try{return(window.B3ClassGate&&window.B3ClassGate.current&&window.B3ClassGate.current())||""}catch(e){return ""}};
   let homeClassId=siteClassNow()||(()=>{try{return localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})();
   function homeClassAccessUrl(){return "admin.html?tab=access&embed=1&class="+encodeURIComponent(homeClassId);}
+  // admin.html opens the lock page by itself while the new lock is on (shared/one-lock-door.js); that page then says so here.
+  let homeAccessIsLockPage=(()=>{try{return localStorage.getItem("b3NewLockOn")==="1"}catch(e){return false}})(),homeFrameClass="";
+  function titleHomeClassAccess(){
+    const what=homeAccessIsLockPage?"What's open, when":"Class Access";
+    el("homeAccessTitle").textContent="🔒 "+what+" · "+(homeClassNames[homeClassId]||homeClassId);
+    el("homeAccessFrame").title=what;el("homeAccessClose").setAttribute("aria-label","Close "+what);
+    el("homeAccessModal").querySelector(".home-access-card").classList.toggle("wide",homeAccessIsLockPage);
+  }
   function syncHomeClassAccess(){
-    el("homeAccessTitle").textContent="🔒 Class Access · "+(homeClassNames[homeClassId]||homeClassId);
-    const frame=el("homeAccessFrame");
-    if(!el("homeAccessModal").classList.contains("hidden")&&frame.getAttribute("src")!==homeClassAccessUrl())frame.setAttribute("src",homeClassAccessUrl());
+    titleHomeClassAccess();
+    // The class shown inside can be changed there too, so go by the class it shows, not by its first address.
+    if(!el("homeAccessModal").classList.contains("hidden")&&homeFrameClass!==homeClassId){homeFrameClass=homeClassId;el("homeAccessFrame").setAttribute("src",homeClassAccessUrl());}
   }
   function closeHomeClassAccess(){el("homeAccessModal").classList.add("hidden");document.body.style.overflow="";}
   function openHomeClassAccess(){el("homeAccessModal").classList.remove("hidden");document.body.style.overflow="hidden";syncHomeClassAccess();}
@@ -2988,8 +3075,8 @@ document.addEventListener("DOMContentLoaded",function(){
     const id=String(e.data.classId||"");
     if(!/^[A-Za-z0-9_-]{1,100}$/.test(id))return;
     if(e.data.className&&!homeClassNames[id])homeClassNames[id]=String(e.data.className);
-    homeClassId=id;if(e.data.user===true&&window.B3ClassGate&&window.B3ClassGate.getSite()!==id)window.B3ClassGate.setSite(id);
-    el("homeAccessTitle").textContent="🔒 Class Access · "+(homeClassNames[id]||id);
+    homeClassId=id;homeFrameClass=id;homeAccessIsLockPage=e.data.lock===true;if(e.data.user===true&&window.B3ClassGate&&window.B3ClassGate.getSite()!==id)window.B3ClassGate.setSite(id);
+    titleHomeClassAccess();
     const select=el("homeClassSelect");
     if(![...select.options].some(o=>o.value===id)){const o=document.createElement("option");o.value=id;o.textContent=homeClassNames[id]||id;select.appendChild(o);}
     select.value=id;
@@ -3026,18 +3113,21 @@ document.addEventListener("DOMContentLoaded",function(){
     try{el("teacherSignInCard").classList.toggle("signed-in",isAuthorizedTeacher||Boolean(user&&(sessionStorage.getItem("b3Games_studentId")||currentAccess.actingAsStudent)));}catch(e){}
     renderHomeClassBar();
     homepageTeacherChecked=true;
-    finishHomepageBootstrap();
     // A verified teacher always wins over a guest preview.
     if(isAuthorizedTeacher&&isGuest())window.B3Guest.stop();
     try{if(authorized)sessionStorage.setItem("b3TeacherBypass","1");else sessionStorage.removeItem("b3TeacherBypass");}catch(e){}
     testLinkAuthKnown=true;
-    // One home page: the owner always goes to their own Teacher Home (plain home page only; replace, so Back does not loop).
+    // replace, so Back does not loop.
     try{
       const owner=isAuthorizedAdmin&&user&&user.emailVerified===true&&String(user.email||"").toLowerCase()==="simcha5770@gmail.com";
-      if(owner&&!location.search&&!location.hash&&!sessionStorage.getItem("b3ActingAsStudent")){
+      const studentTab=Boolean(sessionStorage.getItem("b3ActingAsStudent")||sessionStorage.getItem("b3Games_studentId")||sessionStorage.getItem("b3Games_classPin"));
+      if(startsOnTeacherHome({authorized:isAuthorizedTeacher,role:currentAccess.role,owner,search:location.search,hash:location.hash,studentTab,framed:window.top!==window})){
+        goingToTeacherHome=true;
+        sessionStorage.removeItem("b3TeacherCardSignIn");
         window.location.replace("teacher-home.html");return;
       }
-    }catch(e){}
+    }catch(e){goingToTeacherHome=false;}
+    finishHomepageBootstrap();
     // Finish a Teacher Sign In card login that came back through a redirect.
     try{if(isAuthorizedTeacher&&sessionStorage.getItem("b3TeacherCardSignIn")==="1"){sessionStorage.removeItem("b3TeacherCardSignIn");window.location.href="teacher-home.html";return;}}catch(e){}
     renderStudentAccess();renderAdminPanel();

@@ -262,19 +262,15 @@ test('he can change where he starts: his place moves to that pasuk of his cycle,
   // A pasuk that is not in his cycle changes nothing.
   assert.equal(CC.position(CC.setPlace(c, 'Bereishis_2_1', 5)).next, 'Bereishis_1_1');
 });
-test('the page: Hebrew pickers and numbers, empty cycle cannot start, review list never blank, no pauses text', () => {
+test('the page: Hebrew numbers, nothing to review cannot start (and says why), no pauses text', () => {
   const app = fs.readFileSync('chazara-cycle/app.js', 'utf8'), html = fs.readFileSync('chazara-cycle/index.html', 'utf8');
-  assert.match(html, /ספר: <select id="seferPick"/);
-  assert.match(html, /פרק: <select id="perekPick"/);
-  assert.match(app, /new Option\(s\.hebrew, s\.id\)/);
-  assert.match(app, /new Option\(CC\.hebNum\(i\), String\(i\)\)/);
-  assert.match(app, /row\.append\(btn, heb, num\)/, 'number column after the pasuk = on the right');
+  assert.match(app, /row\.append\(tag, heb, num\)/, 'number column after the pasuk = on the right');
   assert.match(html, /You'll start at/);
   assert.match(html, /id="changeStart"/);
-  assert.match(html, /Add pesukim to your cycle first/);
   assert.match(app, /\$\('startBtn'\)\.hidden = !pos\.size; \$\('emptyStart'\)\.hidden = !!pos\.size;/);
-  assert.match(app, /There are no pesukim to tick/);
-  assert.match(app, /keys: live\.keys\.slice\(\)/, 'the review list uses the pesukim shown during the session');
+  // A class with nothing chosen is said plainly, never an empty list or "add pesukim" (boys add nothing now).
+  assert.match(app, /Nothing to review yet\. Your teacher will choose the pesukim you learned in class\./);
+  assert.doesNotMatch(html, /Add pesukim to your cycle first|emptyToPesukim/);
   assert.doesNotMatch(html + app, /Short pauses are okay/i);
 });
 test('time reports wait for the session start: a report that arrives first was refused and lost the points (staging run 15)', () => {
@@ -285,35 +281,50 @@ test('time reports wait for the session start: a report that arrives first was r
   assert.ok(report.indexOf('await live.startPromise;') > 0 && report.indexOf('await live.startPromise;') < report.indexOf("action: 'chazara-live-report'"), 'report sends only after the start finished');
 });
 test('the page has its own way home, so the gate\'s extra "Fun Torah Tools" pill stays hidden (it landed on "Report a bug")', () => {
-  assert.match(fs.readFileSync('chazara-cycle/index.html', 'utf8'), /<a class="back" href="\.\.\/index\.html" data-b3-home>/);
+  assert.match(fs.readFileSync('chazara-cycle/index.html', 'utf8'), /<span data-b3-nav><\/span>/);
 });
-test('teacher choice of perakim: saved per class, shown as בראשית כ״א–כ״ג, none chosen = every perek', () => {
+test('what the class learned: perakim and pesukim, saved per class, shown as בראשית כ״א–כ״ג, none chosen = nothing yet', () => {
   const rec = CC.perakimRecord('Bereishis', [23, 21, 22, 25], 7);
   assert.deepEqual(rec, { sefer: 'Bereishis', perakim: { p21: true, p22: true, p23: true, p25: true }, updatedAt: 7 });
   const c = CC.perakimChoice(rec);
-  assert.deepEqual(c, { sefer: 'Bereishis', perakim: [21, 22, 23, 25] });
+  assert.deepEqual(c, { sefer: 'Bereishis', perakim: [21, 22, 23, 25], taught: {} });
   assert.equal(CC.perakimLabel(c), 'בראשית כ״א–כ״ג, כ״ה');
   assert.equal(CC.perakimLabel(CC.perakimChoice(CC.perakimRecord('Bereishis', [21, 22, 23]))), 'בראשית כ״א–כ״ג');
   assert.ok(CC.perekAllowed(c, 'Bereishis', 22));
   assert.ok(!CC.perekAllowed(c, 'Bereishis', 24));
-  assert.ok(!CC.perekAllowed(c, 'Shemos', 22));
-  // Nothing chosen: everything is open.
+  // Nothing chosen.
   assert.equal(CC.perakimRecord('Bereishis', []), null);
   assert.equal(CC.perakimChoice(null), null);
   assert.equal(CC.perakimChoice({ sefer: 'Bereishis', perakim: {} }), null);
-  assert.ok(CC.perekAllowed(null, 'Devarim', 34));
   // Bad data is ignored, never trusted.
-  assert.deepEqual(CC.perakimChoice({ sefer: 'Bereishis', perakim: { p0: true, p51: true, p2: true, x: true, p3: false } }), { sefer: 'Bereishis', perakim: [2] });
+  assert.deepEqual(CC.perakimChoice({ sefer: 'Bereishis', perakim: { p0: true, p51: true, p2: true, x: true, p3: false } }), { sefer: 'Bereishis', perakim: [2], taught: {} });
   assert.equal(CC.perakimChoice({ sefer: 'Nope', perakim: { p1: true } }), null);
 });
-test('pickers right to left; teacher choice read from the class access record and kept live; cycle untouched', () => {
-  const app = fs.readFileSync('chazara-cycle/app.js', 'utf8'), html = fs.readFileSync('chazara-cycle/index.html', 'utf8'), teacher = fs.readFileSync('chazara-cycle/teacher.html', 'utf8');
-  assert.match(html, /<div class="pickers" dir="rtl">\s*<label class="pick"[^>]*>ספר:/, 'ספר first in a right-to-left row = on the right');
+test('what the class learned: a perek learned in part keeps only its pesukim; ranges are read and saved simply (owner, 27 Dec 2026)', () => {
+  assert.deepEqual(CC.parseRanges('1-3, 7 9–8, 100, x, 0', 30), [1, 2, 3, 7, 8, 9]);
+  assert.equal(CC.rangesText([9, 1, 2, 3, 7, 8]), '1-3,7-9');
+  const rec = CC.perakimRecord('Bereishis', [1, 2], 7, { 2: [1, 2, 3, 4, 5, 9] });
+  assert.deepEqual(rec, { sefer: 'Bereishis', perakim: { p1: true, p2: true }, updatedAt: 7, taught: { p2: '1-5,9' } });
+  const c = CC.perakimChoice(rec);
+  assert.deepEqual(c.taught, { 2: [1, 2, 3, 4, 5, 9] });
+  const keys = CC.taughtKeys(c);
+  assert.equal(keys.length, 31 + 6, 'all of perek 1 (31 pesukim) and 6 of perek 2');
+  assert.equal(keys[0], k(1, 1)); assert.equal(keys[30], k(1, 31)); assert.equal(keys[36], k(2, 9));
+  assert.ok(CC.isTaught(c, k(2, 9)) && !CC.isTaught(c, k(2, 8)) && !CC.isTaught(c, k(3, 1)));
+  assert.equal(CC.taughtLabel(c), 'בראשית א׳, ב׳ (א׳–ה׳, ט׳)');
+  // A perek with every pasuk marked is saved as the whole perek; one with none marked is left out.
+  assert.deepEqual(CC.perakimRecord('Bereishis', [1, 2], 7, { 1: Array.from({ length: 31 }, (_, i) => i + 1), 2: [] }), { sefer: 'Bereishis', perakim: { p1: true }, updatedAt: 7 });
+  assert.equal(CC.pesukimIn('Bereishis', 24), 67);
+  assert.equal(CC.pesukimIn('Devarim', 34), 12);
+  assert.equal(Object.values(CC.PESUKIM).flat().reduce((a, b) => a + b, 0), 5846, 'Sefaria\'s count for the whole Torah');
+});
+test('the teacher choice is read from the class access record and kept live; nothing in it removes saved pesukim', () => {
+  const app = fs.readFileSync('chazara-cycle/app.js', 'utf8'), teacher = fs.readFileSync('chazara-cycle/teacher.html', 'utf8');
   assert.match(app, /\/access\/chazaraPerakim'\)/);
   assert.match(app, /ref\.on\('value', s => \{ state\.choice = CC\.perakimChoice\(s\.val\(\)\); choiceChanged\(\); \}/);
   assert.match(teacher, /\/access\/chazaraPerakim"/);
-  // The choice only filters what he can add: nothing in the page removes cycle pesukim because of it.
-  assert.doesNotMatch(app, /choice[^\n]*CC\.remove\(/);
+  assert.doesNotMatch(app, /CC\.remove\(/, 'the boy page never takes pesukim out');
+  assert.doesNotMatch(app, /CC\.add\(cur/, 'and never adds them by hand: his list fills itself');
 });
 test('review counts: every ticked pasuk counts (cycle and extra practice), per pasuk, per day, all-time; kept after removal', () => {
   const T = Date.UTC(2026, 11, 10, 18);
@@ -419,4 +430,196 @@ test('the page settles the last breath at time up and at Pause, and sends the to
   assert.match(app, /if \(why === 'time'\) live\.speak\.settle\(\);/);
   assert.match(app, /live\.speak\.settle\(\);\s*live\.paused = true;/);
   assert.match(app, /Number\(r\.sessionCountedSeconds\) < finishedMinutes/);
+});
+
+// ---- Perakim the teacher turned off are hidden from the boy everywhere, but kept in his cycle (owner, 21 Dec 2026) ----
+function mixedCycle() {
+  let c = CC.normalize(null);
+  for (const key of [k(1, 1), k(1, 2), k(2, 1), k(2, 2), k(3, 1)]) c = CC.add(c, key, 1);
+  return CC.setPlace(c, k(1, 2), 2);   // his place is in perek 1
+}
+const onlyPerek2 = CC.perakimChoice({ sefer: 'Bereishis', perakim: { p2: true } });
+
+test('his list = exactly what the class learned; his saved place is kept, or moves to the next learned pasuk', () => {
+  // Class learned all of perek 2 (22 pesukim... Bereishis 2 has 25). He saved 1:1, 1:2, 2:1, 2:2, 3:1 and his place is 1:2.
+  const v = CC.visibleCycle(mixedCycle(), onlyPerek2);
+  assert.equal(CC.position(v).size, 25);
+  assert.equal(CC.sortedKeys(v)[0], k(2, 1));
+  assert.equal(v.next, k(2, 1), 'his place 1:2 is not learned: the first learned pasuk after it');
+  // Past the end: round to the first learned pasuk.
+  assert.equal(CC.visibleCycle(CC.setPlace(mixedCycle(), k(3, 1), 3), onlyPerek2).next, k(2, 1));
+  // His place is learned: it stays.
+  assert.equal(CC.visibleCycle(CC.setPlace(mixedCycle(), k(2, 2), 3), onlyPerek2).next, k(2, 2));
+  // Before his first review: the first learned pasuk.
+  assert.equal(CC.visibleCycle(null, onlyPerek2).next, k(2, 1));
+  // No choice: his own saved list, unchanged.
+  assert.deepEqual(CC.sortedKeys(CC.visibleCycle(mixedCycle(), null)), CC.sortedKeys(mixedCycle()));
+  // What he did on a pasuk comes with it.
+  const reviewed = CC.applyReviewed(mixedCycle(), [k(1, 2)], 5).cycle;
+  assert.equal(CC.visibleCycle(reviewed, CC.perakimChoice({ sefer: 'Bereishis', perakim: { p1: true } })).items[k(1, 2)].reviews, 1);
+});
+
+test('saving keeps everything he had; a learned pasuk is saved only once it carries something of his', () => {
+  const full = mixedCycle();
+  const view = c => CC.visibleCycle(c, onlyPerek2);
+  const r = CC.advance(view(full), k(2, 1), 10);
+  assert.ok(r.moved && r.counted);
+  const saved = CC.mergeVisible(full, r.cycle, onlyPerek2);
+  assert.deepEqual(Object.keys(saved.items).sort(CC.compareKeys), [k(1, 1), k(1, 2), k(2, 1), k(2, 2), k(3, 1)], 'not all 25 pesukim: only his');
+  assert.equal(saved.next, k(2, 2));
+  assert.equal(view(saved).next, k(2, 2), 'a reload starts at the next pasuk');
+  // His place moves onto a learned pasuk he never saved: that one is saved too, so his place survives a reload.
+  const r2 = CC.advance(view(saved), k(2, 2), 11);
+  const saved2 = CC.mergeVisible(saved, r2.cycle, onlyPerek2);
+  assert.equal(saved2.next, k(2, 3)); assert.ok(saved2.items[k(2, 3)]);
+  assert.equal(CC.normalize(JSON.parse(JSON.stringify(saved2))).next, k(2, 3));
+  // The teacher clears the choice: his own saved list again, nothing lost.
+  assert.equal(CC.position(CC.visibleCycle(saved2, null)).size, 6);
+  assert.equal(saved2.log.counts[k(2, 1)], 1);
+});
+
+test('hidden perakim: the boy page shows and saves only through visibleCycle / mergeVisible', () => {
+  const app = read('chazara-cycle/app.js');
+  assert.match(app, /state\.cycle = CC\.visibleCycle\(state\.full, state\.choice\)/);
+  assert.match(app, /CC\.mergeVisible\(cur, fn\(CC\.visibleCycle\(cur, choice\)\), choice\)/);
+  // Every assignment of the cycle goes through setFull, so nothing shows a hidden pasuk.
+  assert.equal((app.match(/state\.cycle = /g) || []).length, 1);
+  // When the teacher changes the choice, his screen is redrawn.
+  assert.match(app, /function choiceChanged\(\) \{\s*setFull\(state\.full\);/);
+});
+
+test('My pesukim opens on the perek the class is learning now: the newest perek the teacher opened (owner, 22 Dec 2026)', () => {
+  assert.equal(CC.classPerek(null), null);
+  assert.deepEqual(CC.classPerek(CC.perakimChoice({ sefer: 'Bereishis', perakim: { p3: true, p1: true, p2: true } })), { sefer: 'Bereishis', perek: 3 });
+  const app = read('chazara-cycle/app.js');
+  // A perek he taps on this visit wins; then the class perek; then the perek of his place.
+  assert.match(app, /return has\(pickThisVisit\) \|\| has\(now\) \|\| has\(next\) \|\| perakim\[0\] \|\| null;/);
+  // Only perakim of what he reviews get a button (so only what the teacher chose).
+  assert.match(app, /CC\.sortedKeys\(state\.cycle\)\.forEach\(k => \{ const p = CC\.parseKey\(k\)/);
+});
+
+test('My pesukim: the list gets the whole screen (wide page, one slim header row, compact rows), nothing to tick', () => {
+  const css = read('chazara-cycle/chazara-cycle.css'), html = read('chazara-cycle/index.html'), app = read('chazara-cycle/app.js');
+  assert.match(html, /<div class="pesukim-head">\s*<h1 class="title inline">My pesukim<\/h1>[\s\S]*?id="perekChips"[\s\S]*?<\/div>\s*<\/div>/);
+  assert.match(css, /#pesukim\{max-width:1320px/);
+  assert.match(css, /#pesukim \.prow \.hebrew\{font-size:21px;line-height:1\.45\}/);
+  assert.match(css, /\.list\{flex:1;min-height:0;overflow-y:auto/);
+  // No self-assessment (owner, 27 Dec 2026): no "I know this", no drop-downs.
+  assert.doesNotMatch(html + app, /I know this|seferPick|perekPick|toggleKnow/);
+  assert.match(html, /chazara-cycle\.css\?v=20261227-taught4/);
+  assert.match(html, /app\.js\?v=20261227-taught4/);
+});
+
+test('tap grid: pesukim grouped by perek in Torah order, opening on the class perek, else his place (owner, 22 Dec 2026)', () => {
+  const k = (p, s) => CC.keyOf('Bereishis', p, s);
+  const keys = [k(3, 2), k(2, 5), k(3, 1), k(2, 1), k(2, 5)];
+  const choice = CC.perakimChoice({ sefer: 'Bereishis', perakim: { p2: true, p3: true } });
+  const g = CC.gridGroups(keys, choice, k(2, 5));
+  assert.deepEqual(g.groups.map(x => [x.perek, x.keys]), [[2, [k(2, 1), k(2, 5)]], [3, [k(3, 1), k(3, 2)]]]);
+  assert.equal(g.start, 1, 'class perek ג׳');
+  assert.equal(CC.gridGroups(keys, null, k(2, 5)).start, 0, 'no choice: the perek of his place');
+  assert.equal(CC.gridGroups(keys, null, k(3, 1)).start, 1);
+  // The class perek has none of these pesukim: his place decides.
+  assert.equal(CC.gridGroups([k(2, 1), k(3, 1)], CC.perakimChoice({ sefer: 'Bereishis', perakim: { p4: true } }), k(3, 1)).start, 1);
+  assert.deepEqual(CC.gridGroups([], choice, null), { groups: [], start: 0 });
+  assert.equal(CC.firstWords('אחת שתיים שלוש ארבע'), 'אחת שתיים שלוש…');
+  assert.equal(CC.firstWords('אחת שתיים'), 'אחת שתיים');
+  assert.equal(CC.firstWords(''), '');
+});
+
+test('tap grid: where he starts and extra practice use it; no long lists of rows, no list to tick after a session', () => {
+  const app = read('chazara-cycle/app.js'), css = read('chazara-cycle/chazara-cycle.css');
+  assert.match(app, /function pasukGrid\(box, keys, opts\)/);
+  assert.match(app, /if \(keys\.length\) pasukGrid\(list, keys, \{\s*preferKey: next, here: next,/);
+  assert.ok(!/className = 'row'/.test(app), 'no more long rows to pick from');
+  assert.doesNotMatch(app, /rangeKeys|reviewRange|saveReviewed/, 'no first-and-last picking any more');
+  assert.match(css, /\.pgrid\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(150px,1fr\)\)/);
+});
+
+test('Finish review: first and last pasuk, wrapping past the end, same = one, All = the whole round once (owner, 25 Dec 2026)', () => {
+  const keys = [k(2, 3), k(2, 1), k(2, 2), k(3, 1), k(2, 2), 'not a key'];
+  assert.deepEqual(CC.reviewRange(keys, k(2, 2), k(3, 1)), [k(2, 2), k(2, 3), k(3, 1)], 'partial range, Torah order');
+  assert.deepEqual(CC.reviewRange(keys, k(3, 1), k(2, 2)), [k(3, 1), k(2, 1), k(2, 2)], 'wraps from the end back to the start');
+  assert.deepEqual(CC.reviewRange(keys, k(2, 2), k(2, 2)), [k(2, 2)], 'same first and last: one pasuk');
+  assert.deepEqual(CC.reviewRange(keys, k(2, 2), k(2, 2), true), [k(2, 1), k(2, 2), k(2, 3), k(3, 1)], 'All pesukim: each once');
+  assert.deepEqual(CC.reviewRange(keys, k(9, 9), k(2, 2)), [], 'a first pasuk not in his cycle: nothing');
+  assert.deepEqual(CC.reviewRange(keys, k(2, 1), k(9, 9)), [k(2, 1)], 'an unknown last pasuk: only the first');
+  assert.deepEqual(CC.reviewRange([], k(2, 1), k(2, 2), true), []);
+  // Counting: the existing save moves his place and counts each pasuk once, a whole round starts round 2.
+  let c = CC.normalize(null);
+  [k(2, 1), k(2, 2), k(2, 3), k(3, 1)].forEach(x => { c = CC.add(c, x, 1); });
+  const all = CC.applyReviewed(c, CC.reviewRange(Object.keys(c.items), k(2, 1), k(2, 1), true), 5);
+  assert.equal(all.moved.length, 4); assert.equal(all.newRound, true); assert.equal(all.cycle.next, k(2, 1)); assert.equal(all.cycle.log.total, 4);
+  const part = CC.applyReviewed(c, CC.reviewRange(Object.keys(c.items), k(2, 1), k(2, 2)), 5);
+  assert.deepEqual(part.moved, [k(2, 1), k(2, 2)]); assert.equal(part.cycle.next, k(2, 3)); assert.equal(part.cycle.log.total, 2);
+});
+
+test('Live session: Next and Previous go round the cycle, One pasuk / Many pesukim only change what is shown', () => {
+  const app = read('chazara-cycle/app.js'), html = read('chazara-cycle/index.html');
+  assert.match(app, /live\.index = \(\(Math\.trunc\(i\) % n\) \+ n\) % n;/);
+  assert.match(app, /\$\('prevPasuk'\)\.disabled = n < 2;/);
+  assert.match(app, /\$\('nextPasuk'\)\.disabled = n < 2;/);
+  assert.match(html, /id="viewOne"[^>]*>One pasuk<\/button><button type="button" id="viewMany"[^>]*>Many pesukim<\/button>/);
+  const setView = app.slice(app.indexOf('function setView('), app.indexOf("$('viewOne').onclick"));
+  assert.ok(setView.length > 200);
+  assert.ok(!/report\(|finishLive|tickLive|speak\.|meter\.|points|server\(|changeCycle/.test(setView), 'the view switch never touches timer, mic, points or saving');
+  // Previous only shows: it never saves. Next saves through creditPasuk -> CC.advance: moving forward is his review
+  // (owner, 27 Dec 2026), with no mic check and nothing more for him to decide. Points stay with the mic and the server.
+  assert.match(app, /\$\('prevPasuk'\)\.onclick = \(\) => state\.live && showPasuk\(state\.live\.index - 1\);/);
+  assert.match(app, /\$\('nextPasuk'\)\.onclick = \(\) => nextPasuk\(\);/);
+  const showPasuk = app.slice(app.indexOf('function showPasuk('), app.indexOf('function markedToTop('));
+  assert.ok(showPasuk.length > 100 && !/advance|changeCycle|server\(/.test(showPasuk));
+  const next = app.slice(app.indexOf('function nextPasuk('), app.indexOf('function nextPasuk(') + 200);
+  assert.match(next, /creditPasuk\(live\.keys\[live\.index\]\);\s*showPasuk\(live\.index \+ 1\);/);
+  assert.ok(!/counted\(\)|speak|meter|READ_SECONDS/.test(next), 'Next never checks the mic');
+  assert.ok(!/lastPasuk|Did you also finish/.test(app + html), 'no extra question on the summary');
+  const credit = app.slice(app.indexOf('function creditPasuk('), app.indexOf('function nextPasuk('));
+  assert.ok(!/server\(|report\(|points/.test(credit), 'review progress never touches points');
+  // Many pesukim: one marked row counts, never the rows further down.
+  assert.match(app, /row\.classList\.toggle\('cur', r === live\.index\)/);
+});
+test('Next saves progress: his place moves on, round and round; back and forward, or a reload, never counts twice (owner, 27 Dec 2026)', () => {
+  const ch = CC.perakimChoice({ sefer: 'Bereishis', perakim: { p1: true }, taught: { p1: '1-3' } });
+  let full = CC.normalize(null);
+  const step = (key, now, count = true) => { const r = CC.advance(CC.visibleCycle(full, ch), key, now, { count }); full = CC.mergeVisible(full, r.cycle, ch); return r; };
+  let r = step(k(1, 1), 1e6);
+  assert.ok(r.moved && r.counted); assert.equal(CC.visibleCycle(full, ch).next, k(1, 2));
+  // Back to 1:1 and Next again: not his place (no move), and this session already counted it (no count).
+  r = step(k(1, 1), 1e6 + 5000, false);
+  assert.ok(!r.moved && !r.counted);
+  // A reload (new page, count allowed) within 2 minutes: still not counted again.
+  r = step(k(1, 1), 1e6 + 60000, true);
+  assert.ok(!r.counted);
+  step(k(1, 2), 1e6 + 70000);
+  r = step(k(1, 3), 1e6 + 80000);
+  assert.ok(r.newRound); assert.equal(full.round, 2); assert.equal(CC.visibleCycle(full, ch).next, k(1, 1), 'past the last pasuk: back to the first');
+  assert.equal(full.log.total, 3);
+  // A pasuk not in his list never counts.
+  assert.ok(!step(k(5, 1), 1e7).counted);
+  // Days later he reads 1:1 again: counts again (×2).
+  r = step(k(1, 1), 1e6 + 3 * 86400000);
+  assert.ok(r.counted && r.moved); assert.equal(full.log.counts[k(1, 1)], 2);
+});
+test('session log for the teacher: when, how long, which pesukim; the last 40 only, bad data dropped', () => {
+  let c = CC.normalize(null);
+  c = CC.recordSession(c, 'sabcdef1', { at: 5, end: 9, secs: 61.23, heard: 58, minutes: 2, keys: [k(1, 1), 'bad', k(1, 2)] });
+  assert.deepEqual(c.sessions, { sabcdef1: { at: 5, end: 9, secs: 61.2, heard: 58, minutes: 2, keys: [k(1, 1), k(1, 2)] } });
+  assert.deepEqual(CC.recordSession(c, 'bad id!', { at: 7 }).sessions, c.sessions);
+  for (let i = 0; i < 45; i++) c = CC.recordSession(c, 'sess' + String(i).padStart(4, '0'), { at: 100 + i, secs: 1, heard: 1, keys: [] });
+  assert.equal(Object.keys(c.sessions).length, CC.MAX_SESSIONS);
+  assert.ok(!c.sessions.sabcdef1, 'oldest dropped');
+  // Saved through merge and normalize unchanged.
+  const ch = CC.perakimChoice({ sefer: 'Bereishis', perakim: { p1: true } });
+  assert.equal(Object.keys(CC.normalize(CC.mergeVisible(c, CC.visibleCycle(c, ch), ch)).sessions).length, CC.MAX_SESSIONS);
+  const app = read('chazara-cycle/app.js');
+  assert.match(app, /await live\.saving;   \/\/ every Next is saved before the summary shows/);
+  assert.match(app, /changeCycle\(cur => CC\.recordSession\(cur, s\.id, row\)\)/);
+});
+
+test('My pesukim rows: the hidden "You start here" tag keeps its column, so every row is laid out alike', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../chazara-cycle/chazara-cycle.css'), 'utf8');
+  assert.match(css, /\.here-tag\.off\{visibility:hidden\}/);
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../chazara-cycle/app.js'), 'utf8');
+  assert.doesNotMatch(app, /here-tag[^\n]*\.hidden\s*=/, 'the tag is never hidden with the hidden attribute ([hidden] is display:none!important)');
+  assert.match(app, /classList\.toggle\('off', row\.dataset\.key !== next\)/);
 });

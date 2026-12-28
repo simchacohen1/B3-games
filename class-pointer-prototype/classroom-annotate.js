@@ -297,6 +297,7 @@
   function insertItems(){
     return [
       {icon:'🖼️',label:'Picture or PDF',title:'Insert pictures (jpg, png, gif, webp) or a PDF onto the whiteboard',hidden:!pdfApi()?.openUpload,onClick:()=>pdfApi()?.openUpload?.()},
+      {icon:'📖',label:'Pasuk or Mishnah',title:'Put pesukim or mishnayos on your whiteboard as large, clear text',hidden:!window.ClassPointerBoards?.pickWords,onClick:()=>window.ClassPointerBoards?.pickWords?.()},
       {icon:'🎞️',label:'Import slides',title:'Bring in a PowerPoint or Google Slides deck: each slide becomes a page, and every text box, picture and shape can be moved',hidden:!window.ClassPointerSlideImport||!pdfApi()?.importInfo,onClick:()=>window.ClassPointerSlideImport?.open()},
       tile(navBtn('Put the picture or words'),{icon:'📋',label:'Paste'}),
       tile(navBtn('Move, resize or remove pictures'),{icon:'🖼️',label:'Move pictures'})
@@ -390,6 +391,12 @@
     ];
   }
   // The bottom bar: one slim row. ◀ page ▶ · zoom · Send to students · Stop sharing · ⋯
+  // Boys in a game or an activity see the lesson in a small window beside it. This opens it large on every boy's screen.
+  let largeUntil=0;
+  function showLarge(){
+    if(!window.ClassPointerBridge?.showLessonLarge?.())return;
+    largeUntil=Date.now()+3000;FA.refresh?.();setTimeout(()=>FA.refresh?.(),3100);
+  }
   function actions(){
     const full=expanded();
     return [
@@ -398,6 +405,7 @@
       ...zoomItems(),
       {spacer:true},
       ...(ia()?iaItems():[
+      {id:'quick-large',icon:'⛶',label:Date.now()<largeUntil?'✓ Large for everyone':'Show large to everyone',title:'Boys in a game or an activity see your lesson in a small window. Press to open it large on every boy’s screen.',cls:'fa-main',hidden:!window.ClassPointerBridge?.lessonReachesStudents?.(),onClick:showLarge},
       {id:'quick-send',icon:'📤',label:'Send to students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
       ...(boardShare()==='private'
         ?[{id:'quick-stop',icon:'▶',label:'Show to students',title:'Start showing this to the whole class. Right now only you can see it.',cls:'fa-main fa-go',hidden:!presenting(),onClick:()=>pdfApi()?.shareBoard?.(true)}]

@@ -276,21 +276,29 @@ function favorTextDetail(call){
   tune();setTimeout(tune,500);
 }
 // One-way lesson transport for server-verified activity presence connections.
-let activityLessonStream=null,activityPresentationId=null,activityPresentationEnabled=true,activityTeacherAuthorized=true,activityTeacherEpoch=0;
+let activityLessonStream=null,activityPresentationId=null,activityLarge=0,activityPresentationEnabled=true,activityTeacherAuthorized=true,activityTeacherEpoch=0;
 function closeActivityCall(entry){const old=entry.lessonCall;entry.lessonCall=null;try{old?.close()}catch{}}
 function sendActivityLesson(entry){
   closeActivityCall(entry);
   if(!started||!activityTeacherAuthorized||!activityPresentationEnabled||!activityLessonStream||presence.get(entry.id)!==entry)return;
-  send(entry.connection,{type:'lesson-presentation',id:activityPresentationId,active:true});
+  send(entry.connection,{type:'lesson-presentation',id:activityPresentationId,active:true,large:activityLarge});
   try{entry.lessonCall=peer.call(entry.connection.peer,activityLessonStream,{metadata:{kind:'activity-lesson',presentationId:activityPresentationId}});favorTextDetail(entry.lessonCall)}catch{send(entry.connection,{type:'lesson-presentation',id:activityPresentationId,active:false})}
 }
 function setActivityLesson(stream){
-  activityLessonStream=stream;if(stream)activityPresentationId=crypto.randomUUID();
+  activityLessonStream=stream;if(stream){activityPresentationId=crypto.randomUUID();activityLarge=0}
   for(const entry of presence.values()){
     closeActivityCall(entry);
     if(stream&&activityPresentationEnabled)sendActivityLesson(entry);
     else send(entry.connection,{type:'lesson-presentation',id:activityPresentationId,active:false});
   }
+}
+// Games and activities show the lesson small on the boys' pages. This opens it large for everyone who is here now, and for boys who join during this share.
+const lessonReachesStudents=()=>isTeacher&&started&&activityTeacherAuthorized&&activityPresentationEnabled&&!!activityLessonStream;
+function showLessonLarge(){
+  if(!lessonReachesStudents())return false;
+  activityLarge++;
+  for(const entry of presence.values())if(entry.admitted)send(entry.connection,{type:'lesson-presentation',id:activityPresentationId,active:true,large:activityLarge});
+  return true;
 }
 document.addEventListener('class-pointer-teacher-signed-out',()=>{
   if(!isTeacher)return;activityTeacherAuthorized=false;activityTeacherEpoch++;stopSharing();window.ClassPointerPdf?.close(true);
@@ -313,6 +321,12 @@ function showTakenOver(detail){
   takenOverNotice.querySelector('h2').textContent=ownerBack?'The class’s own teacher started their lesson':'This lesson was taken over';
   takenOverNotice.querySelector('.cp-taken-text').textContent=ownerBack?'Students always see their own teacher’s lesson, so your lesson in this class has ended and nothing you share reaches them. You can open it again after the teacher ends their lesson.':'Another Class Pointer window (or teacher) opened this class after you, so the students moved to that lesson and this one has ended. Only one lesson can be live for a class at a time.';
   const back=takenOverNotice.querySelector('button');back.hidden=ownerBack;back.textContent='Take this class back';
+  // He moved the lesson to his other tab (teach-here.js). Opening this one again makes it his Student Screens window.
+  if(detail&&detail.movedHere){
+    takenOverNotice.querySelector('h2').textContent='Your lesson moved to your other tab';
+    takenOverNotice.querySelector('.cp-taken-text').textContent='The boys follow that tab now. You can close this one, or use it to watch Student Screens.';
+    back.textContent='Use this tab for Student Screens';
+  }
   // Stop everything: "Start another class" is inside the closed Students panel, so the way back is offered here.
   if(detail&&detail.stopped){
     takenOverNotice.querySelector('h2').textContent='This class was stopped';
@@ -323,7 +337,14 @@ function showTakenOver(detail){
 }
 document.addEventListener('class-pointer-taken-over',event=>{
   if(!isTeacher||!started&&!openingClass)return;
-  takenOverNow=true;endClass();showTakenOver(event&&event.detail);
+  takenOverNow=true;const ended=endClass();if(event?.detail?.quiet!==true)showTakenOver(event&&event.detail);event?.detail?.ended?.(ended);
+});
+// His two tabs (teach-here.js): this one takes the lesson because he shares from it, or gave it away and only shows Student Screens now.
+document.addEventListener('class-pointer-teach-here',()=>{if(isTeacher)void startClass()});
+document.addEventListener('class-pointer-watch-only',event=>{
+  if(!isTeacher||started)return;
+  if(event.detail?.ok!==true){showTakenOver({movedHere:true});return}
+  takenOverNow=false;void endPromise.then(()=>startClass()).then(()=>{if(window.ClassPointerTeacherTabs?.isCompanion?.())openStudentScreensTab()});
 });
 // Stop everything for this class was pressed, here or on another computer (class-stop-all.js).
 document.addEventListener('class-pointer-stop-all',()=>{
@@ -332,13 +353,13 @@ document.addEventListener('class-pointer-stop-all',()=>{
 });
 document.addEventListener('class-pointer-teacher-restored',()=>{
   if(!isTeacher)return;activityTeacherAuthorized=true;
-  $('shareScreen').disabled=!started||!activityTeacherAuthorized;$('openBrowserTab').disabled=!started||!activityTeacherAuthorized;$('openWhiteboard').disabled=!started;
+  $('shareScreen').disabled=!started||!activityTeacherAuthorized;$('openBrowserTab').disabled=!started||!activityTeacherAuthorized;$('openWhiteboard').disabled=!started&&!window.ClassPointerTeacherTabs?.isCompanion?.();
 });
 document.addEventListener('class-pointer-document-presentation',event=>{if(isTeacher)setActivityLesson(event.detail?.stream||null)});
 document.addEventListener('class-pointer-workspace',event=>{
   if(!isTeacher||event.detail==='students')return;
   const enabled=event.detail==='teach';
-  if(enabled&&!activityPresentationEnabled&&activityLessonStream)activityPresentationId=crypto.randomUUID();
+  if(enabled&&!activityPresentationEnabled&&activityLessonStream){activityPresentationId=crypto.randomUUID();activityLarge=0}
   activityPresentationEnabled=enabled;
   for(const entry of presence.values()){
     if(activityPresentationEnabled)sendActivityLesson(entry);
@@ -398,13 +419,17 @@ function receiveStudent(connection){
       }
       return;
     }
+    // Live Screens: a big picture comes in parts. From here on (other teacher tab, principal, Show to class, his tile) it is one message again.
+    if(message.type==='mirror-part'){if(!member?.presence||presence.get(member.id)!==member)return;message=window.ClassPointerLiveMirror?.join?.(member,message);if(!message)return}
     if(started&&member&&member.admitted)window.ClassPointerTeacherTabs?.fromStudent(member,message);
     if(member?.presence){
       if(presence.get(member.id)!==member)return;
       if(message.type==='lesson-retry'&&message.id===activityPresentationId&&Date.now()-(member.lastLessonRetry||0)>2000){member.lastLessonRetry=Date.now();sendActivityLesson(member)}
       if(message.type==='where'){member.activity=cleanActivity(message.activity);roster()}
       // Which sols.tools tab this boy is looking at (Student Screens shows that tab on his tile): visible and focused = looking now.
-      if(message.type==='tab-state'){member.lookAt=message.visible===true?(message.focused===true?Date.now():(member.lookAt||1)):0;noteTabLook(member,message);return}
+      if(message.type==='tab-state'){member.lookAt=message.visible===true?(message.focused===true?Date.now():(member.lookAt||1)):0;noteTabLook(member,message);window.ClassPointerBoards?.looked?.();return}
+      // He is opening another page (his connection is about to end): his tile says so instead of "Reconnecting".
+      if(message.type==='leaving'){member.leavingAt=Date.now();window.ClassPointerTeacherTabs?.pushRoster(true);return}
       if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
       if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
       // Live Screens: the boy's page streams its own changes while the teacher has the Student Screens grid open.
@@ -412,8 +437,8 @@ function receiveStudent(connection){
       if(message.type==='present-request'||message.type==='present-cancel')return;
       if(message.type==='present-need'){window.ClassPointerPresent?.fromStudent(member,message);return}
       if(message.type==='mirror-data'||message.type==='mirror-ptr'||message.type==='mirror-menu'){try{window.ClassPointerPresent?.relay(member,message)}catch{}try{window.ClassPointerWatchers?.relay(member,message)}catch{}window.ClassPointerLiveMirror?.fromStudent(member,message);return}
-      // Interactive: a tap from the boy holding control (interactive-mode.js checks that it is his turn), or a request to resend the picture.
-      if(message.type==='ia-tap'||message.type==='ia-resync'||message.type==='ia-page'||message.type==='ia-shown'){window.ClassPointerInteractive?.fromStudent(member,message);return}
+      // Interactive: a tap, typing or a scroll from the boy holding control (interactive-mode.js checks that it is his turn), or a request to resend the picture.
+      if(message.type==='ia-tap'||message.type==='ia-text'||message.type==='ia-key'||message.type==='ia-wheel'||message.type==='ia-resync'||message.type==='ia-page'||message.type==='ia-shown'){window.ClassPointerInteractive?.fromStudent(member,message);return}
       if(typeof message.type==='string'&&message.type.startsWith('board-')){window.ClassPointerBoards?.fromStudent(member,message);return}
       // The same authenticated, permission-checked drawing pipeline serves embedded students.
       if(!['point','pointer-hide','highlight','edit-highlights'].includes(message.type))return;
@@ -442,7 +467,7 @@ function receiveStudent(connection){
     }
     if(!member||(member.presence?presence.get(member.id):members.get(member.id))!==member)return;
     if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
-    if((message.type==='ia-tap'||message.type==='ia-resync'||message.type==='ia-page'||message.type==='ia-shown')&&member.admitted){window.ClassPointerInteractive?.fromStudent(member,message);return}
+    if((message.type==='ia-tap'||message.type==='ia-text'||message.type==='ia-key'||message.type==='ia-wheel'||message.type==='ia-resync'||message.type==='ia-page'||message.type==='ia-shown')&&member.admitted){window.ClassPointerInteractive?.fromStudent(member,message);return}
     if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
     if(typeof message.type==='string'&&message.type.startsWith('board-')){if(member.admitted)window.ClassPointerBoards?.fromStudent(member,message);return}
     if(message.type==='highlight'&&live()&&selected(member)&&message.stroke?.tool!=='picture'&&writingAllowed(message.stroke?.tool,member)){if(!zoneAllows(member,message.stroke)){send(member.connection,{type:'lesson-zone-denied'});return}if(highlightStore.add(member.id,message.stroke))publishHighlights();else send(member.connection,{type:'highlight-error'});return}
@@ -480,7 +505,8 @@ function noteTabLook(member,message){
   const since=v=>Number.isFinite(v)&&v>=0?Date.now()-Math.min(v,86400000):0,ago=since(message.ago),visible=message.visible===true,was=member.tabVisible;
   if(visible&&ago){member.lookAt=ago;member.lookExact=true}
   member.lookedAt=visible?Date.now():(since(message.left)||(was===true?Date.now():member.lookedAt||0));
-  member.tabVisible=visible;
+  member.tabVisible=visible;member.closed=message.closed===true;
+  member.recOff=message.rec===false?member.recOff||Date.now():0;   // his page says it is not sending its picture: his tile must not look live
   if(was!==visible||visible&&message.focused===true&&member.tabFocused!==true)window.ClassPointerTeacherTabs?.pushRoster();
   member.tabFocused=message.focused===true;
 }
@@ -492,7 +518,7 @@ function admitPresence(connection,verified,activity,parts){
   // the others), and the Students panel still lists him once.
   if(Array.from(presence.values()).filter(entry=>entry.studentId===studentId).length>=6||presence.size>=120){send(connection,{type:'full'});setTimeout(()=>connection.close(),300);return null}
   const entry={id:'presence:'+connection.peer,presence:true,admitted:true,studentId,name,activity:cleanActivity(activity),connection,connectedAt:Date.now(),parts:parts===true};
-  applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);try{window.B3UsageLog?.join(studentId)}catch{}send(connection,{type:'present'});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
+  applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);try{window.B3UsageLog?.join(studentId)}catch{}send(connection,{type:'present',mirrorParts:!!window.ClassPointerLiveMirror?.join});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
   sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);window.ClassPointerPresent?.joined();roster();
   return entry;
 }
@@ -591,7 +617,7 @@ async function startClass(){
   clearError();status('Opening your classroom automatically…');
   // Another tab of this teacher already runs the lesson for this class: this tab is a Student Screens window for it
   // (it must NOT open a second lesson, which would take the first one over and drop the boys). See teacher-tabs.js.
-  if(window.ClassPointerTeacherTabs&&await window.ClassPointerTeacherTabs.probe()){openingClass=false;startButton.hidden=true;window.ClassPointerTeacherTabs.becomeCompanion();return}
+  if(window.ClassPointerTeacherTabs&&await window.ClassPointerTeacherTabs.probe()){openingClass=false;startButton.hidden=true;if(new URL(location.href).searchParams.get('view')==='screens')openStudentScreensTab();window.ClassPointerTeacherTabs.becomeCompanion();return}
   try{
     // Wait for Firebase to delete the old room before creating another one.
     await endPromise;
@@ -629,7 +655,11 @@ async function startClass(){
 function openStudentScreensTab(tries=0){
   // The Student Screens button turns on a moment after the lesson starts, so keep trying until the tab is really selected.
   const tab=document.querySelector('.cp-workspace-tab[data-workspace="screens"]');
-  if(tab&&started){tab.click();if(tab.getAttribute('aria-selected')==='true')return}
+  if(tab&&(started||window.ClassPointerTeacherTabs?.isCompanion?.())){
+    // Really open, not only marked: after a lesson ended here the button still looks selected, with nothing open behind it.
+    const open=window.ClassPointerBoards?.workspace;
+    tab.click();if(tab.getAttribute('aria-selected')==='true'&&(!open||open()==='screens'))return;
+  }
   if(tries<120)setTimeout(()=>openStudentScreensTab(tries+1),250);
 }
 async function requestEveryoneToShare(){
@@ -1032,7 +1062,7 @@ window.ClassPointerBridge={isTeacher,send,fail,setNavigation,
   ownerName:owner=>owner==='teacher'?'Teacher':state.members.find(m=>m.id===owner)?.name||'Student',
   sendTeacher:message=>{if(!teacherConnection?.open)return false;send(teacherConnection,message);return teacherConnection?.open===true},started:()=>started||window.ClassPointerTeacherTabs?.isCompanion?.()===true,
   // Student → teacher screen (Student boards, Screens mode). One-way: the teacher answers without sending video back.
-  callTeacher:stream=>!isTeacher&&peer&&teacherConnection?.open?peer.call(room,stream,{metadata:{kind:'student-screen'}}):null,clearError,status,live,allowed,writingAllowed,selectsPieces:()=>!isTeacher&&toolAllowed('select'),submitStroke,redraw:drawPointers,members:()=>members,presence:()=>presence,sharing:()=>state.sharing,stopSharing,
+  callTeacher:stream=>!isTeacher&&peer&&teacherConnection?.open?peer.call(room,stream,{metadata:{kind:'student-screen'}}):null,clearError,status,live,allowed,writingAllowed,selectsPieces:()=>!isTeacher&&toolAllowed('select'),submitStroke,redraw:drawPointers,members:()=>members,presence:()=>presence,sharing:()=>state.sharing,stopSharing,lessonReachesStudents,showLessonLarge,
   navigating:()=>navigating,
   refreshActivityMarks(){for(const entry of presence.values())if(entry.admitted)send(entry.connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members})},
   highlights:()=>highlightStore.strokes,
@@ -1087,12 +1117,23 @@ window.addEventListener('pagehide',()=>{if(isTeacher)endClass();else leaveClass(
 // A student whose tab or computer vanished without saying goodbye stops pinging (every 4 seconds). The browser can take
 // a long time to notice the dead link, so the teacher drops anyone silent for a minute (a student still there reconnects by himself).
 const SILENT_MS=60000;
+// A Student Screens window (teacher-tabs.js) never drops anybody: its boys are copies of the teaching tab's list, and that tab decides. It used to
+// drop every boy for good after a minute in the background, and his tile stayed "Reconnecting…" until the teacher refreshed (17 Dec 2026).
+let linkDownSweeps=0;
+// The link to the connection service, looked at every 5 s and not only when the teacher comes back to this tab: while it is down, a boy who
+// changes page cannot get in. Two looks in a row, so a reconnect that is under way is left alone.
+function checkTeacherLink(){
+  const sock=peer&&peer.socket&&peer.socket._socket,down=started&&!!peer&&!peer.destroyed&&(peer.disconnected||!!sock&&sock.readyState>1);
+  linkDownSweeps=down?linkDownSweeps+1:0;
+  if(linkDownSweeps>=2){linkDownSweeps=0;teacherReconnectNow(false)}
+}
 if(isTeacher&&typeof setInterval==='function')setInterval(()=>{
+  if(window.ClassPointerTeacherTabs?.isCompanion?.())return;
   const now=Date.now();
   // This timer runs every 5 s. A much longer gap means this whole page was asleep (laptop lid, frozen tab): wake up properly
   // first, so the boys are not dropped for the silence that happened while the teacher was away.
   if(now-lastSweepAt>12000)teacherWoke();
-  lastSweepAt=now;
+  lastSweepAt=now;checkTeacherLink();
   for(const m of Array.from(presence.values()))if(m.lastPing&&now-m.lastPing>SILENT_MS){sweepDrops++;try{m.connection.close()}catch{}dropPresence(m)}
   for(const m of Array.from(members.values()))if(m.lastPing&&now-m.lastPing>SILENT_MS){sweepDrops++;try{m.connection.close()}catch{}removeMember(m)}
 },5000);

@@ -16,31 +16,54 @@ body{display:flex;flex-direction:column}
 .bar button{white-space:nowrap;flex:none;min-height:40px;padding:0 16px;border:0;border-radius:10px;background:#fff;color:#172033;font:800 15px system-ui;cursor:pointer}
 .bar .name{font-size:18px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar .note{margin-left:auto;font-size:12px;color:#aebbd0;white-space:nowrap}
-main{flex:1;min-height:0;position:relative}
+.room{flex:1;min-height:0;display:flex}
+main{flex:1;min-width:0;min-height:0;position:relative}
+.bar .chip{flex:none;padding:4px 12px;border-radius:999px;background:#fef3c7;color:#172033;font-size:18px;font-weight:900;white-space:nowrap}
+.bar .chip[hidden],.bar button[hidden]{display:none}
 main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .msg{max-width:520px;margin:12vh auto;padding:18px 20px;border-radius:14px;background:#fff;border:1px solid #cbd5e1;text-align:center;font-size:17px}
+.wait{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:#f1f5f9;font-size:20px;font-weight:700;text-align:center;color:#334155}
+.wait[hidden]{display:none}
+.wait i{width:34px;height:34px;border:4px solid #cbd5e1;border-top-color:#2359a8;border-radius:50%;animation:wait-spin .8s linear infinite}
+.wait button{padding:12px 26px;border:0;border-radius:12px;background:#2359a8;color:#fff;font:700 18px system-ui;cursor:pointer}
+.wait button[hidden]{display:none}
+@keyframes wait-spin{to{transform:rotate(360deg)}}
 @media(max-width:560px){.bar .note{display:none}}
+@media(max-width:760px){.room{flex-direction:column}}
 </style>
+<link rel="stylesheet" href="../shared/live-leaderboard.css?v=20261222-live1">
 </head>
 <body>
+<script>window.B3SlowLoad&&B3SlowLoad.show();</script>
 <header class="bar">
-  <button id="back" type="button">← Back</button>
+  <span data-b3-nav></span>
   <span id="icon" aria-hidden="true"></span>
   <span class="name" id="title">Class Activity</span>
   <span class="note">This activity runs in a locked box inside Shluchim Online School</span>
+  <span class="chip" id="myScore" hidden></span>
+  <button id="compete" type="button" hidden>🏆 Competition</button>
 </header>
-<main id="stage"><p class="msg" id="msg">Opening…</p></main>
-<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<div class="room">
+  <main id="stage"><p class="msg" id="msg">Opening…</p><div class="wait" id="wait" role="status" hidden data-overlap-ok="the loading screen; the activity behind it is not shown yet"><i aria-hidden="true"></i><span id="waitText"></span><button id="waitAgain" type="button" hidden>Try again</button></div><div class="ls-hold" id="hold" hidden data-overlap-ok="the waiting screen; the activity behind it is hidden"></div></main>
+  <aside class="ls-panel" id="live" aria-label="Competition" hidden></aside>
+</div>
+<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../firebase-config.js"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="../student-class.js?v=20261007-tab-login"></script>
 <script src="../guest-mode.js?v=20261011-guest"></script>
-<script src="../game-gate.js?v=20261217-signin3" data-game-id="class-activities" data-back-href="index.html"></script>
+<script src="../game-gate.js?v=20261222-demo1" data-game-id="class-activities" data-back-href="index.html"></script>
 <script src="../teacher-addons-core.js?v=20261118-step2"></script>
-<script src="common.js?v=20261203-activities5"></script>
+<script src="common.js?v=20261223-reports1"></script>
 <script src="progress.js?v=20261208-progress1"></script>
+<script src="use.js?v=20261223-reports1"></script>
+<script src="../shared/natural-voice.js?v=20261223-voice1"></script>
+<script src="voice.js?v=20261223-voice1"></script>
+<script src="../class-stop-all.js?v=20261215-stop1"></script>
+<script src="../shared/live-scores.js?v=20261223-keep1"></script>
+<script src="../shared/live-leaderboard.js?v=20261223-race1"></script>
 <script>
 (function () {
   'use strict';
@@ -48,27 +71,62 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   var params = new URLSearchParams(location.search);
   var $ = function (id) { return document.getElementById(id); };
   var teacherClass = params.get('class') || '';
-  function message(text) { $('msg').textContent = text; $('msg').hidden = false; }
+  function message(text) { waiting(''); $('msg').textContent = text; $('msg').hidden = false; }
+  // "Loading…" over the activity while its file downloads (it can be several MB: on slow internet the box used to stay white), and over it
+  // when the connection drops. Try again opens this page again, which asks for a new pass.
+  var waitTimers = [];
+  function waiting(text, button) {
+    waitTimers.splice(0).forEach(clearTimeout);
+    $('wait').hidden = !text; $('waitText').textContent = text || ''; $('waitAgain').hidden = !button;
+  }
+  $('waitAgain').addEventListener('click', function () { location.reload(); });
+  function waitForFrame(frame) {
+    waiting('Loading…');
+    waitTimers.push(setTimeout(function () { $('waitText').textContent = 'Loading… Your internet is slow, please wait.'; }, 6000));
+    waitTimers.push(setTimeout(function () { $('waitText').textContent = 'Still loading… This is a big activity and your internet is slow.'; $('waitAgain').hidden = false; }, 45000));
+    frame.addEventListener('load', function () { waiting(''); arrived(0); }, { once: true });
+  }
+  // The browser also says "loaded" when the download failed, and then the box is only white. So ask the server once: no answer = the
+  // internet is down, so cover it, and as soon as the server answers open the page again by itself (at most twice in ten minutes).
+  function arrived(failed) {
+    var body = { action: 'check', id: id };
+    if (teacherClass) body.classId = teacherClass;
+    api.call(body).then(function () { return true; }, function (e) { return !!(e && e.status >= 400 && e.status < 500); }).then(function (answered) {
+      if (!answered) { waiting('Loading… Your internet is not answering. It keeps trying by itself.', true); setTimeout(function () { arrived(failed + 1); }, 3000); return; }
+      if (!failed) return;
+      waiting('');
+      if (window.B3SlowLoad && window.B3SlowLoad.retry) window.B3SlowLoad.retry();
+    });
+  }
   var progress = null; // the save channel for the open activity (see progress.js)
-  $('back').addEventListener('click', function () {
-    var go = function () { location.href = teacherClass ? 'teacher.html' : 'index.html'; };
-    // Write the boy's last change before leaving, but never keep him waiting more than a moment.
-    if (progress) Promise.race([progress.flush(), new Promise(function (r) { setTimeout(r, 1500); })]).then(go, go); else go();
-  });
+  var use = null; // his time on this activity, and whether he finished (see use.js); a boy only
+  var voice = null; // the natural voice for what the activity reads aloud (see voice.js)
+  // ← Back and 🏠 Home (back-nav.js): write the boy's last change first, but never keep him waiting more than a moment.
+  window.B3BeforeLeave = function () { return Promise.all([progress && progress.flush(), use && use.flush()]); };
   if (!core || !api) { message('This page could not start. Please go back and try again.'); return; }
   var id = params.get('id') || '';
   if (!core.validId(id)) { message('This activity could not be opened. Please go back and choose it again.'); return; }
 
   // While the activity is open this page asks the server every few seconds (and when the tab is shown again) whether it must
   // close: hidden, deleted, switched off, class or site locked, or this student no longer in the class. If so the frame is
-  // removed at once. A definite "no" (the server answered) closes it; a lost connection closes it only after several tries.
+  // removed at once. A definite "no" (the server answered) closes it; a lost connection covers it after several tries, until an answer comes.
   var CHECK_MS = 4000, MAX_LOST = 5;
   function watchOpen(frame) {
-    var lost = 0, timer = null, closed = false;
+    var lost = 0, timer = null, closed = false, covered = false;
+    // After several lost tries the activity is covered (nothing can be used without an answer), but it stays in the page: when the
+    // connection comes back he goes on where he was, with his points, instead of being thrown out.
+    function cover(on) {
+      if (covered === on) return; covered = on;
+      if (on) { frame.setAttribute('inert', ''); waiting('Connection lost. Trying to reconnect…', true); try { frame.blur(); } catch (e) { /* fine */ } }
+      else { frame.removeAttribute('inert'); waiting(''); }
+    }
     function close(text) {
       if (closed) return; closed = true;
       clearTimeout(timer);
       if (progress) { progress.detach(); progress = null; }
+      if (use) { use.detach(); use = null; }
+      stopLive();
+      if (voice) { voice.detach(); voice = null; }
       if (frame.parentNode) frame.parentNode.removeChild(frame);
       frame.removeAttribute('src');
       message(text);
@@ -80,11 +138,12 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
       if (teacherClass) chk.classId = teacherClass;
       api.call(chk).then(function (d) {
         lost = 0;
-        if (d && d.open === false) close('Your teacher closed this activity');
+        if (d && d.open === false) { close('Your teacher closed this activity'); return; }
+        cover(false);
       }).catch(function (e) {
         if (e && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) { close('Your teacher closed this activity'); return; }
         lost += 1;
-        if (lost >= MAX_LOST) close('This activity was closed because the connection was lost. Go back and open it again.');
+        if (lost >= MAX_LOST) cover(true);
       }).then(function () { if (!closed) timer = setTimeout(check, CHECK_MS); });
     }
     timer = setTimeout(check, CHECK_MS);
@@ -118,6 +177,64 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     });
   }
 
+  // Live competition (shared/live-scores.js): the teacher starts, stops and resets; each boy's points go to the class's leaderboard.
+  // A teacher gets the 🏆 button; a boy sees nothing until his teacher opens a competition. If any of it fails the activity works as before.
+  var live = null, liveOffs = [], gone = false;
+  function stopLive() {
+    gone = true;
+    liveOffs.splice(0).forEach(function (off) { try { off(); } catch (e) { /* already gone */ } });
+    live = null;
+    ['live', 'hold', 'myScore', 'compete'].forEach(function (k) { $(k).hidden = true; });
+  }
+  function startLive(frame) {
+    var L = window.B3LiveScores, V = window.B3LiveLeaderboard, ws = window.B3_WORKSPACE_ID || 'b3-2026', offset = 0;
+    if (!L || !V) return;
+    function now() { return Date.now() + offset; }
+    // The activity may say it is ready before we know who is signed in, so its messages are heard from the start.
+    var usesScores = false, waited = false, latest = null, redraw = function () {};
+    var link = L.attach({ frame: frame, win: window, role: teacherClass ? 'teacher' : 'student',
+      onReady: function () { usesScores = true; redraw(); },
+      onScore: function (op, points) { if (live && live.score) live.score(op, points); } });
+    liveOffs.push(link.detach);
+    api.waitForUser().then(function (user) { return user ? user.getIdTokenResult() : null; }).then(function (t) {
+      var c = t && t.claims || {}, boy = c.b3StudentRole === 'student' && c.b3ClassId && c.b3StudentId;
+      if (gone || !t || (!boy && !teacherClass)) return;
+      var db = firebase.database(), off = db.ref('.info/serverTimeOffset'), fn = function (s) { offset = Number(s.val()) || 0; };
+      off.on('value', fn); liveOffs.push(function () { off.off('value', fn); });
+      if (boy) {
+        var page = V.studentView({ hold: $('hold'), chip: $('myScore'), aside: $('live'), frame: frame });
+        live = L.student({ me: c.b3StudentId, now: now, store: L.store(firebase, ws, c.b3ClassId, id, c.b3StudentId), onView: function (v) { page.render(v); link.tell(v); } });
+        liveOffs.push(live.stop);
+        return;
+      }
+      var panel = V.teacherPanel($('live'), ''), button = $('compete');
+      redraw = function () {
+        if (!latest) return;
+        var on = latest.phase !== 'off';
+        button.hidden = on; button.disabled = latest.busy;
+        button.title = latest.error || 'Start a live competition with a leaderboard';
+        $('live').hidden = !on;
+        panel.render(latest, usesScores || !waited ? undefined : false);
+      };
+      // Before a board is cleared the server keeps its scores for Class Reports.
+      var boards = L.store(firebase, ws, teacherClass, id);
+      boards.keep = function () { return api.call({ action: 'keepGame', id: id, classId: teacherClass }); };
+      live = L.teacher({ now: now, store: boards, onView: function (v) {
+        var failed = v.error && v.phase === 'off' && !(latest && latest.error);
+        latest = v; redraw(); link.tell(v);
+        if (failed) alert('The competition could not be opened. Please try again.');
+      } });
+      panel.use(live); redraw();
+      liveOffs.push(live.end);
+      button.addEventListener('click', function () { if (live) live.open(); });
+      var timer = setTimeout(function () { waited = true; redraw(); }, 5000);
+      liveOffs.push(function () { clearTimeout(timer); });
+      db.ref('b3Games/workspaces/' + ws + '/classes/' + teacherClass + '/name').once('value').then(function (s) { var n = document.querySelector('#live .ls-class'); if (n) n.textContent = String(s.val() || ''); }).catch(function () { /* no name shown */ });
+      if (window.B3StopAll) liveOffs.push(window.B3StopAll.watch(db, ws, teacherClass, function () { if (live) live.close(); }));
+    }).catch(function (e) { try { console.warn('[Class Activities] Live competition is not available: ' + (e && e.message || e)); } catch (x) { /* no console */ } });
+  }
+  window.addEventListener('pagehide', function () { if (live && live.flush) live.flush(); });
+
   var body = { action: 'open', id: id };
   if (teacherClass) body.classId = teacherClass; // a teacher's preview names the class; a student's class comes from the sign-in
   api.call(body).then(function (data) {
@@ -135,15 +252,19 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     frame.setAttribute('referrerpolicy', 'no-referrer');
     frame.setAttribute('allow', '');
     frame.setAttribute('title', $('title').textContent);
+    waitForFrame(frame);
     frame.src = u.href;
     $('msg').hidden = true;
     $('stage').appendChild(frame);
+    if (window.ClassActivitiesVoice && window.SolsVoice) voice = window.ClassActivitiesVoice.attach({ frame: frame, win: window, voice: window.SolsVoice });
     progress = attachProgress(frame);
+    if (!teacherClass && window.ClassActivitiesUse) use = window.ClassActivitiesUse.attach({ frame: frame, win: window, send: function (u) { return api.call({ action: 'use', id: id, secs: u.secs, done: u.done === true }, true); } });
+    startLive(frame);
     watchOpen(frame);
   }).catch(function (e) { message(e.message || 'This activity could not be opened.'); });
 })();
 </script>
-<script defer src="../student-lock.js?v=20261215-three1" data-feature="class-activities"></script>
+<script defer src="../student-lock.js?v=20261220-ol6" data-feature="class-activities"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
 </body>
 </html>

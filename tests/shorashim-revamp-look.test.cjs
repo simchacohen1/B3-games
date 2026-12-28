@@ -15,7 +15,7 @@ test('the boy page loads look.css and wears body.boy; the teacher and picture pa
 
 test('every rule in look.css is scoped to body.boy, so nothing else changes', () => {
   const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = stripped.split('}').map(s => s.trim()).filter(Boolean).map(s => s.replace(/^@media[^{]*\{/, '').trim()).filter(Boolean);
+  const rules = stripped.split('}').map(s => s.trim()).filter(Boolean).map(s => s.replace(/^(@(media|container)[^{]*\{\s*)+/, '').trim()).filter(Boolean);
   for (const r of rules) { const sel = r.split('{')[0].trim(); if (!sel) continue; for (const part of sel.split(',')) assert.ok(/^(html\.b3-chanukah )?body\.boy/.test(part.trim()), 'unscoped selector: ' + part.trim()); }
 });
 
@@ -31,8 +31,9 @@ test('stars and streak show in the top bar, filled in by the same hud() that fil
   assert.match(app, /\$\('topStreak'\)\.textContent = '🔥 ' \+ st\.streak/);
 });
 
-test('no listening or saying-aloud screens came in with the look', () => {
-  for (const [name, txt] of [['index.html', html], ['look.css', css]]) assert.ok(!/listening|pronunc|microphone|say the word|say it out loud|waveform/i.test(txt), name + ' mentions listening/speaking');
+test('no listening or microphone screens; the one saying-aloud line is the new word screen the owner asked for (2026-12-23)', () => {
+  assert.equal((html.match(/say the word/gi) || []).length, 1); assert.match(html, /id="meet3">Say the word and its translation out loud <b>3 times<\/b>\./);
+  for (const [name, txt] of [['index.html', html], ['look.css', css]]) assert.ok(!/listening|pronunc|microphone|say it out loud|waveform/i.test(txt), name + ' mentions listening/speaking');
 });
 
 test('Hebrew in the boy page always has nekudos', () => {

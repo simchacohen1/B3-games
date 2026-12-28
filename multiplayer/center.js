@@ -106,7 +106,14 @@
       boysBtn.addEventListener("click", function () { openChooser(); });
       var settingsBtn = document.createElement("button");
       settingsBtn.id = "mcSettingsBtn"; settingsBtn.type = "button"; settingsBtn.className = "btn"; settingsBtn.textContent = "\u2699 Settings";
-      topBar.append(boysBtn, lockStatus, settingsBtn);
+      // While the new lock is on, the boys follow only "What's open, when" (one-lock.html): then this bar says what is open now, with one
+      // link to change it, instead of the old lock button and its count, which would say something else (shared/one-lock-door.js).
+      var openLine = document.createElement("p"), openText = document.createElement("span"), openChange = document.createElement("a");
+      openLine.id = "mcOpenNow"; openLine.hidden = true; openText.id = "mcOpenNowText"; openText.setAttribute("role", "status");
+      var openTitle = document.createElement("b"); openTitle.textContent = "Open now: ";
+      openChange.id = "mcOpenNowChange"; openChange.textContent = "Change"; openChange.title = "\uD83D\uDD12 What's open, when"; openChange.href = "../one-lock.html?class=" + encodeURIComponent(cid);
+      openLine.append(openTitle, openText, openChange);
+      topBar.append(openLine, boysBtn, lockStatus, settingsBtn);
       var headerEl = document.querySelector("main > header");
       if (headerEl) headerEl.after(topBar); else document.querySelector("main").prepend(topBar);
       // Settings: a side panel holding Game points and Linked classes.
@@ -142,7 +149,7 @@
         document.documentElement.classList.add("boys-panel-page");
       } else document.body.appendChild(dialog);
       var itemOpen = function (id) { return policy.evaluate(state, id, schoolNow()).open; };
-      var ICONS = { "chazara": "🔁", "class-gallery": "🖼️", "class-pointer": "👆", "daily-checklist": "✅", "halacha": "📔", "mishnayos-practice": "📚", "posuk-practice-scroll": "📖", "sefer-hamitzvos": "⚖️", "student-rewards": "🏆", "class-activities": "🎯", "my-island": "🏝️", "game-show": "🎤", "shorashim": "🌱", "yiddish": "🔤", "gematria": "🔢", "weekly-quiz": "📝", "rashi-letters": "אב", "connect-four": "🔴", "tic-tac-toe": "❌", "memory-match": "🃏", "checkers": "♟️", "reversi": "⚫", "bingo": "🎱", "math-race": "➕", "set": "🔷", "ludo": "🎲", "dominoes": "🁣", "go-fish": "🐟", "uno-style": "🂡", "tag": "🏃", "manhunt": "🔍" };
+      var ICONS = { "chazara": "🔁", "class-gallery": "🖼️", "class-pointer": "👆", "daily-checklist": "✅", "halacha": "📔", "mishnayos-practice": "📚", "posuk-practice-scroll": "📖", "sefer-hamitzvos": "⚖️", "student-rewards": "🏆", "class-activities": "🎯", "my-island": "🏝️", "game-show": "🎤", "shorashim": "🌱", "sols-shoroshim": "🗓️", "yiddish": "🔤", "gematria": "🔢", "weekly-quiz": "📝", "rashi-letters": "אב", "connect-four": "🔴", "tic-tac-toe": "❌", "memory-match": "🃏", "checkers": "♟️", "reversi": "⚫", "bingo": "🎱", "math-race": "➕", "set": "🔷", "ludo": "🎲", "dominoes": "🁣", "go-fish": "🐟", "uno-style": "🂡", "tag": "🏃", "manhunt": "🔍" };
       var IMG = ["class-pointer","game-show","posuk-practice-scroll","mishnayos-practice","rashi-letters","shorashim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","daily-checklist","student-rewards","weekly-quiz","class-gallery","chayus-meter","davening","homework","chavrusa","word-bank","work-timer","class-activities","my-island"];
       var itemIcon = function (item) { return item.lab ? (item.icon || "🧪") : ICONS[item.id] || (item.id.indexOf("dreidel") === 0 ? "🪀" : "🎮"); };
       var sectionColors = { tool: "#2f80ed", learning: "#8b5cf6", recess: "#22a447", lab: "#7c3aed" };
@@ -415,7 +422,26 @@
         lockStatus.textContent = text;
         lockStatus.style.color = openIds.length ? "#166534" : "#991b1b";
       };
+      // Which of the two shows. The old panel waits for this answer too, so it is never drawn for a moment while the new lock is on.
+      var lockDoor = window.B3OneLockDoor && window.B3OneLockClient ? window.B3OneLockDoor.create({ token: function () { var u = window.firebase && firebase.auth && firebase.auth().currentUser; return u ? u.getIdToken() : ""; }, onChange: function () { paintDoor(); } }) : null;
+      var doorNow = lockDoor ? "checking" : "off", heldAnswers = [], leaving = false;
+      var paintDoor = function () {
+        if (!lockDoor || leaving) return;
+        var embedMode = new URLSearchParams(location.search).get("embed") === "boys-panel";
+        doorNow = lockDoor.mode(cid);
+        if (doorNow === "on" && (embedMode || pageMode)) {
+          leaving = true;
+          if (embedMode) try { parent.postMessage({ type: "ftt-boys-panel-ready" }, location.origin); } catch (e) {}
+          location.replace("../one-lock.html?class=" + encodeURIComponent(cid) + (embedMode ? "&embed=1" : "")); return;
+        }
+        boysBtn.hidden = lockStatus.hidden = doorNow !== "off"; openLine.hidden = doorNow === "off";
+        if (doorNow === "off") { heldAnswers.splice(0).forEach(panelAnswer); return; }
+        var now = lockDoor.state();
+        openText.textContent = doorNow === "checking" ? "Checking…" : now && now.ready && window.B3OpenNowLine ? window.B3OpenNowLine.words(now, policy) : "Could not check. Trying again…";
+        if (doorNow === "on") { if (dialog.open) dialog.close(); if (window.B3Loading) B3Loading.release("panel"); }
+      };
       var panelAnswer = function (leaf) {
+        if (doorNow !== "off") { heldAnswers.push(leaf); return; }
         if (panelAnswered[leaf]) return; panelAnswered[leaf] = true;
         if (panelDataReady()) {
           applyTeacherLockUI(); if (panelShown()) drawChooser(); if (window.B3Loading) B3Loading.release("panel");
@@ -437,6 +463,7 @@
       setTimeout(function () { ["gamesLocked", "itemAccess", "school", "schoolTools"].forEach(panelAnswer); }, 8000);
       setInterval(applyTeacherLockUI, 1000);
       applyTeacherLockUI();
+      paintDoor();
       // Embedded in the teacher quick bar's pop-up (?embed=boys-panel): show only this panel, and tell the page when it closes.
       if (new URLSearchParams(location.search).get("embed") === "boys-panel") {
         document.documentElement.classList.add("boys-panel-embed");
@@ -689,7 +716,20 @@
   // Closed items are hidden from the boys (arcade-open-policy.js). Until the state has loaded nothing is shown (unreadable = closed).
   // itemUsage = the seconds this boy has played each game today; a game whose daily minutes he has used up is hidden from him too.
   var itemState = {}, itemUsage = {}, itemStateLoaded = false, lastOpenKeys = "";
+  // The one lock (docs/ONE-LOCK-PLAN.md, step 6): once the owner's switch is on, the server's answer for this boy decides (the gate
+  // or the page lock keeps it), and daily minutes still count. Switch off: the old rules below.
+  var oneLockNow = function () {
+    var g = window.B3GameGate, l = window.B3StudentLock;
+    return (g && g.oneLock && g.oneLock()) || (l && l.oneLock && l.oneLock()) || null;
+  };
+  window.addEventListener("b3:one-lock", function () { if (!isTeacherView()) redrawForItemState(); });
   var itemIsOpen = function (key) {
+    var one = oneLockNow();
+    if (one && window.B3OneLockClient) {
+      if (!window.B3OneLockClient.isOpen(one, key)) return false;
+      var left = window.B3ArcadeOpen && itemStateLoaded ? window.B3ArcadeOpen.timeLeftSeconds(itemState, key, sessionId, itemUsage[key] || 0, schoolNow()) : null;
+      return left !== 0;
+    }
     // "Allow now": while the class is locked, only the games the teacher let through are shown (the gate tells us which).
     var allow = window.B3LockAllow;
     if (allow && allow.locked) return allow.ids.indexOf(key) > -1;
@@ -721,6 +761,7 @@
     document.querySelectorAll(".game-launch").forEach(function (btn) { btn.disabled = !readyToPlay || gamesAreLocked || panelLocked; });
   }
   var categoriesEl = document.getElementById("gameCategories");
+  var WIDE_CATEGORY_MIN = 5;   // more games than this: the category spans both columns
   var gameResultsSummary = document.getElementById("gameResultsSummary");
   function drawGameCard(game) {
     var category = GAME_CATEGORIES[game.key];
@@ -758,7 +799,10 @@
     CATEGORIES.filter(function (category) { return category.key !== "all"; }).forEach(function (category) {
       var games = GAMES.filter(function (game) { return GAME_CATEGORIES[game.key] === category.key && gameVisible(game); });
       if (!games.length) return;
-      var group = make("section", "category-group category-" + category.key);
+      // A big category (the 10 Dreidel games) takes the full width, more games to a row. In one column of two it grew
+      // thousands of pixels tall and stretched the box beside it into a huge empty white panel: B3 ET, 18 Dec 2026,
+      // "when we scroll down the games the screen turns white".
+      var group = make("section", "category-group category-" + category.key + (games.length > WIDE_CATEGORY_MIN ? " category-wide" : ""));
       var heading = make("h3", "category-heading");
       var gameGrid = make("div", "category-game-grid");
       var groupId = "category-games-" + category.key;

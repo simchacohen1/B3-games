@@ -8,15 +8,15 @@
 <link rel="stylesheet" href="style.css?v=20261211-limits">
 </head>
 <body>
-<header class="top"><a href="../index.html" id="home">← Home</a><h1 id="title">🧪 Lab</h1><span class="lab-name" id="labName" hidden></span><a href="manage.html" id="manage" hidden>⚙ Manage my lab</a></header>
+<header class="top"><span data-b3-nav></span><h1 id="title">🧪 Lab</h1><span class="lab-name" id="labName" hidden></span><a href="manage.html" id="manage" hidden>⚙ Manage my lab</a></header>
 <main>
   <p class="note" id="intro">Tools your teacher made for your class. Tap one to open it.</p>
   <p class="msg" id="msg">Loading…</p>
   <div class="cards" id="cards" hidden></div>
 </main>
-<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../firebase-config.js"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="../student-class.js?v=20261007-tab-login"></script>
@@ -44,8 +44,6 @@
       $('title').textContent = '🧪 ' + (data.teacher ? data.teacher + '’s lab' : 'Lab');
       document.title = $('title').textContent.replace('🧪 ', '') + ' · SOLS';
       if (data.role === 'teacher') {
-        $('home').href = '../teacher-home.html';
-        $('home').textContent = '← Teacher Home';
         $('manage').hidden = !data.mine;
         $('intro').textContent = data.mine ? 'Your tools. Boys see a tool only in the classes you chose, and only after you open it in 🔒 What can the boys use?' : 'Tools from this lab for your classes. Open them for the boys in 🔒 What can the boys use?';
       }
@@ -81,7 +79,7 @@
   }).catch(function () {}); }, 20000);
 })();
 </script>
-<script defer src="../student-lock.js?v=20261215-three1" data-feature="class-activities"></script>
+<script defer src="../student-lock.js?v=20261220-ol6" data-feature="class-activities"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
 </body>
 </html>

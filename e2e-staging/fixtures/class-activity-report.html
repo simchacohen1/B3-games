@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Report sample</title></head>
+<body style="font-family:sans-serif;padding:20px">
+<h1>Report sample</h1><p id="q"></p>
+<button id="right" type="button">Right answer</button> <button id="wrong" type="button">Wrong answer</button>
+<p id="status">starting</p>
+<script>
+// Saves every answer with its question, tells the site when all three are done, and gives points in a competition.
+var QS = [['What is 2 + 3?', '5'], ['Who built the teivah?', 'Noach'], ['How many days in a week?', '7']], answers = [], loaded = false;
+function show() { document.getElementById('q').textContent = answers.length < QS.length ? QS[answers.length][0] : 'All done'; document.getElementById('status').textContent = 'Answered: ' + answers.length; }
+window.addEventListener('message', function (e) { if (!e.data || e.data.type !== 'sols-load') return; loaded = true; answers = (e.data.state && e.data.state.answers) || []; show(); });
+function answer(ok) {
+  if (window.SolsLab && SolsLab.score && ok) SolsLab.score(10);
+  if (!loaded || answers.length >= QS.length) return;
+  var q = QS[answers.length]; answers.push({ question: q[0], answer: ok ? q[1] : 'not sure', correct: ok }); show();
+  window.parent.postMessage({ type: 'sols-save', state: { answers: answers, rightAnswers: answers.filter(function (a) { return a.correct; }).length } }, '*');
+  if (answers.length === QS.length) window.parent.postMessage({ type: 'sols-done' }, '*');
+}
+document.getElementById('right').onclick = function () { answer(true); };
+document.getElementById('wrong').onclick = function () { answer(false); };
+window.parent.postMessage({ type: 'sols-ready' }, '*');
+</script>
+</body></html>

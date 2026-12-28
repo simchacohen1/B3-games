@@ -173,6 +173,29 @@ export async function signInAdult(page: Page, adult: { email: string; password: 
   }, { email: adult.email, password: adult.password });
 }
 
+/** A real round of a Playground game: the first boy starts it, the second joins, and both are in the round. A boy's daily minutes run
+ *  only during a round (never in the lobby), so a test about minutes has to play one. Both pages must be in the Playground's lobby. */
+export async function startPlaygroundRound(host: Page, guest: Page, mode: string) {
+  for (const p of [host, guest]) await expect(p.locator('#pgLobby')).toBeVisible({ timeout: 60000 });
+  await host.locator(`.pg-mode[data-mode="${mode}"]`).click();
+  await host.locator('#pgCreate').click();
+  await expect(host.locator('#pgRoom')).toBeVisible({ timeout: 30000 });
+  await guest.locator('#pgRooms .pg-room').getByRole('button', { name: 'Join' }).click({ timeout: 40000 });
+  await expect(host.locator('#pgStart')).toContainText('2 players', { timeout: 30000 });
+  await host.locator('#pgStart').click();
+  for (const p of [host, guest]) await expect(p.locator('#pgGame')).toBeVisible({ timeout: 30000 });
+}
+/** Both boys really play (arrow keys) until done() or the time is up. */
+export async function keepPlaying(pages: Page[], ms: number, done?: () => Promise<boolean>) {
+  const until = Date.now() + ms; let i = 0;
+  while (Date.now() < until && !(done && await done())) {
+    const key = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'][i++ % 4];
+    for (const p of pages) await p.keyboard.down(key);
+    await pages[0].waitForTimeout(700);
+    for (const p of pages) await p.keyboard.up(key);
+  }
+}
+
 export async function readClassRecord(page: Page, classId: string) {
   return page.evaluate(async id => {
     try {
@@ -183,4 +206,19 @@ export async function readClassRecord(page: Page, classId: string) {
       return { allowed: false, code: String(error?.code || error?.message || '') };
     }
   }, classId);
+}
+
+/** Takes back every Posuk Practice recording of the signed-in fictional boy that still waits for a teacher. Recordings are saved under
+ *  the boy, not the class, so one failed test leaves some behind and the next test (in its own class) cannot grade them ("belongs to
+ *  another class"). The page's own Delete button has no server address on staging, so this asks the staging function directly. */
+export async function takeBackWaitingRecordings(page: Page) {
+  const left = await page.evaluate(async fn => {
+    const fb = (window as any).firebase, user = fb.auth().currentUser;
+    const token = await user.getIdToken(), sid = (await user.getIdTokenResult()).claims.b3StudentId;
+    const ref = fb.database().ref('posukPractice/submissions/' + sid);
+    const waiting = async () => Object.entries((await ref.once('value')).val() || {}).filter(([, s]: any) => s && s.status === 'pending').map(([id]) => id);
+    for (const submissionId of await waiting()) await fetch(fn, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'posuk-student-delete', submissionId }) });
+    return waiting();
+  }, `https://us-central1-${STAGING_PROJECT}.cloudfunctions.net/studentRewardsAutoAward`);
+  expect(left, 'recordings still waiting from an earlier test').toEqual([]);
 }

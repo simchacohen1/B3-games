@@ -56,7 +56,7 @@ async function check(page: Page, name: string, { noScroll = true } = {}) {
   }
 }
 
-test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start', async ({ page }) => {
+test('new Chazara: Start, My pesukim, Choose, Live with Next saving his place, Summary, back to Start', async ({ page }) => {
   test.setTimeout(180_000);
   await setup(page);
   await page.goto(BASE + '/chazara-cycle/index.html', { waitUntil: 'domcontentloaded' });
@@ -81,34 +81,31 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await expect(page.locator('#startBtn')).toBeEnabled();
   await check(page, '02-start-ready');
 
-  // My pesukim: sefer + perek, full Hebrew, "In my cycle" for the 8 sample pesukim, "I know this" for the rest.
+  // My pesukim (owner, 27 Dec 2026): what he reviews, to look at. Nothing to tick, no drop-downs. Teacher preview has no
+  // class choice, so it shows the sample list of 8 and says the teacher has not chosen yet.
   await page.locator('#myPesukimBtn').click();
-  await expect(page.locator('#pesukimList .prow')).toHaveCount(10);
+  await expect(page.locator('#pesukimList .prow')).toHaveCount(8);
   await expect(page.locator('#pesukimList .prow').first().locator('.hebrew')).toHaveText(SAMPLE[0]);
-  // Pickers in Hebrew; each pasuk's number in Hebrew letters on the right, just before the pasuk.
-  await expect(page.locator('#seferPick option:checked')).toHaveText('בראשית');
-  await expect(page.locator('#perekPick option:checked')).toHaveText('א׳');
-  const pickers = await page.evaluate(() => ({ sefer: document.getElementById('seferPick')!.getBoundingClientRect().left, perek: document.getElementById('perekPick')!.getBoundingClientRect().left }));
-  expect(pickers.sefer, 'ספר on the right, פרק on the left').toBeGreaterThan(pickers.perek);
+  await expect(page.locator('#seferPick, #perekPick, #pesukimList .know')).toHaveCount(0);
+  await expect(page.locator('#perekChips .perek-tab.on')).toContainText('פרק א׳');
+  await expect(page.locator('#teacherChoice')).toContainText('has not chosen');
   await expect(page.locator('#pesukimList .prow').nth(2).locator('.pnum b')).toHaveText('ג׳');
   const sides = await page.locator('#pesukimList .prow').first().evaluate(row => ({ num: row.querySelector('.pnum')!.getBoundingClientRect().left, text: row.querySelector('.hebrew')!.getBoundingClientRect().right }));
   expect(sides.num, 'number sits on the right of the pasuk').toBeGreaterThanOrEqual(sides.text - 1);
-  await expect(page.locator('#pesukimList .know.in')).toHaveCount(8);
-  await page.locator('#pesukimList .prow').nth(9).locator('.know').click();
-  await expect(page.locator('#cycleCount')).toHaveText('📘 9 pesukim in my cycle');
+  // Where he starts is marked.
+  await expect(page.locator('#pesukimList .prow.here .pnum b')).toHaveText('ג׳');
+  await expect(page.locator('#pesukimList .prow.here .here-tag')).toBeVisible();
+  await expect(page.locator('#cycleCount')).toHaveText('📘 8 pesukim to review');
   await check(page, '03-my-pesukim');
-  // Taking one out asks first.
-  await page.locator('#pesukimList .prow').nth(9).locator('.know').click();
-  await expect(page.locator('#confirm')).toBeVisible();
-  await page.locator('#confirmYes').click();
-  await expect(page.locator('#cycleCount')).toHaveText('📘 8 pesukim in my cycle');
   await page.locator('#pesukimDone').click();
 
   // Choose a pasuk for extra practice: his place stays.
   await page.locator('#extraBtn').click();
-  await expect(page.locator('#chooseList .row')).toHaveCount(8);
+  await expect(page.locator('#chooseList .pbox')).toHaveCount(8);
+  await expect(page.locator('#chooseList .pbox.here .pbox-num')).toHaveText('ג׳');
+  await expect(page.locator('#chooseList .pbox.here .pbox-tag')).toHaveText('You are here');
   await check(page, '04-choose-pasuk');
-  await page.locator('#chooseList .row').nth(5).click();
+  await page.locator('#chooseList .pbox').nth(5).click();
   await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ו׳');
   await expect(page.locator('#startAtNote')).toContainText('extra practice');
   await expect(page.locator('#startPlace')).toHaveText('My cycle · 2 of 8');
@@ -119,36 +116,64 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await page.locator('#changeStart').click();
   await expect(page.locator('#chooseTitle')).toHaveText('Where do you want to start?');
   await check(page, '04b-change-start');
-  await expect(page.locator('#b3HomeRow')).toBeHidden();
-  await page.locator('#chooseList .row').nth(1).click();
+  await expect(page.locator('#b3HomeRow')).toBeHidden(); await expect(page.locator('.who a[data-b3-home], .who a[href="../index.html"]')).toHaveCount(0);
+  await page.locator('#chooseList .pbox').nth(1).click();
   await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ב׳');
   await expect(page.locator('#startPlace')).toHaveText('My cycle · 1 of 8');
   await page.locator('#changeStart').click();
-  await page.locator('#chooseList .row').nth(2).click();
+  await page.locator('#chooseList .pbox').nth(2).click();
   await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ג׳');
 
-  // Live: timer, next pasuk large, sound detected, points.
+  // Live: timer, his place large, sound detected, points.
   await page.locator('#minuteButtons .chip', { hasText: '2 minutes' }).click();
   await page.locator('#startBtn').click();
   await expect(page.locator('#live')).toBeVisible();
   await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ג׳');
   await expect(page.getByText('Short pauses are okay')).toHaveCount(0);
   await expect(page.locator('#liveHebrew')).toHaveText(SAMPLE[2]);
-  // One steady sound bar that moves with his voice; its words never change.
+  await expect(page.locator('#liveHint')).toHaveText('Read and translate this pasuk aloud, then press Next.');
+  await expect(page.locator('#liveFoot')).toContainText('Teacher preview: no points are saved.');   // this page runs as a teacher preview
   await expect(page.locator('#listenText')).toHaveCount(0);
   await expect(page.locator('#listen')).toHaveAttribute('data-heard', '1', { timeout: 15_000 });
   await expect.poll(async () => parseFloat(await page.locator('#listenLevel').evaluate(e => (e as HTMLElement).style.width)) || 0).toBeGreaterThan(0);
   const words: string[] = [];
   for (let i = 0; i < 8; i++) { words.push((await page.locator('#listen').innerText()).trim()); await page.waitForTimeout(250); }
   expect(new Set(words).size, 'the sound bar words stay the same: ' + words.join(' | ')).toBe(1);
-  // The timer is small and calm: much smaller than the pasuk.
   const timerSize = parseFloat(await page.locator('#timer').evaluate(e => getComputedStyle(e).fontSize));
   const pasukSize = parseFloat(await page.locator('#liveHebrew').evaluate(e => getComputedStyle(e).fontSize));
   expect(timerSize, 'timer font').toBeLessThanOrEqual(22);
   expect(timerSize * 1.4, 'timer much smaller than the pasuk').toBeLessThan(pasukSize);
   await check(page, '05-live');
+  // Next (owner, 27 Dec 2026): moving forward is his review; his place moves on and is saved; nothing to tick later.
   await page.locator('#nextPasuk').click();
   await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ד׳');
+  await expect(page.locator('#livePlace')).toHaveText('My cycle · 3 of 8 reviewed this round');
+  // Back and forward again: his place does not move twice.
+  await page.locator('#prevPasuk').click();
+  await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ג׳');
+  await page.locator('#nextPasuk').click();
+  await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ד׳');
+  await expect(page.locator('#livePlace')).toHaveText('My cycle · 3 of 8 reviewed this round');
+  // Next again at once (no waiting, no mic check): ד׳ counts and his place moves on.
+  await page.locator('#nextPasuk').click();
+  await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ה׳');
+  await expect(page.locator('#livePlace')).toHaveText('My cycle · 4 of 8 reviewed this round');
+  // Many pesukim: the whole list from where the session began, one marked row (the one that counts); the timer goes on.
+  await page.locator('#viewMany').click();
+  await expect(page.locator('#liveHebrew')).toBeHidden();
+  await expect(page.locator('#liveMany .mrow')).toHaveCount(8);
+  await expect(page.locator('#liveMany .mref').first()).toContainText('פרק א׳ פסוק ג׳');
+  await expect(page.locator('#liveMany .mrow.cur .mref')).toContainText('פרק א׳ פסוק ה׳');
+  await page.locator('#prevPasuk').click();
+  await expect(page.locator('#liveMany .mrow.cur .mref')).toContainText('פרק א׳ פסוק ד׳');
+  const tMany = await page.locator('#timer').textContent();
+  await expect(page.locator('#timer')).not.toHaveText(tMany || '', { timeout: 4000 });
+  await check(page, '05b-live-many-pesukim');
+  await page.locator('#nextPasuk').click();   // ד׳ was already counted this session: nothing more
+  await expect(page.locator('#liveMany .mrow.cur .mref')).toContainText('פרק א׳ פסוק ה׳');
+  await expect(page.locator('#livePlace')).toHaveText('My cycle · 4 of 8 reviewed this round');
+  await page.locator('#viewOne').click();
+  await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ה׳');
   await page.locator('#pauseBtn').click();
   await expect(page.locator('#listen')).toHaveAttribute('data-state', 'paused');
   expect((await page.locator('#listen').innerText()).trim(), 'paused: same words').toBe(words[0]);
@@ -156,27 +181,21 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await page.waitForTimeout(1500);
   await expect(page.locator('#timer')).toHaveText(t1 || '');
   await page.locator('#pauseBtn').click();
-  await page.locator('#finishBtn').click();
+  await page.locator('#finishBtn').click();   // on ה׳: not counted (he did not move on from it); he starts there next time
 
-  // Which pesukim did you review?
+  // Summary: nothing to tick or answer. The pesukim he moved on from are already saved.
   await expect(page.locator('#after')).toBeVisible();
   await expect(page.locator('#sumSoundText')).toHaveText('Sound detected');
-  await expect(page.locator('#reviewList .row')).toHaveCount(8);
-  await expect(page.locator('#reviewList .row').first().locator('.pnum b')).toHaveText('ג׳');
-  await page.locator('#reviewList .row').nth(0).click();
-  await page.locator('#reviewList .row').nth(1).click();
-  await page.locator('#reviewList .row').nth(4).click();
-  // The note under Save is clear of the button and its 4 px lower edge.
-  expect(await page.evaluate(() => { const b = document.getElementById('saveReviewed')!.getBoundingClientRect(), n = document.querySelector('.save-row + .muted')!.getBoundingClientRect(); return n.top - b.bottom; }), 'gap under Save').toBeGreaterThanOrEqual(6);
-  await check(page, '06-which-pesukim');
-  await page.locator('#saveReviewed').click();
+  await expect(page.locator('#reviewedTitle')).toHaveText('📖 You went through 2 pesukim');
+  await expect(page.locator('#reviewList .done-chip')).toHaveText(['פרק א׳ פסוק ג׳', 'פרק א׳ פסוק ד׳']);
+  await expect(page.locator('#afterNext')).toHaveText(/Next time you start at .*פרק א׳ פסוק ה׳/);
+  await expect(page.locator('#reviewList .pbox, #rangeFirst, #saveReviewed, #lastPasukRow, #after input')).toHaveCount(0);
+  await check(page, '06-summary');
+  await page.locator('#afterDone').click();
   await expect(page.locator('#start')).toBeVisible();
-  // Pasuk 3 and 4 moved him on; Pasuk 7 was extra practice.
   await expect(page.locator('#startPlace')).toHaveText('My cycle · 4 of 8');
   await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ה׳');
-  await expect(page.locator('#notice')).toContainText('moved forward 2 pesukim');
-  await expect(page.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 3 this week · 3 all-time');
-  // "Pesukim reviewed" stays inside its own column, left of the divider (it used to run through it).
+  await expect(page.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 2 this week · 2 all-time');
   expect(await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('reviewStats')!); return document.querySelector('.cycle-text')!.getBoundingClientRect().right - r.getBoundingClientRect().right; }), 'review totals end before the divider').toBeGreaterThanOrEqual(4);
-  await check(page, '07-start-after-save');
+  await check(page, '07-start-after-session');
 });
