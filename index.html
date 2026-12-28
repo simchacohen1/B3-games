@@ -111,25 +111,8 @@
     }
     body.admin-panel-open .admin-panel{width:min(360px,calc(100vw - 24px))}
   }
-  /* Friendly student nudges for important daily practice tools. The message has its own spot at the right of the
-     place's heading row (it never floats over a tile or a heading); its tile gets a glow ring in the gap around it. */
   .game-card{position:relative;overflow:visible}
-  .game-group-head > div:not(.student-nudge){flex:1 1 auto;min-width:0}
-  .student-nudge{
-    flex:0 1 200px;margin:0 0 0 auto;align-self:center;padding:6px 10px;
-    border:2px solid #93c5fd;border-radius:14px;
-    background:#fff;color:#1e3a8a;font-size:13px;font-weight:800;line-height:1.25;
-    text-align:left;box-shadow:0 6px 16px rgba(15,23,42,.12);
-    pointer-events:none;animation:nudgeHello .5s cubic-bezier(.2,.8,.2,1) both;
-  }
-  .game-card.nudge-target{outline:3px solid #93c5fd;outline-offset:3px;animation:nudgeGlow 1.2s ease-in-out 3}
-  .student-nudge-wave{display:inline-block;margin-right:3px;animation:nudgeWave 1.4s ease-in-out 2;transform-origin:70% 70%}
-  @keyframes nudgeHello{from{opacity:0;transform:translateY(6px) scale(.92)}to{opacity:1;transform:none}}
-  @keyframes nudgeGlow{0%,100%{outline-color:#93c5fd}50%{outline-color:#2563eb}}
-  @keyframes nudgeWave{0%,100%{transform:rotate(0)}25%{transform:rotate(18deg)}50%{transform:rotate(-10deg)}75%{transform:rotate(14deg)}}
-  @media(max-width:560px){
-    .student-nudge{flex-basis:150px;font-size:12px;padding:5px 8px}
-  }
+  .game-group .game-group-head > div{flex:1 1 auto;min-width:0}
 
   .version-modal{position:fixed;inset:0;background:rgba(15,23,42,.48);z-index:10000;display:flex;align-items:center;justify-content:center;padding:18px}
   .version-modal-card{width:min(390px,100%);background:white;border-radius:20px;padding:22px;box-shadow:0 20px 55px rgba(0,0,0,.28);text-align:center}
@@ -527,7 +510,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
   <div id="gamesArea" class="hidden">
     <div id="specialAccessNote" class="special-access-note hidden">Special access from Rabbi Cohen: while Fun Torah Tools is locked, only the activity or activities shown below are available to you.</div>
-    <div class="island-intro"><div><h2>Welcome to Learning Island!</h2><p>Tap a picture to start.</p></div></div>
+    <div class="island-intro"><div><h2 id="homeWelcome">Welcome to Learning Island!</h2><p>Tap a picture to start.</p></div></div>
     <div class="game-container island-map" id="islandMap" aria-label="Learning Island destinations"></div>
     <script>document.getElementById("islandMap").innerHTML=B3HomeToolRegistry.renderMap({audience:"student"});</script>
     <p id="disabledMessage" class="disabled-note hidden">No activities are available right now.</p>
@@ -1087,34 +1070,6 @@ document.addEventListener("DOMContentLoaded",function(){
   const APPROVAL_POLL_MS=60000,APPROVAL_SWEEP_MIN_MS=5*60000;
   const POINTS_API_URL="https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward";
 
-  const STUDENT_NUDGE_DAY_MS=24*60*60*1000;
-  const studentNudgeMessages={
-    "posuk-practice-scroll":[
-      "Hi {name}! Ready for today’s pesukim? Come on in!",
-      "Hey {name}! Your Posuk Practice is waiting for you!",
-      "Come on in, {name} — let’s get those pesukim strong!",
-      "Hi {name}! A little Posuk Practice goes a long way!"
-    ],
-    "chazara":[
-      "Hi {name}! Time for a quick Chazara — come on in!",
-      "Hey {name}! Let’s keep yesterday’s learning fresh!",
-      "Come on in, {name}! Your Chazara is waiting!",
-      "Hi {name}! Ready to review and remember?"
-    ],
-    "class-gallery":[
-      "Hi {name}! Come see what’s happening in the Class Gallery!",
-      "Hey {name}! Come on in and see what the class has been sharing!",
-      "The Class Gallery is calling you, {name}!",
-      "Hi {name}! There may be something new to see in the Gallery!"
-    ],
-    "shorashim":[
-      "Hi {name}! Ready to grow your Shorashim?",
-      "Come on in, {name} — let’s make those Shorashim stronger!",
-      "Hey {name}! Your Shorashim practice is waiting!",
-      "Hi {name}! Let’s grow some word-power today!"
-    ]
-  };
-
   const approvalDefinitions=[
     {key:"posukDisputes",icon:"📜",title:"Posuk Practice disputes",detail:"Student disputes about a Read and Translate grade or a result waiting for you.",href:"record_pesukim/teacher.html?review=disputes"},
     {key:"chazara",icon:"🔁",title:"Chazara approvals",detail:"Chazara points waiting for approval.",href:"chazara/teacher.html#approvalPanel"},
@@ -1410,16 +1365,30 @@ document.addEventListener("DOMContentLoaded",function(){
   function setLoginMsg(t){el("loginMsg").textContent=t||"";}
 
   function showChecking(){if(isAuthorizedTeacher){renderStudentAccess();return;}el("loginCard").classList.add("checking");el("loginCard").querySelector("h2").textContent="Opening Fun Torah Tools…";setLoginMsg("");}
-  // The reminder lives in its place's heading row, and its tile wears a glow ring: clear both together.
-  // Kept next to showLogin, which uses it (tests run this part of the page on its own).
-  function clearStudentNudges(){
-    document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
-    document.querySelectorAll(".game-card.nudge-target").forEach(c=>c.classList.remove("nudge-target"));
+  // One quiet line where the page title always was: "Good morning, Mendel". It is part of the page, never a pop-up, and has no timer (#1584).
+  // Everything but the last name, so a double name stays whole: "Sholom Ber Cohen" is "Sholom Ber".
+  function welcomeName(fullName){
+    const words=String(fullName||"").trim().split(/\s+/).filter(Boolean);
+    return (words.length>1?words.slice(0,-1):words).join(" ");
+  }
+  function welcomeWords(ms){
+    let hour=NaN;
+    try{hour=Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"2-digit",hourCycle:"h23"}).format(new Date(ms)));}catch(e){}
+    if(!(hour>=0&&hour<24))return "Welcome";
+    return hour>=5&&hour<12?"Good morning":hour>=12&&hour<17?"Good afternoon":"Good evening";
+  }
+  // Kept next to showLogin, which uses it: after sign-out no boy's name stays in the page.
+  function renderHomeWelcome(){
+    const title=el("homeWelcome");if(!title)return;
+    const name=isAuthorizedTeacher||!myStudentId?"":welcomeName(myStudentName);
+    if(!name){title.textContent="Welcome to Learning Island!";return;}
+    const who=document.createElement("bdi");who.textContent=name;   // a Hebrew name keeps its own direction
+    title.replaceChildren(welcomeWords(schoolNow())+", ",who);
   }
   function showLogin(){
     if(isAuthorizedTeacher){renderStudentAccess();return;}
     el("loginCard").classList.remove("checking");el("loginCard").querySelector("h2").textContent="Student Sign In";
-    clearStudentNudges();
+    renderHomeWelcome();
     el("loginCard").classList.remove("hidden");
     el("studentBar").classList.add("hidden");
     el("lockedCard").classList.add("hidden");
@@ -1450,34 +1419,6 @@ document.addEventListener("DOMContentLoaded",function(){
     return !(until>0&&until<=schoolNow());
   }
 
-  function studentNudgeVisitKey(gameId){
-    return "b3Games_lastVisit_"+myStudentId+"_"+gameId;
-  }
-  function studentNudgeName(){
-    const raw=String(myStudentName||"").trim();
-    if(!raw)return "there";
-    return raw.split(/\s+/)[0];
-  }
-  function studentNudgeMessage(gameId){
-    const messages=studentNudgeMessages[gameId]||[];
-    if(!messages.length)return "";
-    const day=Math.floor(Date.now()/STUDENT_NUDGE_DAY_MS);
-    const seed=String(myStudentId||"student")+"|"+gameId+"|"+day;
-    let hash=0;
-    for(let i=0;i<seed.length;i++)hash=((hash<<5)-hash+seed.charCodeAt(i))|0;
-    const message=messages[Math.abs(hash)%messages.length];
-    return message.replaceAll("{name}",studentNudgeName());
-  }
-  function studentNeedsNudge(gameId){
-    if(!myStudentId||!studentNudgeMessages[gameId])return false;
-    const last=Number(localStorage.getItem(studentNudgeVisitKey(gameId))||0);
-    return !last||(Date.now()-last)>=STUDENT_NUDGE_DAY_MS;
-  }
-  function markStudentToolVisited(gameId){
-    if(!myStudentId||!studentNudgeMessages[gameId])return;
-    try{localStorage.setItem(studentNudgeVisitKey(gameId),String(Date.now()));}catch(e){}
-    if(document.querySelector('.student-nudge[data-for="'+gameId+'"]'))clearStudentNudges();
-  }
   function updateGameGroupVisibility(){
     document.querySelectorAll(".game-group").forEach(group=>{
       // A companion tile copies its main tile a moment later, so ask the main tile: no empty group boxes above an allowed tool.
@@ -1485,62 +1426,6 @@ document.addEventListener("DOMContentLoaded",function(){
       const hasVisibleCard=Array.from(group.querySelectorAll(".game-card")).some(card=>!hidden(card)&&!(card.dataset.companionOf&&primaryGameCards.find(p=>p.dataset.gameId===card.dataset.companionOf)?.classList.contains("hidden")));
       group.classList.toggle("hidden",!hasVisibleCard);
     });
-  }
-
-  let studentNudgeRotationTimer=null;
-  // A hidden tab shows no bubble and runs no timer; the bubbles come back when the tab is shown again.
-  document.addEventListener("visibilitychange",()=>{
-    if(document.hidden){
-      if(studentNudgeRotationTimer){clearTimeout(studentNudgeRotationTimer);studentNudgeRotationTimer=null}
-      clearStudentNudges();
-    }else renderStudentNudges();
-  });
-  function renderStudentNudges(){
-    if(studentNudgeRotationTimer){
-      clearTimeout(studentNudgeRotationTimer);
-      studentNudgeRotationTimer=null;
-    }
-    clearStudentNudges();
-    if(isAuthorizedTeacher||!myStudentId||!myClassId)return;
-
-    const eligibleGames=gameDefinitions.filter(game=>
-      studentNudgeMessages[game.id] &&
-      !game.element.classList.contains("hidden") &&
-      studentNeedsNudge(game.id)
-    );
-    if(!eligibleGames.length)return;
-
-    let index=0;
-    const showNext=()=>{
-      clearStudentNudges();
-      if(document.hidden)return;
-      if(isAuthorizedTeacher||!myStudentId||!myClassId)return;
-
-      const stillEligible=eligibleGames.filter(game=>
-        !game.element.classList.contains("hidden") &&
-        studentNeedsNudge(game.id)
-      );
-      if(!stillEligible.length)return;
-      if(index>=stillEligible.length)index=0;
-
-      const game=stillEligible[index++];
-      const bubble=document.createElement("span");
-      bubble.className="student-nudge";
-      bubble.dataset.for=game.id;
-      bubble.setAttribute("aria-hidden","true");
-      bubble.innerHTML='<span class="student-nudge-wave">👋</span>'+studentNudgeMessage(game.id);
-      // Its own spot at the right of the place's heading row, never on top of a tile or a heading.
-      const head=game.element.closest(".game-group")?.querySelector(".game-group-head");
-      if(!head)return;
-      head.appendChild(bubble);
-      game.element.classList.add("nudge-target");
-
-      studentNudgeRotationTimer=setTimeout(()=>{
-        clearStudentNudges();
-        studentNudgeRotationTimer=setTimeout(showNext,700);
-      },4500);
-    };
-    showNext();
   }
 
   function renderCardLocks(){
@@ -1769,7 +1654,7 @@ document.addEventListener("DOMContentLoaded",function(){
   function renderStudentAccess(){
     el("classPointerStudentLink").classList.add("hidden"); // Student Pointer is now embedded in their activities.
     renderStudentSavedFilesLink();
-    queueMicrotask(renderStudentNudges);
+    renderHomeWelcome();
     queueMicrotask(renderCardLocks);
     setTeacherToolPairVisibility();
     // The authorized teacher account is never treated as ET or WT.
@@ -2796,7 +2681,6 @@ document.addEventListener("DOMContentLoaded",function(){
   }
 
   gameDefinitions.forEach(game=>game.element.addEventListener("click",e=>{
-    if(!isAuthorizedTeacher)markStudentToolVisited(game.id);
     if(!isAuthorizedTeacher||!teacherVersionByGame[game.id])return;
     e.preventDefault();
     openVersionModal(game);

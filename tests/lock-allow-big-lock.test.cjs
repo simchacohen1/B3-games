@@ -59,7 +59,7 @@ test('home: an allowed tool with no tile gets a link', () => {
   assert.equal(h.shows, true); assert.deepEqual(h.note.links, ['Word Bank']);
 });
 test('home: a group with no visible tile is hidden, also when a companion tile has not caught up yet', () => {
-  const src = read('index.html'), from = src.indexOf('  function updateGameGroupVisibility(){'), to = src.indexOf('  let studentNudgeRotationTimer=null;');
+  const src = read('index.html'), from = src.indexOf('  function updateGameGroupVisibility(){'), to = src.indexOf('  function renderCardLocks(){');
   const card = (gameId, classes, companionOf) => ({ dataset: { gameId, companionOf }, classList: { contains: c => classes.includes(c) } });
   const run = cards => {
     let hidden = null;
