@@ -19,8 +19,10 @@ async function verifyTeacher(token){
  return {...t,email:email===STAGING_OWNER?SERVICE_OWNER:email===SERVICE_OWNER?'':t.email};
 }
 const service=makeService(store,verifyTeacher);
+// Staging also had an older yiddishApi (28 Oct 2026, before Story 2). The staging test looks for this version before it trusts the answers.
+const VERSION='story2-teacher-only';
 exports.yiddishApi=onRequest({region:'us-central1',cors:[STAGING_ORIGIN,PREVIEW_ORIGIN],maxInstances:2},async(req,res)=>{
- res.set('Cache-Control','no-store');
+ res.set('Cache-Control','no-store');res.set('X-Staging-Version',VERSION);
  if(process.env.GCLOUD_PROJECT!==STAGING_PROJECT)return res.status(403).json({error:'Staging only.'});
  if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});
  if(Buffer.byteLength(JSON.stringify(req.body||{}))>30000)return res.status(413).json({error:'Request too large.'});

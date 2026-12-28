@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { STAGING_PROJECT, loadCredentials, signInAdult, stagingFunctionAvailable } from './staging-common';
+import { STAGING_PROJECT, loadCredentials, signInAdult } from './staging-common';
 import { teacherAccessFlow } from './yiddish-access-flow';
 
 // Issue 1580 on the REAL staging server: the pages call the deployed function yiddishApi in fun-torah-tools-staging (backend/functions-staging/yiddish.js)
 // and it reads and writes the staging database. Only this run's own temporary class and the fictional boys are used; everything written is removed.
-// Skipped (NOT VERIFIED) while the function is not deployed on staging.
+// Skipped (NOT VERIFIED) until this version is deployed: staging also had an older yiddishApi, from before Story 2.
 const FN = `https://us-central1-${STAGING_PROJECT}.cloudfunctions.net/yiddishApi`, DB = `https://${STAGING_PROJECT}-default-rtdb.firebaseio.com/`;
 const TOKEN = String(process.env.ACCESS_TOKEN || '');
 const SITE = String(process.env.FTT_YDEPLOYED_PREVIEW || '').replace(/\/$/, '');
@@ -34,7 +34,8 @@ test.afterAll(async () => {
 
 test('on the deployed staging function: the teacher opens and closes Story 2 and the boys follow', async ({ browser }) => {
   if (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || /^TEST-(ALEF|BEIS)$/.test(CLASS)) throw new Error('needs its own temporary class');
-  test.skip(!(await stagingFunctionAvailable('yiddishApi')), 'NOT VERIFIED: yiddishApi is not deployed on staging.');
+  const probe = await fetch(FN, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"action":"status"}' });
+  test.skip(probe.headers.get('x-staging-version') !== 'story2-teacher-only', 'NOT VERIFIED: this version of yiddishApi is not deployed on staging.');
   expect(TOKEN, 'staging database token').not.toBe('');
   const seen: string[] = [];
   const run = await teacherAccessFlow({ browser, site: SITE, classId: CLASS, shots: SHOTS, boys: boys as any, teacher: owner!, backend: {

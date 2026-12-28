@@ -18,7 +18,7 @@ function load(project,data,tokens){
  const real=Module._load,file=path.join(root,'backend/functions-staging/yiddish.js'),before=process.env.GCLOUD_PROJECT;
  Module._load=function(id,...a){return fakes[id]||real.call(this,id,...a)};delete require.cache[file];
  try{seen.handler=require(file).yiddishApi}finally{Module._load=real;delete require.cache[file]}
- seen.call=async(body,method='POST')=>{process.env.GCLOUD_PROJECT=project;let code=200,out;const res={set(){},status(c){code=c;return res},json(v){out=v}};
+ seen.call=async(body,method='POST')=>{process.env.GCLOUD_PROJECT=project;let code=200,out;const res={set(k,v){seen.headers={...seen.headers,[k]:v}},status(c){code=c;return res},json(v){out=v}};
   try{await seen.handler({method,body,ip:'1'},res)}finally{if(before===undefined)delete process.env.GCLOUD_PROJECT;else process.env.GCLOUD_PROJECT=before}return {code,out}};
  return seen;
 }
@@ -29,7 +29,7 @@ test('staging addresses only, and it refuses to work in any other project',async
  const f=load('fun-torah-tools-staging',row(),tokens),ok=o=>f.options.cors.some(c=>c instanceof RegExp?c.test(o):c===o);
  assert.ok(ok('https://fun-torah-tools-staging.web.app'));assert.ok(ok('https://fun-torah-tools-staging--claude-x-abc123.web.app'));
  for(const o of ['https://sols.tools','https://www.sols.tools','https://simchacohen1.github.io'])assert.ok(!ok(o),o);
- assert.equal((await f.call({action:'status'},'GET')).code,405);assert.equal((await f.call({action:'status'})).code,401);
+ assert.equal((await f.call({action:'status'},'GET')).code,405);assert.equal((await f.call({action:'status'})).code,401);assert.equal(f.headers['X-Staging-Version'],'story2-teacher-only');
  assert.equal((await load('b3-games',row(),tokens).call({action:'teacherLoad',idToken:'owner',classId:CLASS})).code,403);
 });
 test('the fictional owner and the class\'s own teacher can open steps; the live owner address and another teacher cannot',async()=>{
