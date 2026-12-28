@@ -646,7 +646,7 @@ test('visiting: an empty island can be visited (a starter island)', async () => 
 test('visiting: the server routes classmates and visit after the open check, so a closed class cannot visit', () => {
   for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
     const src = read(f);
-    const open = src.indexOf('await assertOpen(decoded.b3ClassId);');
+    const open = src.indexOf('await assertOpen(decoded.b3ClassId, decoded.b3StudentId);');
     assert.ok(open > 0);
     assert.ok(src.indexOf("action === 'classmates'") > open, f);
     assert.ok(src.indexOf("action === 'visit'") > open, f);
@@ -786,11 +786,6 @@ test('shop: a locked item still shows its price, with the lock reason under it',
   assert.match(js, /chip price-locked">' \+ price \+ ' 🪙<\/span><span class="chip lock">🔒 /);
   assert.match(js, /chip price-locked">' \+ p \+ ' 🪙<\/span><span class="chip lock">🔒 ' \+ \(L\.beisChabadOpen\(state\.island\) \? 'Grow your Beis Chabad' : 'Opens later'\)/);
   assert.match(js, /'Costs ' \+ price \+ ' 🪙\. ' \+ lock\(it, 'buy'\)/);
-});
-
-test('Add to Gallery has its own place in the shop header on My Island (never floating over the shop buttons)', () => {
-  assert.match(read('my-island/index.html'), /<div class="shop-head">[^\n]*data-gallery-slot/);
-  assert.match(read('gallery-share.js'), /querySelector\('\[data-gallery-slot\]'\)/);
 });
 
 // ---------- returning unused coins ----------

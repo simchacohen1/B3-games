@@ -28,7 +28,7 @@
     { key: 'streak10', icon: '☄️', name: '10 right in a row', test: s => s.bestStreak >= 10 },
     { key: 'pts100', icon: '💯', name: '100 points', test: s => s.total >= 100 },
     { key: 'pts500', icon: '💎', name: '500 points', test: s => s.total >= 500 },
-    { key: 'level1', icon: '🏅', name: 'First level complete', test: s => s.completed >= 1 },
+    { key: 'level1', icon: '🏅', name: 'First set of words done', test: s => s.completed >= 1 },
   ]);
   const KEY_RE = /^[a-z]{3,12}:[a-z0-9-]{1,30}$/;   // the shape the database rules allow for points/unlocked
 
@@ -54,7 +54,7 @@
   const unlockedGames = (s, saved) => GAMES.filter(g => (saved && saved[keyOf('game', g.key)]) || state(s).total >= g.at).map(g => g.key);
 
   /* Extra points on top of the answer itself: a word becoming mastered and a short run of right answers. */
-  const MASTERED_BONUS = 25, LEVEL_BONUS = 100, STREAK_BONUS = { 3: 3, 5: 5, 10: 10 };
+  const MASTERED_BONUS = 25, LEVEL_BONUS = 50 /* was 100 with levels of 10 words */, STREAK_BONUS = { 3: 3, 5: 5, 10: 10 };
   function extras(o) {
     let bonus = 0; const notes = [];
     if (o.ok && STREAK_BONUS[o.streak]) { bonus += STREAK_BONUS[o.streak]; notes.push('🔥 ' + o.streak + ' in a row!'); }

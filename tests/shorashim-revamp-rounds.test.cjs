@@ -4,7 +4,7 @@ const E = require('../shorashim/revamp/engine.js');
 const Q = require('../shorashim/revamp/quiz.js');
 const R = require('../shorashim/revamp/rounds.js');
 const W = require('../shorashim/revamp/rewards.js');
-const bank = require('../shorashim/revamp/bank.json');
+const bank = require('../shorashim/revamp/lists.js').halves(require('../shorashim/revamp/bank.json'));   // levels of 5, as the page uses it
 const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8');
 const games = fs.readFileSync('shorashim/revamp/games.js', 'utf8');
 const html = fs.readFileSync('shorashim/revamp/index.html', 'utf8');
@@ -13,21 +13,21 @@ const store = fs.readFileSync('shorashim/revamp/store.js', 'utf8');
 const masteredWord = () => Object.assign(E.newWord('2026-12-01'), { s: 'mastered', sp: 4, right: { heb_to_meaning: 2, meaning_to_heb: 1, match: 1 }, due: '2099-01-01', masteredOn: '2026-12-01' });
 const withMastered = (n, lvl = 1) => { const w = {}; bank.levels[lvl - 1].ids.slice(0, n).forEach(id => { w[id] = masteredWord(); }); return w; };
 
-/* ---------- levels: 8 of 10 opens the next 10, 10 of 10 is the real level-up ---------- */
-test('reachLevel: a level is done only at 10 of 10; 8 or 9 of 10 keeps him on level 1 words', () => {
-  assert.equal(E.reachLevel(bank, withMastered(7), { start: 1 }), 1);
-  assert.equal(E.reachLevel(bank, withMastered(8), { start: 1 }), 1);
-  assert.equal(E.reachLevel(bank, withMastered(9), { start: 1 }), 1);
-  assert.equal(E.reachLevel(bank, withMastered(10), { start: 1 }), 2);
+/* ---------- levels: 5 of 5 is the level-up ---------- */
+test('reachLevel: a level is done only at 5 of 5; 3 or 4 of 5 keeps him on level 1', () => {
+  assert.equal(E.reachLevel(bank, withMastered(2), { start: 1 }), 1);
+  assert.equal(E.reachLevel(bank, withMastered(3), { start: 1 }), 1);
+  assert.equal(E.reachLevel(bank, withMastered(4), { start: 1 }), 1);
+  assert.equal(E.reachLevel(bank, withMastered(5), { start: 1 }), 2);
 });
 test('reachLevel: a completed level counts as fully mastered, and it never goes past the last level', () => {
   assert.equal(E.reachLevel(bank, {}, { start: 1, completed: [1] }), 2);
   assert.equal(E.reachLevel(bank, {}, { start: 1, completed: bank.levels.map((_, i) => i + 1) }), bank.levels.length);
   assert.equal(E.reachLevel(bank, {}, { start: 5 }), 5);
 });
-test('new words only come from the levels he has reached; with 7 of 10 level 2 words are not started', () => {
-  const words = withMastered(7);
-  const l1 = new Set(bank.levels[0].ids);
+test('new words only come from the levels he has reached; with 3 of 5, words past the other half of his ten are not started', () => {
+  const words = withMastered(3);
+  const l1 = new Set(bank.levels[0].ids.concat(bank.levels[1].ids));
   let fresh = 0;
   for (let s = 1; s < 40; s++) {
     const r = E.pickNext({ bank, words, profile: { start: 1 }, hist: [{ id: 'x', ok: true }, { id: 'y', ok: true }, { id: 'z', ok: true }], day: '2026-12-02', rand: E.mulberry32(s), recent: [] });
@@ -46,17 +46,17 @@ test('no listening question is ever offered, even for an old record that has hea
 });
 
 /* ---------- rounds ---------- */
-test('a round is 2 game styles, each a stretch of 5 questions in a row (never more), all different', () => {
+test('a round is 2 game styles, each a stretch of 5 questions in a row (one board for match and memory flip), all different', () => {
   for (let seed = 1; seed < 300; seed++) {
-    const plan = R.planRound({ total: seed % 2 ? 9999 : 0, hasShoresh: seed % 3 !== 0, rand: E.mulberry32(seed) });
+    const plan = R.planRound({ total: seed % 2 ? 9999 : 0, rand: E.mulberry32(seed) });
     assert.equal(plan.length, 2, 'styles: ' + plan.length);
     assert.equal(new Set(plan.map(b => b.game)).size, plan.length, 'a style repeats');
-    for (const b of plan) { assert.ok(b.n === 5, b.game + ' ' + b.n); assert.ok(R.available(b.game, seed % 2 ? 9999 : 0), b.game + ' is locked'); }
+    for (const b of plan) { assert.ok(b.n === (R.BOARDS.includes(b.game) ? 1 : 5), b.game + ' ' + b.n); assert.ok(R.available(b.game, seed % 2 ? 9999 : 0), b.game + ' is locked'); }
     assert.ok(plan.filter(b => b.game === 'flash' || b.game === 'trace').length <= 1, 'one quiet style per round');
-    const size = R.planSize(plan); assert.equal(size, 10, 'size ' + size);
+    const size = R.planSize(plan); assert.equal(size, plan.reduce((t, b) => t + (R.BOARDS.includes(b.game) ? 1 : 5), 0), 'size ' + size);
     for (let n = 1; n <= size; n++) assert.ok(R.blockAt(plan, n));
     assert.equal(R.blockAt(plan, size + 1), null);
-    if (seed % 3 === 0) assert.ok(!plan.some(b => /^(findshoresh|spotwords)$/.test(b.game)), 'no shoresh style when no word has a shoresh');
+    assert.ok(!plan.some(b => /^(findshoresh|spotwords)$/.test(b.game)), 'the shoresh games are only in the Shoresh mode');
   }
 });
 test('the next round starts on a different style than the last one ended on', () => {
@@ -82,7 +82,7 @@ test('inside a block the engine is asked for the types that style plays (so the 
 });
 test('every engine activity maps to games that exist, and every game maps back to an activity (or is an effort game)', () => {
   for (const [act, gs] of Object.entries(R.GAME_FOR)) for (const g of gs) { assert.ok(R.GAMES[g], g); assert.ok(R.ACTIVITY_OF[g] || g === 'race', g); }
-  for (const g of Object.keys(R.GAMES)) if (!R.GAMES[g].effort) assert.ok(Object.values(R.GAME_FOR).some(l => l.includes(g)), 'unused game ' + g);
+  for (const g of Object.keys(R.GAMES)) if (!R.GAMES[g].effort && !R.SHORESH_GAMES.includes(g) && !R.EXTRA_GAMES.includes(g)) assert.ok(Object.values(R.GAME_FOR).some(l => l.includes(g)), 'unused game ' + g);
 });
 test('all the games of the live tool are brought over: flashcard, tracing, multiple choice, match, target shoot, whack, race, find the shoresh, spot the words', () => {
   for (const g of ['flash', 'trace', 'mc', 'mc2', 'match', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords']) { assert.ok(R.GAMES[g] && R.GAMES[g].from === 'live', g); assert.match(games + app, new RegExp('\\b' + g + '\\b'), g); }
@@ -105,7 +105,7 @@ test('locked games are never chosen until his points reach them', () => {
   }
   const seen = new Set();
   for (let s = 1; s < 200; s++) seen.add(R.chooseGame({ activity: 'match', used: [], total: 60, hasRoot: false, rand: E.mulberry32(s) }));
-  assert.ok(seen.has('memory'));
+  assert.deepEqual([...seen].sort(), ['drag', 'match'], 'memory flip is only in Extra games (owner 2026-12-23)');
 });
 test('a shoresh question without a shoresh for that word falls back to a normal game', () => {
   const g = R.chooseGame({ activity: 'shoresh', used: [], total: 0, hasRoot: false, rand: E.mulberry32(1) });
@@ -228,11 +228,11 @@ test('the picture ids and urls the store accepts are checked', () => {
 
 test('badges count only words he mastered himself, not ones the word check placed as known (first-word badge was wrongly given after a placement)', () => {
   // every tab counts (2026-12-15): his words on My Path, Booklet and Perek together
-  assert.ok(app.includes("mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk).length)(Object.assign({}, st.allWords, st.words))"));
+  assert.ok(app.includes("mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk && w[id] !== st.borrowed[id]).length)(Object.assign({}, st.allWords, st.words))"));
 });
-test('the page has the three tabs, the side panel and no Not sure outside the word check', () => {
-  assert.match(html, /data-tab="vocab1"[\s\S]*data-tab="booklet"[\s\S]*data-tab="perek"/);
-  for (const id of ['side', 'sideLvl', 'sideLvlSub', 'homeStars', 'segs', 'roundNo', 'stC', 'stP', 'stN']) assert.ok(html.includes('id="' + id + '"'), id);
+test('the page has no source tabs, only the weekly booklet link (owner 2026-12-28), the side panel and no Not sure outside the word check', () => {
+  assert.match(html, /<nav class="tabs"[\s\S]*id="solsLink"/); assert.ok(!html.includes('data-tab'));
+  for (const id of ['side', 'sideNew', 'sideNewWords', 'homeStars', 'segs', 'roundNo', 'stC', 'stP', 'stN']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.ok(app.includes("$('unsureBtn').classList.add('hidden')"), 'Not sure hidden when a round starts');
   assert.ok(app.includes("$('unsureBtn').classList.remove('hidden')"), 'and shown only in the placement test');
 });
@@ -258,15 +258,18 @@ test('skipBlock: the style of that question ends, the rest of the block becomes 
       const before = JSON.stringify(plan), cur = R.blockAt(plan, n).game;
       const out = R.skipBlock(plan, n, { total: 500, hasShoresh: true, rand: E.mulberry32(seed + n) });
       assert.equal(JSON.stringify(plan), before, 'the old plan is not changed');
-      assert.equal(R.planSize(out), size, 'same number of questions');
       const now = R.blockAt(out, n).game;
+      // a board is one question: skipping one gives 5 of the other game, and a board taken instead of 5 questions is just one
+      if (!R.BOARDS.includes(cur) && !R.BOARDS.includes(now)) assert.equal(R.planSize(out), size, 'same number of questions');
+      if (R.BOARDS.includes(cur) && !R.BOARDS.includes(now)) assert.equal(R.planSize(out), size + 4);
+      assert.ok(out.every(b => !R.BOARDS.includes(b.game) || b.n === 1), 'never two boards in a row');
       assert.notEqual(now, cur, 'question ' + n + ' moves to a different style than ' + cur);
       for (let k = 1; k < n; k++) assert.equal(R.blockAt(out, k).game, R.blockAt(plan, k).game, 'questions already played keep their style');
-      for (let k = n; k <= size; k++) if (R.blockAt(plan, k).game !== cur) assert.equal(R.blockAt(out, k).game, R.blockAt(plan, k).game, 'later blocks stay');
+      const tail = plan.slice(plan.findIndex(b => b.game === cur) + 1); if (tail.length) assert.deepEqual(out.slice(-tail.length), tail, 'later blocks stay');
     }
   }
 });
-test('skipBlock: never a locked game, never the quiet styles, never the shoresh games when the list has none', () => {
+test('skipBlock: never a locked game, never the quiet styles, never the shoresh games', () => {
   for (let seed = 1; seed <= 80; seed++) {
     const out = R.skipBlock([{ game: 'mc', n: 4 }, { game: 'match', n: 3 }], 2, { total: 0, hasShoresh: false, rand: E.mulberry32(seed) });
     const g = R.blockAt(out, 2).game;
@@ -296,12 +299,10 @@ test('skip: no answer is recorded (no mastery, points or streak), only a per-sty
   assert.match(teacherJs, /skips/); assert.ok(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8').includes('id="skipped"'));
   assert.ok(!/id="skipped"[^]*?<\/section>/.test(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8').split('tmissed')[1] || ''), 'the skip list is not inside the small scrolling missed-words card');
 });
-test('every button does something: tabs (My Path, Booklet, Perek with 18 / 19), word cards, level squares, cards and badges all have a handler', () => {
-  assert.ok(!app.includes('coming soon!') && app.includes('function tabClick') && app.includes('useTab(tab)') && app.includes("$('perekPick').onclick"));
-  assert.ok(app.includes("document.querySelectorAll('#tabs .tab').forEach(b => { b.onclick = () => tabClick(b); })"));
-  assert.ok(app.includes("$('tiles').onclick") && app.includes("$('sideChips').onclick") && app.includes("querySelectorAll('[data-hint]')"));
+test('every button does something: word cards, cards and badges all have a handler', () => {
+  assert.ok(!app.includes('coming soon!') && !app.includes('tabClick'));
+  assert.ok(app.includes("$('tiles').onclick") && app.includes("querySelectorAll('[data-hint]')"));
   assert.ok(app.includes('class="tile ${cls}" data-id'), 'cards carry their word');
-  assert.ok(app.includes('<button type="button" class="c10'), 'level squares are real buttons');
 });
 test('the Booklet and Perek tabs are real, clickable buttons (not aria-disabled), so a click can say "coming soon"', () => {
   assert.ok(!/aria-disabled/.test(html), 'no aria-disabled tabs in the page');
@@ -352,7 +353,6 @@ test('speed run and words wall are wired: buttons, views, answers saved like any
   assert.ok(!/speak\(/.test(sp), 'no sound by itself');
   assert.ok(sp.includes('? 250 : 900'), 'auto-advance right away');
   assert.ok(!/R0|finishRound|intro\(/.test(app.slice(app.indexOf('function speedBegin'), app.indexOf('function speedDone'))), 'no round breaks');
-  assert.ok(app.includes("if (st.mode === 'speed') return status("), 'a tab click mid speed run says so');
   assert.ok(app.includes('<div class="wface wback"><span class="en">') && app.includes('data-say') && app.includes('function flipTile'), 'a tile flips to the English with its 🔊');
   assert.ok(app.includes("ev.target.closest('[data-say]')) return; const t = ev.target.closest('.wtile')"), 'the 🔊 does not flip the tile');
   assert.ok(app.includes("'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall'"));
@@ -406,7 +406,7 @@ test('whack-a-word: each word pops up and down in its OWN hole, Hebrew only on t
   assert.equal((body.match(/at\[spots\[i\]\] = c/g) || []).length, 1);
   assert.ok(!/gridColumn|gridRow|T\.set\(place/.test(body), 'signs never move to another hole');
   // signs: Hebrew (with nekudos, the label as given), never the English; the English is on the banner with a speaker
-  assert.match(body, /class="target he sign"[^`]*\$\{esc\(c\.label\)\}/);
+  assert.match(body, /class="target he sign[^`]*\$\{esc\(c\.label\)\}/);
   assert.match(body, /wkbanner gprompt">\$\{o\.say\(q\.prompt\.en/);
   assert.ok(!/c\.en|prompt\.he/.test(body));
   // fair: only a sign fully up, before it goes down; the tap check comes before a miss is counted
@@ -457,7 +457,7 @@ test('a round plans only styles enough of his words can play (odd one out, the s
   }
   assert.equal(R.playable('odd', { odd_one_out: R.MIN_PLAYERS }), true);
   assert.ok(R.skipBlock([{ game: 'mc', n: 6 }, { game: 'race', n: 6 }], 2, { total: 9999, counts, rand: E.mulberry32(4) }).every(b => !/^(odd|findshoresh|spotwords)$/.test(b.game)));
-  assert.match(app, /counts: E\.playCounts\(st\.bank, st\.words, st\.profile, st\.day\)/);
+  assert.match(app, /counts: E\.playCounts\(st\.bank, practiceWords\(\), st\.profile, st\.day\)/);
 });
 test('in a real sitting one game runs about 6 questions in a row, rarely switching for a word that cannot play it', () => {
   let stretches = [], off = 0, all = 0;
@@ -472,7 +472,7 @@ test('in a real sitting one game runs about 6 questions in a row, rarely switchi
       if (!words[it.id]) { words[it.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id: it.id, ok: true }); n--; q--; continue; }
       const game = R.gameFor({ style, activity: it.activity, total: 300, hasRoot: !!bank.entries.find(e => e.id === it.id).root, rand });
       all++; if (game !== style) off++;
-      if (game === cur) len++; else { if (cur) stretches.push(len); cur = game; len = 1; }
+      if (game === cur) len++; else { if (cur && !R.BOARDS.includes(cur)) stretches.push(len);   /* a board is one question by design */ cur = game; len = 1; }
       const gap = E.gapSince(hist, it.id);
       words[it.id] = R.countsTowardMastery(game) ? E.applyAnswer(words[it.id], { activity: game === 'race' ? R.raceActivity(it.activity) : R.ACTIVITY_OF[game], correct: true, day, gap }) : E.practice(words[it.id], { activity: R.ACTIVITY_OF[game], day, gap });
       hist.push({ id: it.id, ok: true }); sinceGame = it.activity === 'match' ? 0 : sinceGame + 1;
@@ -494,17 +494,16 @@ test("whack-a-word uses the owner's art as small WebP files: field, hole, sign a
   assert.ok(!/img\/whack\/[a-z]+\.png/.test(css + games), 'no big PNG copies are loaded');
 });
 
-test('My level shows the same level number as the top of the page (Level N, then "m of 10 mastered, k more to finish")', () => {
+test('the words he is on say "m of 5 mastered, k more to finish", with no level number (owner 2026-12-28)', () => {
   const app = fs.readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', 'app.js'), 'utf8');
-  assert.match(app, /\$\('sideLvl'\)\.textContent = 'Level ' \+ lvl/);
-  assert.match(app, /\$\('sideLvlSub'\)\.textContent = li\.text/); assert.match(app, /\$\('levelCount'\)\.textContent = li\.text/);
+  assert.doesNotMatch(app, /'Level '|sideLvl/); assert.match(app, /byWeek\(\) \? lvName\(li\.n\) : 'My words now'/); assert.match(app, /\$\('levelCount'\)\.textContent = li\.text/);
   assert.match(app, /' of ' \+ ids\.length \+ ' mastered' \+ \(left \? ', ' \+ left \+ ' more to finish'/);
 });
 
 test('the level progress shows once: no side panel on home, no streak or My journey side cards (owner 2026-12-13)', () => {
   assert.ok(!/SIDE_VIEWS = \[[^\]]*'v-home'/.test(app), 'home has no side panel');
   for (const id of ['sideStreak', 'sideTotal', 'sideStars', 'homePts']) assert.ok(!html.includes('id="' + id + '"'), id + ' is gone');
-  assert.equal((html.match(/class="card sidecard/g) || []).length, 2, 'My level and the new words only');
+  assert.equal((html.match(/class="card sidecard/g) || []).length, 1, 'the new words of the round only');
 });
 
 test('Words I know: reached from home, a level picker and cards, saved to his account (owner 2026-12-13)', () => {
@@ -521,10 +520,10 @@ test("home shows the painted boy from My Island, from Shorashim's own art folder
 });
 
 test('the same painted boy on the finish, level-up and speed-run screens; the old cartoon is gone (owner 2026-12-13)', () => {
-  for (const v of ['v-done', 'v-levelup', 'v-speedpick', 'v-speeddone']) {
+  for (const v of ['v-done', 'v-levelup', 'v-speedpick', 'v-speeddone', 'v-matchdone']) {
     const sec = html.slice(html.indexOf('<section id="' + v + '"'), html.indexOf('</section>', html.indexOf('<section id="' + v + '"')));
     assert.match(sec, /<img class="mascot sm avatar" src="img\/avatar\/boy\.webp"/, v);
   }
   assert.ok(!html.includes('s-boy'), 'old cartoon drawing removed');
-  assert.equal((html.match(/img\/avatar\/boy\.webp/g) || []).length, 5, 'home + 4 screens');
+  assert.equal((html.match(/img\/avatar\/boy\.webp/g) || []).length, 6, 'home + 5 screens');
 });

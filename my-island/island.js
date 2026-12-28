@@ -1122,7 +1122,7 @@
     var was = pageCovered();
     setInterval(function () {
       var now = pageCovered();
-      if (now) [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { if (d.id !== 'fttGalleryShareDialog') d.close(''); });
+      if (now) [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(''); });
       else if (was && $('loading').hidden) maybeCelebrate();
       was = now;
     }, 400);
@@ -1182,7 +1182,7 @@
       render();
       maybeCelebrate();
     } catch (e) {
-      $('loading').innerHTML = esc(e.message || 'Could not open My Island.') + '<br><a href="../index.html">Back to Fun Torah Tools</a>';
+      $('loading').innerHTML = esc(e.message || 'Could not open My Island.') + '<br><a href="../index.html">🏠 Home</a>';
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

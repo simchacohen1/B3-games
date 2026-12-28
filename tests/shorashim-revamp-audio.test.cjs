@@ -9,17 +9,30 @@ test('every place that prints an English word also has its 🔊 button', () => {
   for (const [name, src] of [['app', app], ['games', games]]) {
     const printers = src.split('\n').filter(l => /esc\((get\(id\)\.en|e\.en|q\.prompt\.en|c\.label|p\.en|r\.en|d\.en)\)/.test(l));
     assert.ok(printers.length >= 3, name);
-    for (const l of printers.filter(x => !/fben|class="arena/.test(x))) assert.match(l, /say\(|data-say/, 'English printed without 🔊 in ' + name + ': ' + l.trim().slice(0, 90));
+    for (const l of printers.filter(x => !/fben|class="arena|class="choice he[^`]*data-id="\$\{esc\(c\.id\)\}" dir="rtl"/.test(x))) assert.match(l, /say\(|data-say/, 'English printed without 🔊 in ' + name + ': ' + l.trim().slice(0, 90));
   }
   assert.ok(app.includes("say(e.en, 'tiny')"), 'the feedback after an answer has its Hear it button');
   assert.match(app, /closest\('\[data-say\]'\)[\s\S]{0,120}speak\(b\.dataset\.say\)/, 'one handler speaks what a button carries');
 });
 
-test('nothing is ever spoken by itself: speak() is only called from the 🔊 click handler', () => {
+test('only English is ever read aloud, never the Hebrew, with or without a Hebrew voice on the computer (owner 2026-12-27)', () => {
+  assert.doesNotMatch(app + games + html, /sayWord|sayhe|he-IL|SpeechSynthesisUtterance|speechSynthesis/, 'no Hebrew voice anywhere on the page');
+  assert.match(app, /play: id => speak\(ent\(id\)\.en\)/, 'a right drop in drag and drop reads the English');
+  const said = (app + games).match(/data-say="\$\{esc\(([^)]*)\)\}/g) || [];
+  for (const x of said) assert.doesNotMatch(x, /\.he\b/, x);
+  // run the real speak(): what reaches the voice is exactly the English it was given
+  const src = app.slice(app.indexOf('function speak(text)')).split('\n')[0], heard = [];
+  const speak = new Function('window', 'document', src + '\nreturn speak;')({ SolsVoice: { speak: t => { heard.push(t); } } }, { querySelectorAll: () => [] });
+  speak('Son'); assert.deepEqual(heard, ['Son']);
+});
+
+test('nothing is ever spoken by itself: only his own tap speaks (a 🔊, a right drop, or turning over a review card)', () => {
   for (const src of [app, games]) {
-    const calls = src.split('\n').filter(l => /\bspeak\(/.test(l) && !/function speak\(/.test(l) && !/speechSynthesis\.speak/.test(l));
+    const calls = src.split('\n').filter(l => /\bspeak\(/.test(l) && !/function speak\(/.test(l) && !/play: id => speak\(ent\(id\)\.en\)/.test(l) && l.trim() !== 'speak(e.en);');
     for (const l of calls) assert.match(l, /dataset\.say/, 'auto speech: ' + l.trim().slice(0, 100));
   }
+  const open = app.slice(app.indexOf('function cardOpen()'), app.indexOf('function cardSaid('));
+  assert.equal(app.split('\n').filter(l => l.trim() === 'speak(e.en);').length, 1); assert.match(open, /\n\s+speak\(e\.en\);/, 'the review card reads its English when he taps it');
   assert.ok(!/hear_to_heb/.test(games), 'no listening game');
   assert.ok(!/q\.prompt\.speak/.test(app + games), 'no listening prompt');
 });

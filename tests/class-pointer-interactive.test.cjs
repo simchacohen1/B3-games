@@ -121,12 +121,12 @@ test('a boy who joins late starts from the newest full picture',()=>{
   assert.deepEqual(h.map(e=>e.timestamp),[5,5,6]);
 });
 
-test('the teacher\'s page takes taps only through the checked path, and classroom.js routes only ia-tap / ia-resync / ia-page / ia-shown to it',()=>{
+test('the teacher\'s page takes taps only through the checked path, and classroom.js routes only ia-tap / ia-text / ia-key / ia-wheel / ia-resync / ia-page / ia-shown to it',()=>{
   const mode=read('class-pointer-prototype/interactive-mode.js');
   assert.match(mode,/const tap=Core\.cleanTap\(state,member,message,Date\.now\(\),rate\)/);
   assert.match(mode,/if\(!frame\|\|event\.source!==frame\.contentWindow\)return/,'only the activity frame may send pictures');
   const cls=read('class-pointer-prototype/classroom.js');
-  assert.equal((cls.match(/message\.type==='ia-tap'\|\|message\.type==='ia-resync'\|\|message\.type==='ia-page'\|\|message\.type==='ia-shown'\)/g)||[]).length,2,'an explicit list, twice (lesson and companion paths)');
+  assert.equal((cls.match(/message\.type==='ia-tap'\|\|message\.type==='ia-text'\|\|message\.type==='ia-key'\|\|message\.type==='ia-wheel'\|\|message\.type==='ia-resync'\|\|message\.type==='ia-page'\|\|message\.type==='ia-shown'\)/g)||[]).length,2,'an explicit list, twice (lesson and companion paths)');
   assert.match(cls,/startsWith\('ia-'\)\)\{if\(admitted\)window\.ClassPointerInteractiveView\?\.fromTeacher\(message\)/);
   const share=read('class-pointer-prototype/activity-share.js');
   assert.match(share,/startsWith\('ia-'\)\)\{if\(admitted\)window\.ClassPointerInteractiveView\?\.fromTeacher\(message\)/);
@@ -171,4 +171,13 @@ test('the start card, the Switch menu and the red Stop know about Interactive',(
   assert.match(read('class-pointer-prototype/classroom-annotate.js'),/\['openInteractive','👆','Interactive'\]/);
   const html=read('class-pointer-prototype/classroom.html');
   for(const f of ['interactive-core.js','interactive-mode.js','interactive-view.js'])assert.ok(html.includes(f),f);
+});
+
+test('find the word: the tap also says WHICH word he tapped, as plain numbers and letters only; anything odd leaves just the spot',()=>{
+  const m=boy('Moshe','s1'),st={active:true,id:'L1',controller:Core.studentKey(m)};
+  const t=o=>Core.cleanTap(st,m,{type:'ia-tap',id:'L1',x:.5,y:.25,...o},0,null),spot={x:.5,y:.25};
+  assert.deepEqual(t({n:12,fx:.5,fy:.51239,w:'בראשית',s:3,e:9}),{...spot,n:12,fx:.5,fy:.5124,w:'בראשית',s:3,e:9});
+  assert.deepEqual(t({n:12,fx:.5,fy:.5,w:''}),{...spot,n:12,fx:.5,fy:.5,w:''});
+  for(const bad of [{n:'12'},{n:0},{n:1.5},{fx:2},{fy:NaN},{fx:'0.5'},{w:5},{w:'x'.repeat(41)},{s:3},{s:5,e:5},{s:-1,e:4},{s:0,e:900}])assert.deepEqual(t({n:12,fx:.5,fy:.5,w:'a',...bad}),spot,JSON.stringify(bad));
+  assert.deepEqual(t({n:12,fx:.5,fy:.5,w:'a',html:'<b>'}),{...spot,n:12,fx:.5,fy:.5,w:'a'},'nothing else gets through');
 });

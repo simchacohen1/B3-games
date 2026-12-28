@@ -41,12 +41,12 @@ test('a list needs enough different words; too few, too many or look-alike meani
   assert.equal(L.validate(dup).ok, false);
 });
 
-test('a list becomes levels of 10 in its own order, with no tiny or oversized level', () => {
+test('a list becomes levels of 5 in its own order, with no tiny or oversized level', () => {
   for (const n of [6, 9, 10, 11, 14, 15, 20, 21, 23, 24, 95, 300]) {
     const b = L.toBank(words(n));
     assert.equal(b.entries.length, n);
     assert.deepEqual(b.levels.flatMap(l => l.ids), words(n).map(e => e.id), 'order kept, every word once');
-    assert.ok(b.levels.every(l => l.ids.length <= 10 && (b.levels.length === 1 || l.ids.length >= 5)), n + ': ' + b.levels.map(l => l.ids.length));
+    assert.ok(b.levels.every(l => l.ids.length <= 7 && (b.levels.length === 1 || l.ids.length >= 4)), n + ': ' + b.levels.map(l => l.ids.length));
     b.levels.forEach(l => l.ids.forEach(id => assert.equal(b.entries.find(e => e.id === id).level, l.n)));
   }
 });
@@ -61,7 +61,7 @@ test('stored lists round-trip with their order, and a broken stored list is read
 
 test('the list a class uses: built-in, the teacher\'s own, and a list that cannot be found', () => {
   const v = L.activeFor({ settings: {}, vocabBank: vocab, builtin });
-  assert.equal(v.key, 'vocab1'); assert.equal(v.bank, vocab);
+  assert.equal(v.key, 'vocab1'); assert.equal(v.bank.entries.length, vocab.entries.length); assert.equal(v.bank.levels.length, 137); assert.equal(vocab.levels.length, 70, 'the file itself is not changed');
   const bk = L.activeFor({ settings: { listKey: 'booklet' }, vocabBank: vocab, builtin });
   assert.equal(bk.count, 180); assert.equal(bk.bank.entries.length, 180); assert.ok(bk.bank.entries.every(e => e.id.startsWith('bk-')));
   const own = L.toStored('Week 3', words(14));
@@ -104,13 +104,12 @@ test('every question, the placement test and the games use only the words of the
 
 test('the student page and the teacher page are wired to the list', () => {
   const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8'), t = fs.readFileSync('shorashim/revamp/teacher.js', 'utf8'), tl = fs.readFileSync('shorashim/revamp/teacher-lists.js', 'utf8');
-  assert.match(app, /L\.activeFor\(/); assert.match(app, /st\.bank = act\.bank/);
+  assert.match(app, /L\.activeFor\(/); assert.match(app, /st\.bank = weekly \? await bookletBank\(\) : act\.bank/);
   assert.doesNotMatch(app, /st\.bank = (vocab|bank)\b(?!\s*=)/, 'the page must use the list\'s bank, never the Vocab bank directly');
   assert.match(app, /completed: \[\], start: st\.pl\.start/, 'a new test starts the levels again for the new list');
   assert.match(t, /L\.activeFor\(/); assert.doesNotMatch(t, /enabled:/, 'no on/off switch on the teacher page (2026-12-14): the usual open/close decides');
-  // changing the list owes every boy the word check again, through the same retake note the Retake button writes
-  assert.match(tl, /updateSettings\(db, ws, classId, \{ listKey: key/);
-  assert.match(tl, /writeTeacherNote\(db, ws, classId, sid, \{ retakeAt: now/);
+  // changing the list asks nobody for a word check and writes nothing on any boy (owner 2026-12-28; tests/shorashim-source.test.cjs)
+  assert.match(tl, /S\.switchSource\(db, ws, classId, \{ key, name:/); assert.doesNotMatch(tl, /retakeAt/);
   // the teacher page shows which list is set
   assert.match(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8'), /id="listName"/);
   assert.match(tl, /\$\('listName'\)\.textContent = nameOf\(key\)/);
@@ -123,14 +122,14 @@ test('the list editor adds a Hebrew word only once (two tiles with the same Hebr
   assert.equal(L.hebKey('יָשַׁב'), L.hebKey('יָשַׁב'));
 });
 
-test('tabs (owner 2026-12-15): Booklet opens the 3rd grade booklet list, Perek opens Perek 18 or 19, My Path is the class list; nothing new is saved', () => {
+test('a perek and the previous booklet are side lists: what is saved for the regular path is never written over, and the boy has no button for them (owner 2026-12-28)', () => {
   const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8'), html = fs.readFileSync('shorashim/revamp/index.html', 'utf8');
-  assert.ok(app.includes("const want = tab === 'perek' ? 'perek' + (perek || perekNum()) : (tab === 'booklet' ? 'booklet' : '');"));
-  assert.ok(app.includes('const meta = (await loadBuiltin()).find(l => l.key === want);'));
-  assert.ok(html.includes('data-perek="18"') && html.includes('data-perek="19"'));
+  assert.ok(app.includes("const want = tab === 'perek' ? 'b' + perek : (tab === 'booklet' ? 'booklet' : '')"));
+  assert.ok(app.includes("(await loadBuiltin()).find(l => l.key === 'booklet')"));
+  assert.ok(!/data-tab|perakimBox|perekPick/.test(html));
   // a side list never writes its own profile or the summary the teacher sees: only My Path's profile (theme, time) is saved
   const sp = app.slice(app.indexOf('function saveProfile()'), app.indexOf('function levelUp('));
-  assert.ok(sp.indexOf('if (st.side)') < sp.indexOf('saveSummary'), 'the summary is only written on My Path');
+  assert.ok(sp.includes('if (st.side || byWeek() || st.main.saved) {') && sp.indexOf('if (st.side || byWeek()') < sp.indexOf('saveSummary') && sp.includes('if (!st.side) { const s = E.summary'), 'a side tab never writes the summary');
   const built = require('../shorashim/revamp/lists.json').lists;
   const g = {}; new Function('window', fs.readFileSync('shorashim/booklet-3rd-grade.js', 'utf8'))(g);
   assert.equal(built.find(l => l.key === 'booklet').entries.length, g.FTT_BOOKLET_SHORASHIM.filter(x => !x.hidden).length);

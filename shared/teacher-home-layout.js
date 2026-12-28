@@ -20,6 +20,7 @@
     { id: 'record-mishnayos', section: 'learning' },
     { id: 'rashi-letters', section: 'learning' },
     { id: 'shorashim', section: 'learning' },
+    { id: 'sols-shoroshim', section: 'learning' },
     { id: 'chazara', section: 'learning' },
     { id: 'gematria', section: 'learning' },
     { id: 'halacha', section: 'learning' },
@@ -44,6 +45,7 @@
     { id: 'daily-points', section: 'class', hidden: true },
     { id: 'gallery', section: 'class', hidden: true },
     { id: 'tag', section: 'class', hidden: true },
+    { id: 'class-reports', section: 'reports' },
     { id: 'class-dashboard', section: 'reports' },
     { id: 'activity-history', section: 'reports' }
   ];
@@ -225,6 +227,8 @@
     var l = normalize(layoutIn) || defaultLayout(), have = {};
     (availableSide || []).forEach(function (id) { have[id] = 1; });
     var top = l.pinned.filter(function (id) { return have[id]; });
+    // "What's open, when" (the new lock, 20 Dec 2026) always sits first on top, also in a layout saved before it existed.
+    if (have['whats-open']) { top = top.filter(function (id) { return id !== 'whats-open'; }); top.unshift('whats-open'); }
     var more = SIDE.filter(function (id) { return have[id] && top.indexOf(id) < 0; });
     (availableSide || []).forEach(function (id) { if (top.indexOf(id) < 0 && more.indexOf(id) < 0) more.push(id); });
     return { top: top, more: more };

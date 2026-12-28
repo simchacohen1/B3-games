@@ -153,10 +153,43 @@
     }else s.menuState=cleanMenu(message);
     layerOf(s);drawOverlay(s);
   }
+  // How many ms behind this boy's picture is, or 0 when that is not known (nothing came lately). His clock and this one differ, so the fastest
+  // message so far counts as "no delay"; what is slower than that, plus the time a change waited on his computer, is how late it is.
+  const LAG_FRESH_MS=6000;
+  function noteLag(s,m,message){
+    if(!Number.isFinite(message.t))return;
+    const now=Date.now(),off=now-message.t,q=num(message.q,0,120000);
+    if(s.lagId!==m.id){s.lagId=m.id;s.minOff=off}
+    s.minOff=Math.min(s.minOff,off);
+    s.lag=Math.min(120000,Math.max(off-s.minOff,num(m.rtt,0,60000)/2)+q);s.lagAt=now;
+  }
+  function lagMs(m){const s=sessionOf(m,false);return s&&s.lagAt&&s.lagId===m.id&&Date.now()-s.lagAt<LAG_FRESH_MS+s.lag?s.lag:0}
+  // A big picture comes in small parts (see sendInParts in live-mirror-student.js). Gives the whole message back when its last part is here,
+  // otherwise null. m.mirrorIn = how far it is, so his tile can say that his new screen is on the way.
+  const MAX_PARTS=1200,MAX_PART=16000;
+  function join(m,p){
+    const len=p&&p.d?(typeof p.d==='string'?p.d.length:p.d.byteLength):0;   // (bytes arrive as an ArrayBuffer, which has no length)
+    if(!m||!Number.isInteger(p.i)||!Number.isInteger(p.n)||p.n<1||p.n>MAX_PARTS||!len||len>MAX_PART||!(typeof p.d==='string'||p.d.byteLength>0))return null;
+    let x=m.mirrorIn;const now=Date.now();
+    if(p.i===0)x=m.mirrorIn={id:p.id,n:p.n,got:0,since:now,at:now,list:[]};
+    if(!x||x.id!==p.id||x.n!==p.n||p.i!==x.got){m.mirrorIn=null;return null}
+    x.list.push(typeof p.d==='string'?p.d:new Uint8Array(p.d));x.got++;x.at=now;
+    if(x.got<x.n)return null;
+    m.mirrorIn=null;
+    let d;
+    if(p.c===1){d=new Uint8Array(x.list.reduce((a,y)=>a+y.length,0));let at=0;for(const y of x.list){d.set(y,at);at+=y.length}}else d=x.list.join('');
+    return{type:'mirror-data',c:p.c===1?1:0,d,t:p.t,q:p.q};
+  }
+  // His replay broke: ask his page for a whole picture now, instead of an empty tile until the next one is due (45 seconds to 3 minutes).
+  // A page whose picture breaks every time is asked at most 3 times.
+  function wantsFresh(m){
+    const s=sessionOf(m,false);if(!s||!s.broken||s.asks>=3||Date.now()-(s.askedAt||0)<10000)return false;
+    s.broken=false;s.asks=(s.asks||0)+1;s.askedAt=Date.now();return true;
+  }
   function fromStudent(m,message){
     if(message&&(message.type==='mirror-ptr'||message.type==='mirror-menu')&&m){overlayFromStudent(m,message);return}
     if(!message||message.type!=='mirror-data'||!m)return;
-    const s=sessionOf(m,true);if(foreign(s,m))return;s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;
+    const s=sessionOf(m,true);if(foreign(s,m))return;s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;noteLag(s,m,message);
     // A boy's page reconnected or moved to another page: keep his last picture on screen until his new page sends a fresh
     // full picture (the tile must never go blank or vanish for a blip). Anything older than that picture is thrown away.
     if(s.connId!==m.id){s.connId=m.id;s.pending=[];s.awaitFull=true;s.pics=null}
@@ -170,7 +203,8 @@
         // Too far behind (tile hidden for a long time): keep only from the newest full picture.
         const at=lastFull(s.pending);s.pending=at>=0?s.pending.slice(at):[];
       }
-      schedule(s);
+      if(s.awaitFull&&lastFull(s.pending)>=0){clearTimeout(s.timer);s.timer=0;flush(s)}   // his new page: draw it now
+      else schedule(s);
     });
   }
   // ---- Canvas pictures sent by the boy's page (see picsOnce in live-mirror-student.js): painted behind the replayed canvases (same order). ----
@@ -190,6 +224,15 @@
     for(const f of Array.from(doc.querySelectorAll('iframe')))try{const d=f.contentDocument;if(d)out.push(...Array.from(d.querySelectorAll('canvas')))}catch{}
     return out;
   }
+  // In the replay of an activity no scripts may run, and a browser then lays a <canvas> out as if it were empty text: 0 wide, so the game's
+  // picture had no room and the tile was white. This gives such a canvas its own size back. The rule is as weak as a rule can be
+  // (:where), so any size the activity itself sets still wins.
+  function roomFor(c){
+    const doc=c.ownerDocument,w=c.width,h=c.height;if(!doc||!doc.head||!(w>0&&h>0))return;
+    const size=w+'x'+h;if(c.__b3size===size)return;c.__b3size=size;c.setAttribute('data-b3-canvas',size);
+    const style=doc.createElement('style');style.textContent=':where(canvas[data-b3-canvas="'+size+'"]){display:inline-block;width:'+w+'px;height:auto;aspect-ratio:'+w+'/'+h+'}';
+    doc.head.insertBefore(style,doc.head.firstChild);
+  }
   function applyPics(s){
     if(!s.pics)return;
     try{
@@ -197,6 +240,7 @@
         const list=canvasesOf(s,fr),pics=s.pics[fr];
         for(const i of Object.keys(pics)){
           const c=list[Number(i)];if(!c||!c.style)continue;
+          if(fr===1)roomFor(c);
           if(c.__b3pic===pics[i]&&c.style.backgroundImage)continue;
           c.__b3pic=pics[i];c.style.backgroundImage='url("'+pics[i]+'")';c.style.backgroundSize='100% 100%';c.style.backgroundRepeat='no-repeat';
         }
@@ -231,7 +275,7 @@
       if(at>=0){rebuild(s,list.slice(at))}   // a fresh full picture: start the replay over from it (also drops old history)
       else if(s.replayer){{const now=Math.max(Date.now(),s.lastStamp||0);s.lastStamp=now;for(const e of list){e.timestamp=now;s.replayer.addEvent(e);s.log.push(e);s.stat.added++}applyPics(s)}}
       else s.pending=list.slice(-MAX_PENDING);  // no full picture yet
-    }catch(err){s.stat.err=String(err&&err.message||err);reset(s)}
+    }catch(err){s.stat.err=String(err&&err.message||err);reset(s);s.broken=true}
   }
   function rebuild(s,events,picId){s.stat.rebuilds++;
     const root=document.createElement('div');root.className='lm-root';
@@ -291,5 +335,5 @@
   function forgetAll(){for(const s of Array.from(sessions.values())){if(s.ro)s.ro.disconnect();reset(s);clearTimeout(s.timer)}sessions.clear()}
   // Start loading the library as soon as Live Screens is about to be used.
   function preload(){return loadLib().catch(()=>{})}
-  window.ClassPointerLiveMirror={fromStudent,setRep,attach,detach,ready,pictureFrom,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
+  window.ClassPointerLiveMirror={fromStudent,join,wantsFresh,setRep,attach,detach,ready,pictureFrom,lagMs,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
 })();

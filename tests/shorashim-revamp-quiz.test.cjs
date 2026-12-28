@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const E = require('../shorashim/revamp/engine.js');
 const Q = require('../shorashim/revamp/quiz.js');
-const bank = require('../shorashim/revamp/bank.json');
+const bank = require('../shorashim/revamp/lists.js').halves(require('../shorashim/revamp/bank.json'));   // levels of 5, as the page uses it
 
 test('every word, in every question type, has exactly one right answer and 4 different choices', () => {
   for (const e of bank.entries) {
@@ -56,6 +56,6 @@ test('a word with no look-alikes asked as odd-one-out falls back to a normal que
 test('the line under Start says what is waiting; there is no daily plan or limit', () => {
   assert.match(Q.homeText({ reviews: 3, hasNew: true }), /3 words to review and new words waiting. Go as long as you like/);
   assert.match(Q.homeText({ reviews: 1, hasNew: false }), /1 word to review/);
-  assert.match(Q.homeText({ allDone: true }), /Everything in your levels is mastered/);
+  assert.match(Q.homeText({ allDone: true }), /You mastered every word here/);
   assert.ok(!/minutes|questions/.test(Q.homeText({ reviews: 3, hasNew: true })));
 });

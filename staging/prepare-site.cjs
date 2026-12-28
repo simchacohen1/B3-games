@@ -130,6 +130,13 @@ function stageSource(siteRoot, env = process.env) {
       // Real rosters never go to staging: the weekly marks screen then runs on the fictional class and cannot send.
       content = "window.WEEKLY_NIGRI_ROSTER = null;\n";
     }
+    if (relative === 'assignment-center/boy-progress.js') {
+      // Real morning lists (B3 ET / WT) never go to staging. A staging browser test may set window.HW_MORNING_BOYS_TEST
+      // for its own fictional class to check that boys off the list are left out.
+      const lists = /\/\*morning-lists\*\/[\s\S]*?\/\*end-morning-lists\*\//;
+      if (!lists.test(content)) throw new Error('Cannot find the morning lists in assignment-center/boy-progress.js.');
+      content = content.replace(lists, '(typeof window !== "undefined" && window.HW_MORNING_BOYS_TEST) || {}');
+    }
     if (relative === 'paid-api.js') {
       // The allowlist is a regex, so its host is written with escaped dots and
       // the plain-text host replacement above never reaches it. Point the
@@ -218,6 +225,10 @@ function stageSource(siteRoot, env = process.env) {
       const pattern = /const ROSTERS\s*=\s*\{[\s\S]*?\n\};/;
       if (!pattern.test(content)) throw new Error('Cannot safely replace the Attendance roster in sync-to-nigri/index.html.');
       content = content.replace(pattern, 'const ROSTERS={"Test Class Alef":["Test Student A1","Test Student A2","Test Student A3"]};');
+      // The real confirmed-number list never goes to staging either: the fictional boys count as confirmed (a test can take one off).
+      const ready = /const NIGRI_READY\s*=\s*new Set\([^\n]*\);/;
+      if (!ready.test(content)) throw new Error('Cannot find the confirmed Nigri list in sync-to-nigri/index.html.');
+      content = content.replace(ready, 'const NIGRI_READY=new Set(["Test Student A1","Test Student A2","Test Student A3","Test Student B1","Test Student B2",...listNames(NIGRI_LIST.attendanceReady)]);');
     }
     content = content.replace(/(\bADMIN_PASSWORD_HASH\s*=\s*)['"][a-f0-9]{64}['"]/gi, '$1"staging-disabled"');
     for (const name of PRODUCTION_STUDENT_NAMES) content = content.split(name).join('Fictional Staging Student');

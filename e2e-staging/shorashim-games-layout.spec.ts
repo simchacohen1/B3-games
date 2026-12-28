@@ -2,9 +2,11 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
 import { problems } from '../e2e/helpers/shorashim-layout';
 import { traceIt } from './shorashim-trace';
+import { openMore } from './shorashim-nav';
 
 // Shorashim revamp on the REAL staging preview: every game screen fits and nothing overlaps, at 1366x768 and 1280x720.
 // A fictional boy in the session's OWN temporary class; the round plan is set to "this game, 3 questions" in the page.
@@ -19,10 +21,11 @@ const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher'
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || alef.length < 1 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 
 const STUDENT = 'test_student_alef';
 const SIZES = [{ width: 1366, height: 768 }, { width: 1280, height: 720 }];
-const GAMES = ['intro', 'mc', 'mc2', 'odd', 'match', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords', 'flash', 'trace', 'memory', 'catch', 'truefalse'];
+const GAMES = ['intro', 'mc', 'mc2', 'odd', 'match', 'drag', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords', 'flash', 'trace', 'memory', 'catch', 'truefalse'];
 const ROOT = path.resolve(__dirname, '..');
 
 function seedIds(game: string): string[] {
@@ -36,11 +39,14 @@ function seedIds(game: string): string[] {
   return bank.levels[0].ids.slice(0, 8);
 }
 
+/* the shoresh games are a mode of their own (owner 2026-12-22): he opens them with the Shoresh games button, after his levels are mastered */
+const isShoresh = (game: string) => game === 'findshoresh' || game === 'spotwords';
 async function toGame(page: Page, game: string, size: { width: number; height: number }) {
   await page.goto(SITE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
   await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 60_000 });
-  await page.evaluate(g => { (window as any).ShorashimRounds.planRound = () => [{ game: g === 'intro' ? 'mc' : g, n: 3 }]; }, game);
-  await page.locator('#startBtn').click();
+  await page.evaluate(g => { const R = (window as any).ShorashimRounds, real = R.planShoresh; R.planRound = () => [{ game: g === 'intro' ? 'mc' : g, n: 3 }]; R.planShoresh = (w: any, o: any) => real(w, o).filter((x: any) => x.game === g); }, game);
+  if (isShoresh(game)) await openMore(page);
+  await page.locator(isShoresh(game) ? '#shoreshBtn' : '#startBtn').click({ timeout: 15_000 });   // one stuck game is reported, it never holds up the whole sweep
   const seen: string[] = [];
   for (let i = 0; i < 60; i++) {
     await page.waitForTimeout(250);
@@ -58,7 +64,7 @@ async function toGame(page: Page, game: string, size: { width: number; height: n
 }
 
 test('every game fits and nothing overlaps on the staging preview, at 1366x768 and 1280x720', async ({ browser }) => {
-  test.setTimeout(40 * 60 * 1000);
+  test.setTimeout(18 * 60 * 1000);
   let CLASS = '';
   const ownClass = !process.env.FTT_SHORASHIM_CLASS;   // on GitHub the run makes (and deletes) the class and names it here; locally the spec makes its own
   if (ownClass) { try { tempClass('delete', 'TEST-SHORASHIM-GL'); } catch (_) { /* nothing left over */ } }
@@ -87,10 +93,11 @@ test('every game fits and nothing overlaps on the staging preview, at 1366x768 a
     await signInAdult(t, teacherAccount, SITE);
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
-    await t.locator('.slider').click();
-    await expect(t.locator('#status')).toHaveText('Saved');
+    // no on/off switch since 2026-12-14: the usual Shorashim open/close for the class decides
     const learning = (_id: string) => ({ s: 'learning', right: {}, wrong: {}, rightDays: [], recheck: 0, sp: 0, due: '2020-01-01', gap: 1, recent: [], first: '2020-01-01', last: '2020-01-01', lastAct: '', m: 0, src: 'new' });
-    const reseed = (game = 'mc') => ownerDb('seed', { cls: CLASS, id: STUDENT, replace: true, words: Object.fromEntries(seedIds(game).map(i => [i, learning(i)])), profile: { start: 1, startBy: 'test', placedAt: 1 } });   // answers change the words, so every game starts from fresh learning words
+    const masteredWord = { ...learning(''), s: 'mastered', right: { heb_to_meaning: 2, meaning_to_heb: 2 }, rightDays: ['2020-01-01'], sp: 4, due: '2099-01-01', gap: 30, lastAct: 'match', m: 1 };
+    const fourLevels = (): string[] => JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')).levels.slice(0, 4).flatMap((l: any) => l.ids);
+    const reseed = (game = 'mc') => ownerDb('seed', { cls: CLASS, id: STUDENT, replace: true, words: Object.fromEntries(isShoresh(game) ? fourLevels().map(i => [i, masteredWord]) : seedIds(game).map(i => [i, learning(i)])), profile: { start: 1, startBy: 'test', placedAt: 1 } });   // answers change the words, so every game starts from fresh learning words
     await reseed();
 
     // sign in the boy

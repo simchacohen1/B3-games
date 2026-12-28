@@ -49,6 +49,9 @@
     return { hasMarks: true, read: pick(wrong.read), translation: pick(wrong.translation) };
   }
 
+  // A comment the teacher added after the grade alerts again. The same ending in fromPosuk and posukSeen.
+  const commentSig = sub => (num(sub.commentedAt) ? '|c' + num(sub.commentedAt) : '');
+
   function posukHref(sub, id) {
     const p = new URLSearchParams();
     if (sub.sefer) p.set('sefer', sub.sefer);
@@ -76,9 +79,10 @@
       // The teacher graded it AND asked him to record it again; it stays a "redo" until he sends it again.
       const redo = sub.redo === true && !sub.redoResolvedAt;
       const redoAt = redo ? (num(sub.redoAt) || gradedAt) : 0;
+      const commentedAt = num(sub.commentedAt) || 0;
       items.push({
-        key: (isMishnah(sub) ? 'mishnayos_' : 'posuk_') + id, kind: isMishnah(sub) ? 'mishnayos' : 'posuk', tool: isMishnah(sub) ? 'Mishnayos Practice' : 'Posuk Practice', at: Math.max(gradedAt, markedAt, redoAt),
-        sig: gradedAt + '|' + markedAt + (redo ? '|r' + redoAt : ''), title: refLabel(sub), redo,
+        key: (isMishnah(sub) ? 'mishnayos_' : 'posuk_') + id, kind: isMishnah(sub) ? 'mishnayos' : 'posuk', tool: isMishnah(sub) ? 'Mishnayos Practice' : 'Posuk Practice', at: Math.max(gradedAt, markedAt, redoAt, commentedAt),
+        sig: gradedAt + '|' + markedAt + (redo ? '|r' + redoAt : '') + commentSig(sub), title: refLabel(sub), redo,
         noMark, score,
         gradeText: noMark ? 'Redo' : score + '/10' + (sub.status === 'gold' ? ' · Gold standard' : ''),
         pointsText: noMark ? '' : '+' + points + ' point' + (points === 1 ? '' : 's') + (num(sub.bonus) ? ' (includes ' + num(sub.bonus) + ' bonus)' : ''),
@@ -113,8 +117,8 @@
   });
   function rashiLabel(id) {
     if (RASHI_LABELS[id]) return RASHI_LABELS[id];
-    const m = /^vayeira-(\d+)-(\d+)$/.exec(String(id));
-    return m ? 'Parshas Vayeira ' + m[1] + ':' + m[2] : 'Rashi reading';
+    const m = /^(vayeira|chayeisarah)-(\d+)-(\d+)$/.exec(String(id));
+    return m ? (m[1] === 'chayeisarah' ? 'Parshas Chayei Sarah ' : 'Parshas Vayeira ') + m[2] + ':' + m[3] : 'Rashi reading';
   }
 
   // sections: the "sections" of the rashi-student-status answer. LM: B3RashiLetterMarks.
@@ -169,7 +173,7 @@
     const id = String(sub.id || '');
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) return null;
     const redo = sub.redo === true && !sub.redoResolvedAt;   // same signature as fromPosuk, so opening a redo does not re-alert
-    return { key: (isMishnah(sub) ? 'mishnayos_' : 'posuk_') + id, value: seenRecord(null, gradedAt + '|' + (num(sub.wordReview && sub.wordReview.markedAt) || 0) + (redo ? '|r' + (num(sub.redoAt) || gradedAt) : ''), now) };
+    return { key: (isMishnah(sub) ? 'mishnayos_' : 'posuk_') + id, value: seenRecord(null, gradedAt + '|' + (num(sub.wordReview && sub.wordReview.markedAt) || 0) + (redo ? '|r' + (num(sub.redoAt) || gradedAt) : '') + commentSig(sub), now) };
   }
   function rashiSeen(id, e, now) {
     if (!e || (e.status !== 'approved' && e.status !== 'rejected') || !/^[A-Za-z0-9_-]{1,100}$/.test(String(id))) return null;
