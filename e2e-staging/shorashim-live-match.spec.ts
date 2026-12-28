@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { A, READY, fits, openClass, shooter } from './shorashim-live-common';
+import { A, READY, fits, fitsLongest, openClass, shooter } from './shorashim-live-common';
 // Shorashim live game "Matching" (issue 1603): the same pairs for everyone, a wrong try is tried again, a refresh keeps his pairs, the first to finish is first.
 /* named here because staging-ci-run.cjs sets only the settings that the spec file itself names; the shared helpers read them */
 const CI_SETS = [process.env.FTT_SHORASHIM_PREVIEW, process.env.FTT_SHORASHIM_SHOTS];
@@ -16,7 +16,7 @@ test('a teacher runs Matching for two boys', async ({ browser }) => {
     await t.locator('#lMode').selectOption('match'); await expect(t.locator('#lCount option').first()).toHaveText('12 pairs'); await t.locator('#lWords').selectOption('c-perek1'); await fits(t, 'teacher picks matching'); await shot(t, 'teacher-picks-matching'); await t.locator('#lOpen').click(); await joinBoth(); await expect(a.locator('#liveHow')).toContainText('Matching');
     const r = await room(), boards: any[] = r.questions.map((q: any) => q.pairs); expect(r.total).toBe(12); expect(boards.map(x => x.length)).toEqual([6, 6]); const ids: string[] = boards.flat().map((p: any) => p.id);
     await t.locator('#lStart').click(); for (const p of [a, b]) { await expect(p.locator('.mggrid .choice')).toHaveCount(12, { timeout: 15000 }); }
-    expect((await spots(a)).split(' ').sort(), 'the same words').toEqual((await spots(b)).split(' ').sort()); await fits(a, 'matching', [{ width: 1093, height: 614 }, { width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 1366, height: 768 }]); await shot(a, 'boy-matching');
+    expect((await spots(a)).split(' ').sort(), 'the same words').toEqual((await spots(b)).split(' ').sort()); await fits(a, 'matching', [{ width: 1093, height: 614 }, { width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 1366, height: 768 }]); await fitsLongest(a, 'matching', [{ width: 1093, height: 614 }, { width: 390, height: 844 }, { width: 1366, height: 768 }]); await shot(a, 'boy-matching');
     expect(await a.locator('.mggrid .choice.he .cpic, .mggrid .choice.he img').count(), 'the Hebrew stands alone').toBe(0); expect([0, 6]).toContain(await a.locator('.mggrid .cpic').count()); expect(heard).toEqual([]);
     await a.locator('.mggrid [data-say]').first().click(); await expect.poll(() => heard.length).toBe(1); expect(heard[0]).not.toMatch(/[\u0590-\u05ff]/); await expect(a.locator('.mggrid .sel'), 'the 🔊 chooses nothing').toHaveCount(0);
     // ---- a wrong try: nothing is lost, he tries again

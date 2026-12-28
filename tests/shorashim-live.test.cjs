@@ -63,7 +63,7 @@ test('Matching: every board has 6 pairs that cannot be mixed up, no word twice, 
 });
 test('Matching: a refresh keeps the pairs he found; the Hebrew card has only the word', () => {
   assert.deepEqual(C.gotOf('101', 4), [true, false, true, false]); assert.equal(C.resume({ round: 1, players: { a: { q: 2, score: 2, got: '1100' } } }, 'a').got, '1100'); assert.equal(C.resume({ round: 2, players: { a: { round: 1, got: '11' } } }, 'a').got, ''); assert.equal(C.resume({ players: { a: { got: '<b>' } } }, 'a').got, '');
-  const s = read('live-match.js'); assert.match(s, /lang="he">' \+ esc\(c\.p\.he\) \+ '<\/button><\/div>'/); assert.doesNotMatch(s, /firebase|\.ref\(|speak\(/);
+  const s = read('live-match.js'); assert.match(s, /lang="he">' \+ esc\(c\.p\.he\)\.replace\(\/\\\/\/g, '\/<wbr>'\) \+ '<\/button><\/div>'/); assert.doesNotMatch(s, /firebase|\.ref\(|speak\(/);
 });
 test('the invitation goes out from the game itself, so the boys see it at once', () => {
   const s = read('live-host.js'); assert.match(s, /paint\(\); tell\(\); if/); assert.match(s, /function tell\(\)/); assert.equal((s.match(/[^\w.]invite\(\)/g) || []).length, 2, 'only where it is made and in tell()');

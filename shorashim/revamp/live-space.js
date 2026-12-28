@@ -9,7 +9,7 @@
   const place = (i, t) => { const a = 2 * Math.PI * (t / LAP_MS + i * 0.27), d = i % 2 ? -1 : 1; return { x: Math.cos(a) * d, y: Math.sin(a * 2) * 0.9 }; };
   function play(box, q, o) {
     const list = o.list(q.choices), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); let done = false, raf = 0, timer = 0;
-    box.innerHTML = '<div class="sp"><div class="sptop"><span class="count">' + (o.clock ? '<b id="liveClock">⏱ ' + esc(o.clock) + '</b>' : '') + '</span><div class="prompt spword"><span class="he" dir="rtl" lang="he">' + esc(q.he) + '</span></div><span class="count" id="liveScore">' + Number(o.score) + ' right</span></div>'
+    box.innerHTML = '<div class="sp"><div class="sptop"><span class="count">' + (o.clock ? '<b id="liveClock">⏱ ' + esc(o.clock) + '</b>' : '') + '</span><div class="prompt spword"><span class="he" dir="rtl" lang="he">' + esc(q.he).replace(/\//g, '/<wbr>') + '</span></div><span class="count" id="liveScore">' + Number(o.score) + ' right</span></div>'
       + '<div class="spsky" id="liveChoices">' + list.map((c, i) => '<div class="spzone"><div class="spplanet p' + (i + 1) + '">' + o.choice(c) + '</div></div>').join('') + '<i class="spbeam" aria-hidden="true"></i></div>'
       + '<div class="spbottom">' + SHIP + '<p class="feedback" id="liveNote" role="status" aria-live="polite">Tap the meaning.</p></div></div>';
     const sky = box.querySelector('.spsky'), planets = [...box.querySelectorAll('.spplanet')], all = [...box.querySelectorAll('.choice')], beam = box.querySelector('.spbeam'), ship = box.querySelector('.spship'); o.plain(sky);

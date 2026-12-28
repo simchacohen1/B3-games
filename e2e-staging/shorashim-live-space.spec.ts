@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { A, B, READY, fits, openClass, problems, shooter } from './shorashim-live-common';
+import { A, B, READY, fits, fitsLongest, openClass, problems, shooter } from './shorashim-live-common';
 // Shorashim live game "Space words" (issue 1603): the meanings move, the same words and the same end for everyone, and the 🔊 never answers.
 /* named here because staging-ci-run.cjs sets only the settings that the spec file itself names; the shared helpers read them */
 const CI_SETS = [process.env.FTT_SHORASHIM_PREVIEW, process.env.FTT_SHORASHIM_SHOTS];
@@ -19,7 +19,7 @@ test('a teacher runs Space words for two boys until the time is up', async ({ br
     // ---- the planets move and never touch; each stays whole on the screen
     const where = () => a.locator('.spplanet').evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.x) + ',' + Math.round(r.y); })); const p0 = await where();
     for (let i = 0; i < 12; i++) { await a.waitForTimeout(250); expect(await problems(a)).toEqual([]); } expect(await where(), 'they move').not.toEqual(p0); await shot(a, 'boy-space');
-    await fits(a, 'space', [{ width: 1093, height: 614 }, { width: 390, height: 844 }, { width: 1366, height: 768 }]);
+    await fits(a, 'space', [{ width: 1093, height: 614 }, { width: 390, height: 844 }, { width: 1366, height: 768 }]); await fitsLongest(a, 'space', [{ width: 1093, height: 614 }, { width: 390, height: 844 }, { width: 1366, height: 768 }]);
     // ---- Hebrew alone, all meanings with a picture or none, and the 🔊 only speaks English
     expect(await a.locator('.spword img, .spword .cpic, .spword [data-say]').count()).toBe(0); expect([0, 4]).toContain(await a.locator('.spsky .cpic').count()); expect(heard).toEqual([]);
     await a.locator('.spsky [data-say]').first().click({ force: true }); await expect.poll(() => heard.length).toBe(1); expect(heard[0]).not.toMatch(/[\u0590-\u05ff]/); expect(await score(a)).toBe('0 right'); await expect(a.locator('.spword .he')).toHaveText(qs[0].he);
