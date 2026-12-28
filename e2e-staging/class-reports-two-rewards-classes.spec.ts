@@ -44,9 +44,9 @@ test.beforeAll(async () => {
     v[`studentRewards/enrollments/${OLDER}/${rid(i)}`] = true;
     [...LAST, ...THIS].forEach((day, n) => {
       const out = absent(i, day);
-      const first = n === 0;   // the first day of last week: Hillel has points only, Itche an attendance row with no status, Gershon a saved 0, Meir's place is empty
+      const first = n === 0;   // the first day of last week: Hillel has points only, Itche an attendance row with no status, Gershon a saved 0, Leibel a saved -3, Meir's place is empty
       if (!(first && i === 7)) v[`studentRewards/dailyAttendance/${rid(i)}/${OLDER}/${day}`] = { ...(first && i === 8 ? {} : { status: out ? 'absent' : 'present' }), savedAt: day + 'T15:00:00.000Z' };
-      v[`studentRewards/dailyAwards/${rid(i)}/${OLDER}/${day}`] = { points: out || (first && i === 6) ? 0 : 5 + (i * 3 + n * 2) % 6, savedAt: day + 'T15:00:00.000Z' };
+      v[`studentRewards/dailyAwards/${rid(i)}/${OLDER}/${day}`] = { points: first && i === 10 ? -3 : out || (first && i === 6) ? 0 : 5 + (i * 3 + n * 2) % 6, savedAt: day + 'T15:00:00.000Z' };
     });
   });
   await patch(v);
@@ -73,30 +73,39 @@ test('days saved in the older Student Rewards class show in Daily points and Att
   await time('lastweek');
   await expect(rows('points')).toHaveCount(12, LOAD);
   await expect(grid('points').locator('thead th')).toHaveCount(2 + LAST.length);
-  await expect(row('points', 'Chaim').locator('td.rg-bad')).toHaveText('Absent');
+  await expect(row('points', 'Chaim').locator('td.rg-bad')).toHaveText('Absent · 0');
   await expect(row('points', 'Avi').locator('td.rg-bad')).toHaveCount(0);
   // Newest day first, so the first day of last week is the last column.
   await expect(row('points', 'Hillel').locator('td').last()).toHaveText(/^\d+ ★$/);
   await expect(row('points', 'Gershon').locator('td').last()).toHaveText('0');
+  // A saved minus is shown as saved, and the total beside it is the sum of what the row shows.
+  await expect(row('points', 'Leibel').locator('td').last()).toHaveText('-3 ★');
+  const shown = (await row('points', 'Leibel').locator('td').allInnerTexts()).map(t => Number((t.match(/-?\d+/) || ['0'])[0]));
+  expect(shown[0]).toBe(shown.slice(1).reduce((a, b) => a + b, 0));
   await expect(row('points', 'Meir').locator('td').last()).toHaveText('—');
-  await expect(row('points', 'Meir').locator('td').first()).toHaveText('—');
+  await expect(row('points', 'Meir').locator('td').first()).toHaveText('—5 days not recorded');
+  await expect(grid('points').locator('caption')).toContainText('no school, or not filled in');
   await shot(page, '1-daily-points-last-week');
   await status('problems');
-  await expect(rows('points')).toHaveCount(3);   // Chaim, Gershon, and Meir who has no days yet
+  await expect(rows('points')).toHaveCount(3);   // Chaim (absent), Gershon (absent, a saved 0) and Leibel (-3); Meir has nothing recorded, which is not a problem
+  await expect(row('points', 'Meir')).toHaveCount(0);
+  await expect(grid('points').locator('caption')).toContainText('Not listed: 1 boy has no recorded problem, but some days not recorded.');
   await shot(page, '2-daily-points-last-week-only-problems');
 
   await page.locator('#tools [data-tool=attendance]').click();
   await expect(rows('attendance')).toHaveCount(2, LOAD);
   await expect(row('attendance', 'Gershon').locator('td').first()).toHaveText('2');
+  await expect(grid('attendance').locator('caption')).toContainText('Not listed: 3 boys have no recorded problem, but some days not recorded.');
   await shot(page, '3-attendance-last-week-only-problems');
   await status('all');
   await expect(rows('attendance')).toHaveCount(12);
   for (const n of ['Hillel', 'Itche']) {
     await expect(row('attendance', n).locator('td').last(), n + ': not recorded, not present').toHaveText('—');
+    await expect(row('attendance', n).locator('td').first(), n + ': 0 absences recorded, 1 day missing').toHaveText('01 day not recorded');
     await expect(row('attendance', n).locator('td.rg-ok')).toHaveCount(LAST.length - 1);
   }
   await expect(row('attendance', 'Gershon').locator('td').last()).toHaveText('✓');
-  await expect(row('attendance', 'Meir').locator('td').first()).toHaveText('—');
+  await expect(row('attendance', 'Meir').locator('td').first()).toHaveText('—5 days not recorded');
   await shot(page, '4-attendance-last-week');
   await time('week');
   await expect(grid('attendance').locator('thead th')).toHaveCount(2 + THIS.length);
@@ -136,6 +145,7 @@ test('the daily report, its CSV and a boy\'s own history say the same: not recor
   expect(line('Hillel')).toMatch(/,"not recorded","\d+"$/);
   expect(line('Itche')).toMatch(/,"not recorded","\d+"$/);
   expect(line('Gershon')).toMatch(/,"present","0"$/);
+  expect(line('Leibel')).toMatch(/,"present","-3"$/);
   expect(line('Avi')).toMatch(/,"present","\d+"$/);
   await expect(box.locator('tbody tr', { hasText: 'Hillel' }).filter({ hasText: 'not recorded' })).toHaveCount(1);
   await box.locator('tbody tr', { hasText: 'Hillel' }).filter({ hasText: 'not recorded' }).scrollIntoViewIfNeeded();

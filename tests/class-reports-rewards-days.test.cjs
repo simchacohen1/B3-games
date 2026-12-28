@@ -79,19 +79,61 @@ test('two linked classes: absent wins over present, present over not recorded, w
   assert.deepEqual([both(P, A), both(A, P), both(U, A), both(A, U), both(U, P), both(P, U)], ['absent', 'absent', 'absent', 'absent', 'present', 'present']);
   assert.equal(both(U, U), undefined);
 });
-test('the grid itself: not recorded is a dash, saved zero is 0, and totals count only what was recorded', () => {
-  const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '../student-rewards/teacher.js'), 'utf8');
-  const src = js.slice(js.indexOf('function reportGrid(){'), js.indexOf('if(window.B3Report)window.B3Report.onChange'));
-  const draw = (tool, root) => {
-    const R = { tool, filters: () => ({ classId: 'x', roster: {}, problems: false }), inDay: () => true, inClass: () => true, sameName: () => true, keep: () => true, shortDay: d => d, text: () => '', emptyText: () => 'none' };
-    return new Function('window', 'state', 'esc', src + ';return reportGrid()')({ B3Report: R, B3RewardsClassDays: D }, { root }, String);
-  };
-  const body = (tool, att, aw) => draw(tool, one(att, aw)).split('<tbody>')[1];
-  assert.match(body('attendance', undefined, { points: 3 }), /<b>—<\/b>.*title="Attendance not recorded">—</);
-  assert.doesNotMatch(body('attendance', undefined, { points: 3 }), /✓|Absent</);
-  assert.match(body('attendance', { status: 'present' }, undefined), /<b>0<\/b>.*✓/);
-  assert.match(body('attendance', { status: 'absent' }, undefined), /<b>1<\/b>.*Absent/);
-  assert.match(body('points', undefined, { points: 3 }), /<b>3 ★<\/b>.*3 ★/);
-  assert.match(body('points', { status: 'present' }, { points: 0 }), /<b>0 ★<\/b>.*>0</);
-  assert.match(body('points', { status: 'present' }, undefined), /<b>—<\/b>.*title="Points not recorded">—</);
+/* The grid, drawn by the page's own code. saved = { boy: { day: [status, points] } }; undefined = that part was not saved. */
+const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '../student-rewards/teacher.js'), 'utf8');
+const src = js.slice(js.indexOf('function reportGrid(){'), js.indexOf('if(window.B3Report)window.B3Report.onChange'));
+function draw(tool, saved, problems) {
+  const root = { classes: { [X]: { id: X, active: true, b3ClassId: 'x' } }, enrollments: { [X]: {} }, students: {}, dailyAttendance: {}, dailyAwards: {} };
+  for (const [name, days] of Object.entries(saved)) {
+    root.enrollments[X][name] = true; root.students[name] = boy(name, name); root.dailyAttendance[name] = { [X]: {} }; root.dailyAwards[name] = { [X]: {} };
+    for (const [day, [status, points]] of Object.entries(days)) {
+      if (status !== undefined) root.dailyAttendance[name][X][day] = { status };
+      if (points !== undefined) root.dailyAwards[name][X][day] = { points };
+    }
+  }
+  const before = JSON.stringify(root);
+  const R = { tool, filters: () => ({ classId: 'x', roster: {}, problems: !!problems }), inDay: () => true, inClass: () => true, sameName: () => true, keep: () => true, shortDay: d => d, text: () => '', emptyText: () => 'No problems here' };
+  const html = new Function('window', 'state', 'esc', src + ';return reportGrid()')({ B3Report: R, B3RewardsClassDays: D }, { root }, String);
+  assert.equal(JSON.stringify(root), before, 'nothing saved is changed');
+  const words = h => h.replace(/<small[^>]*>/g, ' | ').replace(/<[^>]*>/g, '');
+  const rows = Object.fromEntries([...html.matchAll(/<tr><th scope="row">(.*?)<\/th>(.*?)<\/tr>/g)].map(m => [m[1], [...m[2].matchAll(/<td([^>]*)>(.*?)<\/td>/g)].map(c => words(c[2]) + (/rg-bad/.test(c[1]) ? ' !' : ''))]));
+  return { html, rows, note: (html.match(/<caption[^>]*>(.*?)<\/caption>/) || [])[1] || '' };
+}
+const D1 = '2026-12-14', D2 = '2026-12-15';
+test('points grid: every saved number is shown as saved, also a minus, and the total agrees', () => {
+  const g = draw('points', { minus: { [D1]: ['present', -3] }, zero: { [D1]: ['present', 0] }, plus: { [D1]: [undefined, 3] } });
+  assert.deepEqual(g.rows, { minus: ['-3 ★', '-3 ★ !'], zero: ['0 ★', '0 !'], plus: ['3 ★', '3 ★'] });
+  assert.equal(g.note, '', 'every day was recorded');
+});
+test('points grid: absent is shown beside the saved points, never instead of them', () => {
+  const g = draw('points', { a: { [D1]: ['absent', 0] }, b: { [D1]: ['absent', 4] }, c: { [D1]: ['absent', -2] }, d: { [D1]: ['absent', undefined] } });
+  assert.deepEqual(g.rows, { a: ['0 ★', 'Absent · 0 !'], b: ['4 ★', 'Absent · 4 ★ !'], c: ['-2 ★', 'Absent · -2 ★ !'], d: ['— | 1 day not recorded', 'Absent · — !'] });
+});
+test('a day that was not saved is a dash and is counted apart: totals say how much is missing', () => {
+  const saved = { some: { [D1]: ['present', 5] }, all: { [D1]: ['present', 5], [D2]: ['present', -1] }, none: {} };
+  const p = draw('points', saved), a = draw('attendance', saved);
+  assert.deepEqual(p.rows.some, ['5 ★ | 1 day not recorded', '—', '5 ★']);
+  assert.deepEqual(p.rows.all, ['4 ★', '-1 ★ !', '5 ★']);
+  assert.deepEqual(p.rows.none, ['— | 2 days not recorded', '—', '—']);
+  assert.deepEqual(a.rows.some, ['0 | 1 day not recorded', '—', '✓']);
+  assert.deepEqual(a.rows.all, ['0', '✓', '✓']);
+  assert.deepEqual(a.rows.none, ['— | 2 days not recorded', '—', '—']);
+  for (const g of [p, a]) assert.match(g.note, /nothing was saved for that day: no school, or not filled in/, 'the report cannot tell which');
+});
+test('attendance grid: points are not attendance', () => {
+  const g = draw('attendance', { a: { [D1]: [undefined, 3] }, b: { [D1]: ['present', undefined] }, c: { [D1]: ['absent', 0] } });
+  assert.deepEqual(g.rows, { a: ['— | 1 day not recorded', '—'], b: ['0', '✓'], c: ['1', 'Absent !'] });
+});
+test('only problems: a saved absence or saved points of 0 or less; days not recorded are not a problem, and are said apart', () => {
+  const saved = { good: { [D1]: ['present', 5], [D2]: ['present', 5] }, gap: { [D1]: ['present', 5] }, none: {}, zero: { [D1]: ['present', 0], [D2]: ['present', 5] }, minus: { [D1]: ['present', -3], [D2]: ['present', 5] }, away: { [D1]: ['absent', 5], [D2]: ['present', 5] } };
+  const p = draw('points', saved, true), a = draw('attendance', saved, true);
+  assert.deepEqual(Object.keys(p.rows).sort(), ['away', 'minus', 'zero']);
+  assert.deepEqual(Object.keys(a.rows), ['away']);
+  for (const g of [p, a]) assert.match(g.note, /Not listed: 2 boys have no recorded problem, but some days not recorded/);
+  assert.match(draw('points', { good: saved.good, gap: saved.gap }, true).html, /No problems were recorded, but 1 boy has days with nothing recorded, so this is not certain/);
+  assert.match(draw('points', { good: saved.good }, true).html, /No problems here/);
+});
+test('the history and the CSV keep a minus as saved', () => {
+  assert.deepEqual(D.savedDays(one({ status: 'present' }, { points: -3 }), 'avi', X), [{ date: DAY, status: 'present', points: -3 }]);
+  assert.equal(D.pointsText(-3, ' ★'), '-3 ★');
 });

@@ -1153,20 +1153,26 @@ async function review(sid,key,decision,{quiet=false,reason=""}={}){
 }
 function reportRows(){return roster().flatMap(s=>studentHistory(s).map(d=>({student:s.name,...d}))).sort((a,b)=>b.date.localeCompare(a.date)||a.student.localeCompare(b.student))}
 /* Class Reports (shared/report-view.js): the same daily history as a grid, boys down the side and days across, newest day first.
-   Daily points show the points of each day; Attendance shows present or absent. Days come from what was saved, nothing is made up:
-   a dash means it was not recorded, and 0 means 0 was saved.
+   Every cell shows exactly what was saved: any saved number (also 0 or a minus), present or absent; a dash = nothing was saved.
+   The report has no school calendar, so a dash may be a day with no school or a day not filled in: it is counted apart
+   ("not recorded"), never as 0, present, or a problem. "Only problems" = a saved absence, or saved points of 0 or less.
    class-days.js puts together every Student Rewards class that is this site class (B3 ET and B3 WT each have two). */
 function reportGrid(){
   const R=window.B3Report,points=R.tool==="points",f=R.filters(),onList=s=>s.b3StudentId?R.inClass(s.b3StudentId):Object.values(f.roster).some(n=>R.sameName(n,s.name));
   const boys=window.B3RewardsClassDays.read(state.root,f.classId,R.inDay,onList).rows,days=new Set(boys.flatMap(b=>Object.keys(b.days)));
-  const list=[...days].sort().reverse(),away=c=>c?.status==="absent",here=c=>c?.status==="present";
-  const rows=boys.map(({s,days:c})=>({s,c,total:list.reduce((n,d)=>n+(c[d]?.points||0),0),absent:list.filter(d=>away(c[d])).length,known:list.some(d=>away(c[d])||here(c[d])),scored:list.some(d=>c[d]?.points!==undefined),none:list.filter(d=>!(c[d]?.points>0)).length}))
-    .filter(r=>R.keep(r.s.b3StudentId||r.s.id,r.s.name)&&(!f.problems||(points?r.none:r.absent)>0));
-  const say=t=>`<div class="b3-report-empty">${esc(t)}</div>`;
+  const list=[...days].sort().reverse(),away=c=>c?.status==="absent",here=c=>c?.status==="present",has=c=>points?c?.points!==undefined:away(c)||here(c);
+  const all=boys.map(({s,days:c})=>({s,c,sum:list.reduce((n,d)=>n+(points?c[d]?.points||0:away(c[d])?1:0),0),missing:list.filter(d=>!has(c[d])).length,bad:list.some(d=>away(c[d])||points&&c[d]?.points<=0)}))
+    .filter(r=>R.keep(r.s.b3StudentId||r.s.id,r.s.name));
+  const rows=f.problems?all.filter(r=>r.bad):all,unsure=f.problems?all.filter(r=>!r.bad&&r.missing).length:0;
+  const say=t=>`<div class="b3-report-empty">${esc(t)}</div>`,boysText=n=>n===1?"1 boy has":n+" boys have";
   if(!list.length)return say(`Nothing was saved in ${points?"Daily Points":"Attendance"} for these days (${R.text()}).`);
-  if(!rows.length)return say(R.emptyText());
-  const cell=c=>points?(c?.points>0?`<td>${c.points} ★</td>`:`<td class="rg-bad"${!away(c)&&c?.points===undefined?' title="Points not recorded"':""}>${away(c)?"Absent":c?.points===undefined?"—":"0"}</td>`):away(c)?'<td class="rg-bad">Absent</td>':here(c)?'<td class="rg-ok">✓</td>':'<td class="rg-none" title="Attendance not recorded">—</td>';
-  return `<div class="report-grid" data-report-grid="${points?"points":"attendance"}"><table><thead><tr><th scope="col">Boy</th><th scope="col">${points?"Total":"Absent"}</th>${list.map(d=>`<th scope="col">${esc(R.shortDay(d))}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><th scope="row">${esc(r.s.name)}</th><td><b>${points?(r.scored?r.total+" ★":"—"):r.known?r.absent:"—"}</b></td>${list.map(d=>cell(r.c[d])).join("")}</tr>`).join("")}</tbody></table></div>`;
+  if(!rows.length)return say(unsure?`No problems were recorded, but ${boysText(unsure)} days with nothing recorded, so this is not certain.`:R.emptyText());
+  const num=n=>n===0?"0":n+" ★",dash=`<td class="rg-none" title="${points?"Points":"Attendance"} not recorded">—</td>`;
+  const cell=c=>!points?(away(c)?'<td class="rg-bad">Absent</td>':here(c)?'<td class="rg-ok">✓</td>':dash)
+    :away(c)?`<td class="rg-bad">Absent · ${has(c)?num(c.points):"—"}</td>`:!has(c)?dash:`<td${c.points<=0?' class="rg-bad"':""}>${num(c.points)}</td>`;
+  const total=r=>r.missing===list.length?"—":points?r.sum+" ★":r.sum;
+  const notes=[rows.some(r=>r.missing)?"— means nothing was saved for that day: no school, or not filled in.":"",unsure?`Not listed: ${boysText(unsure)} no recorded problem, but some days not recorded.`:""].filter(Boolean).join(" ");
+  return `<div class="report-grid" data-report-grid="${points?"points":"attendance"}"><table>${notes?`<caption style="text-align:left;padding:6px 12px;font-size:13px;color:#475569">${esc(notes)}</caption>`:""}<thead><tr><th scope="col">Boy</th><th scope="col">${points?"Recorded points":"Recorded absences"}</th>${list.map(d=>`<th scope="col">${esc(R.shortDay(d))}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><th scope="row">${esc(r.s.name)}</th><td><b>${total(r)}</b>${r.missing?`<small style="display:block;font-size:12px;color:#64748b">${r.missing} ${r.missing===1?"day":"days"} not recorded</small>`:""}</td>${list.map(d=>cell(r.c[d])).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 if(window.B3Report)window.B3Report.onChange(()=>render());
 function exportCSV(){const q=v=>`"${String(v).replaceAll('"','""')}"`;const csv=[["Student","Date","Attendance","Points"],...reportRows().map(r=>[r.student,r.date,window.B3RewardsClassDays.statusText(r.status),window.B3RewardsClassDays.pointsText(r.points)])].map(row=>row.map(q).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`brightpath-${state.classId}-${C.schoolDateString()}.csv`;a.click();URL.revokeObjectURL(a.href)}
