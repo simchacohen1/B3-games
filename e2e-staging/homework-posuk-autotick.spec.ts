@@ -27,24 +27,26 @@ test.use({
   launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
 });
 
-const ROOT = path.join(__dirname, '..');
 const shot = async (page: Page, name: string) => { await page.waitForTimeout(500); return page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
-// This branch's files, with the two staging scripts the staging build puts first in every page's <head> (staging/prepare-site.cjs).
-const BRANCH_FILES: Record<string, string> = {
-  '/record_pesukim/student.html': 'record_pesukim/student.html',
-  '/assignment-center/student.html': 'assignment-center/student.html',
-  '/assignment-center/homework-mode.js': 'assignment-center/homework-mode.js',
-  '/assignment-center/homework-items.js': 'assignment-center/homework-items.js'
-};
+// This branch's pages exactly as the staging build made them (this run's own preview channel), served on the main staging
+// address. Raw repo files are not used: they still name the live servers, which the staging build rewrites.
+const BRANCH_FILES = ['/record_pesukim/student.html', '/assignment-center/student.html', '/assignment-center/homework-mode.js', '/assignment-center/homework-items.js'];
+const LIVE_HOST = /b3-games(\.firebaseapp\.com|\.firebasestorage\.app|-default-rtdb\.firebaseio\.com|\.cloudfunctions\.net|\.web\.app)/;
+const staged = new Map<string, string>();
+async function stagedFile(pathname: string) {
+  if (!staged.has(pathname)) {
+    const res = await fetch(SITE + pathname, { cache: 'no-store' });
+    if (!res.ok) throw new Error('Could not read ' + pathname + ' from the branch preview: ' + res.status);
+    const body = await res.text();
+    if (LIVE_HOST.test(body)) throw new Error(pathname + ' on the branch preview still names a live server; refusing to serve it.');
+    staged.set(pathname, body);
+  }
+  return staged.get(pathname)!;
+}
 async function serveBranch(page: Page) {
-  await page.route(u => u.origin === HW_SITE && !!BRANCH_FILES[u.pathname], async r => {
-    const file = BRANCH_FILES[new URL(r.request().url()).pathname];
-    let body = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    if (file.endsWith('.html')) {
-      const boot = '\n<script data-b3-staging-guard src="../staging/firebase-config.generated.js"></script>\n<script src="../staging/staging-config.js"></script>\n';
-      body = body.replace(/<head(?:\s[^>]*)?>/i, m => m + boot);
-    }
-    await r.fulfill({ status: 200, contentType: (file.endsWith('.html') ? 'text/html' : 'text/javascript') + '; charset=utf-8', body });
+  await page.route(u => u.origin === HW_SITE && BRANCH_FILES.includes(u.pathname), async r => {
+    const pathname = new URL(r.request().url()).pathname;
+    await r.fulfill({ status: 200, contentType: (pathname.endsWith('.html') ? 'text/html' : 'text/javascript') + '; charset=utf-8', body: await stagedFile(pathname) });
   });
 }
 async function boyPage(ctx: BrowserContext, boy: { name: string; passcode: string }, classId: string) {
