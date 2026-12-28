@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shorashim · Teacher view · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
-<link rel="stylesheet" href="style.css?v=20261227-old3">
+<link rel="stylesheet" href="style.css?v=20261228-source1">
 <script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
@@ -34,7 +34,7 @@
       <p class="eyebrow">Words for this class</p>
       <p class="listname" id="listName">&hellip;</p>
       <p class="rule" id="listNote"></p>
-      <button class="btn ghost" id="changeList" type="button">Change the list</button>
+      <div class="row left"><button class="btn primary" id="changeList" type="button">Change the words</button><button class="btn ghost hidden" id="switchBack" type="button"></button></div>
     </div>
     <div class="card tstudents">
       <h2>Boys</h2>
@@ -52,13 +52,13 @@
 <div class="modal hidden" id="pickModal" role="dialog" aria-modal="true" aria-labelledby="pickTitle" data-overlap-ok="dialog: only open while choosing a list">
   <div class="mbox">
     <h2 id="pickTitle">Choose the words for this class</h2>
-    <p class="rule">The path, the word check, practice and the games use only the words of this list.</p>
+    <p class="rule">Choose one. The boys go straight into it and cannot change it. <b id="pickNow"></b></p>
     <div class="pickcols">
-      <div><p class="eyebrow">Built in</p><div id="builtinRows" class="rows"></div></div>
-      <div><p class="eyebrow">My lists</p><div id="mineRows" class="rows scrollbox"></div><button class="btn ghost" id="newList" type="button">+ Make my own list</button></div>
+      <div><div id="builtinRows" class="rows"></div><p class="eyebrow">Or a perek of Bereishis</p><div id="perekGrid" class="perekgrid" role="radiogroup" aria-label="Perek"></div></div>
+      <div><p class="eyebrow">Or one of my lists</p><div id="mineRows" class="rows scrollbox"></div><button class="btn ghost" id="newList" type="button">+ Make my own list</button></div>
     </div>
     <p class="rule" id="pickWarn"></p>
-    <div class="row"><button class="btn ghost" id="pickCancel" type="button">Cancel</button><button class="btn primary" id="pickUse" type="button" disabled>Use this list</button></div>
+    <div class="row"><button class="btn ghost" id="pickCancel" type="button">Cancel</button><button class="btn primary" id="pickUse" type="button" disabled>Use these words</button></div>
   </div>
 </div>
 <div class="modal hidden" id="oldModal" role="dialog" aria-modal="true" aria-labelledby="oldTitle" data-overlap-ok="dialog: only open while looking at the previous booklet">
@@ -94,12 +94,13 @@
   </div>
 </div>
 <script src="engine.js?v=20261226-guided7"></script>
-<script src="quiz.js?v=20261223-five1"></script>
-<script src="lists.js?v=20261227-old3"></script>
+<script src="quiz.js?v=20261228-source1"></script>
+<script src="source.js?v=20261228-source1"></script>
+<script src="lists.js?v=20261228-source1"></script>
 <script src="rounds.js?v=20261208-skip"></script>
-<script src="store.js?v=20261222-demo1"></script>
-<script src="teacher-lists.js?v=20261227-old3"></script>
-<script src="../../shared/report-view.js?v=20261222-reports1"></script><script src="teacher.js?v=20261227-old3"></script>
+<script src="store.js?v=20261228-source1"></script>
+<script src="teacher-lists.js?v=20261228-source1"></script>
+<script src="../../shared/report-view.js?v=20261222-reports1"></script><script src="teacher.js?v=20261228-source1"></script>
 <script defer src="../../back-nav.js"></script>
 </body>
 </html>

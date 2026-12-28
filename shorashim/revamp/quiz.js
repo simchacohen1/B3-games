@@ -113,7 +113,7 @@
 
   /* The line under the Start button: there is no daily plan, so it says what is waiting. */
   function homeText(o) {
-    if (o.allDone) return 'Everything in your levels is mastered. Keep going to review.';
+    if (o.allDone) return 'You mastered every word here. Keep going to review.';
     const bits = [];
     if (o.reviews) bits.push(o.reviews + (o.reviews === 1 ? ' word' : ' words') + ' to review');
     if (o.hasNew) bits.push('new words waiting');

@@ -2,10 +2,10 @@
    (shorashimPath/<ws>/<class>/lists/<listId>). Whatever the list, it is turned into a "bank" ({entries, levels}) of the same shape the engine and the
    quiz already use, so the path, the placement test, practice and the games all work on exactly the words of the list and nothing else. */
 (function (root, factory) {
-  const api = factory(typeof require === 'function' && typeof module === 'object' ? require('./quiz.js') : root.ShorashimQuiz);
+  const node = typeof require === 'function' && typeof module === 'object', api = factory(node ? require('./quiz.js') : root.ShorashimQuiz, node ? require('./source.js') : root.ShorashimSource);
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.ShorashimLists = api;
-})(typeof window !== 'undefined' ? window : globalThis, function (Quiz) {
+})(typeof window !== 'undefined' ? window : globalThis, function (Quiz, Src) {
   'use strict';
   const ID_RE = /^[a-z0-9-]{3,40}$/;
   const MIN = 6, MAX = 300, LEVEL = 10, SMALL = 5, MAX_HE = 60, MAX_EN = 80, MAX_NAME = 60;
@@ -88,6 +88,8 @@
     const meta = (o.builtin || []).find(l => l.key === key);
     if (key === 'vocab1') return { key, name: (meta && meta.name) || 'Vocab Levels 1-3', count: o.vocabBank.entries.length, bank: halves(o.vocabBank) };
     if (meta && meta.entries) return { key, name: meta.name, count: meta.entries.length, bank: toBank(meta.entries, { key, name: meta.name }) };
+    const perek = Src.perekOf(key);   // one perek (source.js); perakim = perakim.json
+    if (perek) { if (!o.perakim) return { key, error: 'The perek your teacher chose could not be loaded.' }; const bank = perekBank(o.perakim, perek, halves(o.vocabBank).entries); return { key, perek, name: 'Perek ' + perek, count: bank.entries.length, bank }; }
     if (/^c-[a-z0-9]{3,38}$/.test(key)) {
       const entries = fromStored(o.custom), v = validate(entries);
       if (!entries.length) return { key, error: 'The list your teacher chose could not be found.' };
