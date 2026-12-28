@@ -51,10 +51,10 @@ export async function setUp(page: Page, context: any, game = '', opts: { words?:
     Object.keys(words || {}).forEach(id => { mem['shorashimPath/b3-2026/tc/students/s1/words/' + id] = words[id]; });   // after the plain seeds, so these win
     const get = (p: string) => p.split('/').filter(Boolean).reduce((o: any, k: string) => (o == null ? o : o[k]), (() => { const t: any = {}; Object.keys(mem).forEach(k => { let o = t; const ps = k.split('/'); ps.forEach((s, i) => { if (i === ps.length - 1) o[s] = mem[k]; else o = o[s] = o[s] || {}; }); }); return t; })());
     const snap = (v: any) => ({ val: () => (v === undefined ? null : v), exists: () => v != null, forEach() {}, numChildren: () => 0 });
-    const ref = (p: string): any => ({ once: async () => snap(get(p)), set: async (v: any) => { mem[p] = JSON.parse(JSON.stringify(v)); }, update: async (v: any) => { Object.keys(v).forEach(k => { mem[p + '/' + k] = JSON.parse(JSON.stringify(v[k])); }); }, remove: async () => { delete mem[p]; }, transaction: async (fn: any) => { const v = fn(get(p) ?? null); if (v !== undefined) mem[p] = v; return { committed: v !== undefined, snapshot: snap(get(p)) }; }, child: (c: string) => ref(p + '/' + c), on() {}, off() {} });
+    const ref = (p: string): any => ({ once: async () => snap(get(p)), set: async (v: any) => { mem[p] = JSON.parse(JSON.stringify(v)); }, update: async (v: any) => { Object.keys(v).forEach(k => { const x = v[k], add = x && x['.sv'] && x['.sv'].increment; mem[p + '/' + k] = add ? (Number(get(p + '/' + k)) || 0) + add : JSON.parse(JSON.stringify(x)); }); }, remove: async () => { delete mem[p]; }, transaction: async (fn: any) => { const v = fn(get(p) ?? null); if (v !== undefined) mem[p] = v; return { committed: v !== undefined, snapshot: snap(get(p)) }; }, child: (c: string) => ref(p + '/' + c), on() {}, off() {} });
     w.__mem = mem;   // the in-memory database, for tests that check what was saved
     const fb = w.firebase; const db: any = () => ({ ref: (p?: string) => ref(p || '') });
-    db.ServerValue = { TIMESTAMP: 0 }; if (fb) fb.database = db;
+    db.ServerValue = { TIMESTAMP: 0, increment: (n: number) => ({ '.sv': { increment: n } }) }; if (fb) fb.database = db;
     sessionStorage.setItem('b3Games_studentId', 's1'); sessionStorage.setItem('b3Games_studentName', 'Test Student'); sessionStorage.setItem('b3Games_studentClass', 'tc');
   }, { ids: seeds, words: opts.words || {}, rounds: opts.rounds || 0, met: opts.met || null, pics: opts.pics ? allPics() : null, key: opts.key || 'vocab1' });
 }

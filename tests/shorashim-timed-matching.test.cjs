@@ -48,7 +48,8 @@ test('saving: a slower time never replaces a faster one, and saving points does 
   const store = make(db, 'ws', 'cls', 'boy'), key = M.bestKey(6);
   assert.equal(await store.saveBest(key, 400), 400); assert.equal(await store.saveBest(key, 500), 400); assert.equal(await store.saveBest(key, 350), 350);
   assert.equal(Object.values(data)[0], 350);
-  await store.savePoints({ total: 5, unlocked: { 'badge:x': 1, [key]: 900 } });
+  globalThis.firebase = { database: { ServerValue: { increment: n => ({ '.sv': { increment: n } }) } } };
+  await store.savePoints({ add: 5, unlocked: { 'badge:x': 1, [key]: 900 } });
   assert.deepEqual(Object.keys(writes[0]).sort(), ['total', 'unlocked/badge:x']);
 });
 test('it is an extra game only: not in a round, and it gives no answers, points or mastery', () => {
