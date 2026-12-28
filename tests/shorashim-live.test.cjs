@@ -81,3 +81,7 @@ test('a lock that comes while a boy is still joining keeps him out', () => {
   const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', 'live.js'), 'utf8'), at = js.indexOf('head = await Promise.all'), look = js.indexOf('if (locked()) return lockedNow();', at), letIn = js.indexOf('const g = st.g = {', at);
   assert.ok(at > 0 && look > at && look < letIn, 'the lock is looked at again after the answer and before he is let in');
 });
+test('the waiting screen never covers the message that games are locked', () => {
+  const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', 'live.js'), 'utf8');
+  assert.match(js, /function wait\([^)]*\) \{ if \(locked\(\)\) return lockedNow\(\);/); assert.doesNotMatch(js.match(/function lockedNow\(\) \{.*\}/)[0], /wait\(/, 'and the two never call each other round and round');
+});

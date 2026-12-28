@@ -13,7 +13,7 @@
   const route = code => { const u = new URL(location.href); ['b3Multiplayer', 'b3MultiplayerRoom', 'room'].forEach(k => u.searchParams.delete(k)); if (code) u.searchParams.set('room', code); history.replaceState(null, '', u.href); };
 
   /* ---------- no game yet: wait for the teacher ---------- */
-  function wait(msg) {
+  function wait(msg) { if (locked()) return lockedNow();
     leave(); route(''); view('wait'); note('⏳', msg || 'Your teacher has no game open right now. When he opens one, it comes up here.');
     if (st.invites) return offer();
     const ref = st.db.ref(st.P.center); st.invites = { rooms: {} };
