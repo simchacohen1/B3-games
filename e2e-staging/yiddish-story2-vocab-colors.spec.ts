@@ -32,6 +32,8 @@ const VISIBLE = '#text .para:not([hidden]) .vw';
 const colors = (page: Page) => page.$$eval(VISIBLE, a => a.map(e => (e.textContent || '') + ':' + [...e.classList].filter(c => c !== 'vw').join(' ')));
 const byWord = (list: string[]) => { const out: Record<string, string[]> = {}; for (const x of list) { const i = x.lastIndexOf(':'), k = plain(x.slice(0, i)); out[k] = [...new Set([...(out[k] || []), x.slice(i + 1)])]; } return out; };
 const toWord = (page: Page, word: string) => page.evaluate(w => { const el = [...document.querySelectorAll<HTMLElement>('#text .para:not([hidden]) .vw')].find(e => (e.textContent || '').replace(/[\u0591-\u05C7]/g, '') === w); el?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior }); }, word);
+// The reader itself is on top: no class chooser, lock or other cover over it.
+const uncovered = (page: Page, sel: string) => expect.poll(() => page.evaluate(q => ['#text', q].every(x => { const e = document.querySelector(x), r = e?.getBoundingClientRect(); if (!e || !r || !r.width) return false; const top = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(r.height / 2, 200)); return !!top && (e === top || e.contains(top)); }), sel), { message: 'nothing covers the story', timeout: 30000 }).toBe(true);
 const LEGEND = ['Previously introduced', 'Learning now'];
 const errors: string[] = [];
 const open = async (browser: Browser) => { const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage(); page.on('pageerror', e => errors.push(e.message)); return page; };
@@ -67,8 +69,8 @@ test('teacher and two boys with opposite progress see the same curriculum colors
   await Promise.all([signInAdult(teacher, teacherAccount!, SITE), openBoy(strong, 0), openBoy(weak, 1)]);
 
   // ---- Story 2 ----
-  await Promise.all([teacher, strong, weak].map(p => p.goto(SITE + '/yiddish/story2/index.html?part=5', { waitUntil: 'domcontentloaded' })));
-  for (const p of [teacher, strong, weak]) { await expect(p.locator('#lessonCount')).toHaveText('Step 6 of 8', { timeout: 60000 }); await expect(p.locator('#vocabLegend span')).toHaveText(LEGEND); }
+  await Promise.all([teacher, strong, weak].map(p => p.goto(SITE + '/yiddish/story2/index.html?part=5' + (p === teacher ? '&class=TEST-ALEF' : ''), { waitUntil: 'domcontentloaded' })));
+  for (const p of [teacher, strong, weak]) { await expect(p.locator('#lessonCount')).toHaveText('Step 6 of 8', { timeout: 60000 }); await expect(p.locator('#vocabLegend span')).toHaveText(LEGEND); await uncovered(p, '#vocabLegend'); }
   expect(await teacher.evaluate(() => sessionStorage.getItem('yiddishSession')), 'the teacher has no student session').toBeNull();
   for (const p of [strong, weak]) await expect.poll(() => p.$$eval('#lessonSelect option', a => a.map(o => (o as HTMLOptionElement).disabled))).toEqual([false, false, false, false, false, false, true, true]);
 
@@ -82,7 +84,7 @@ test('teacher and two boys with opposite progress see the same curriculum colors
   expect(one['קעניג']).toEqual(['now']); expect(one['געלט']).toEqual(['earlier']); expect(one['פאפיר']).toBeUndefined(); expect(one['טערקי']).toBeUndefined();
   await toWord(teacher, 'קעניג'); await teacher.waitForTimeout(700); await shot(teacher, 'teacher-story2-step1');
   for (const [p, who] of [[teacher, 'teacher'], [strong, 'boy-who-learned-everything'], [weak, 'boy-who-knows-none-yet']] as [Page, string][]) {
-    await step2(p, 5); await toWord(p, 'נעכטן'); await p.waitForTimeout(700); await shot(p, 'story2-step6-' + who);
+    await step2(p, 5); await toWord(p, 'נעכטן'); await p.waitForTimeout(700); await uncovered(p, '#vocabLegend'); await shot(p, 'story2-step6-' + who);
   }
   await expect(weak.locator('#lessonNext')).toBeDisabled();
 
@@ -115,6 +117,7 @@ test('teacher and two boys with opposite progress see the same curriculum colors
     for (const p of [teacher, strong, weak]) {
       await p.goto(SITE + '/yiddish/story.html?' + where + (p === teacher ? '&class=TEST-ALEF' : ''), { waitUntil: 'domcontentloaded' });
       await expect(p.locator('.vw-legend span'), where).toHaveText(LEGEND, { timeout: 60000 });
+      await uncovered(p, '.vw-legend');
       lists.push(await colors(p));
     }
     expect(lists[0].length, where).toBeGreaterThan(0);
