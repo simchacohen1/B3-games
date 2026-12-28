@@ -39,6 +39,8 @@ const canFail = (p: Page) => p.addInitScript(() => {
   let v: any;
   Object.defineProperty(window, 'ActivityHistoryCore', { configurable: true, get: () => v, set: x => {
     v = x; const proto = (window as any).firebase.database.Reference.prototype, once = proto.once;
+    // A whole class that breaks while loading: sessionStorage.specClassFail = its id.
+    const rows = v.chazaraRows; v.chazaraRows = (who: any, ev: any) => { if (sessionStorage.getItem('specClassFail') === who.classId) throw new Error('class refused by the spec'); return rows(who, ev); };
     proto.once = function (...a: any[]) { const at = sessionStorage.getItem('specFail'); return at && String(this).endsWith('/' + at) ? Promise.reject(new Error('refused by the spec')) : once.apply(this, a); };
   } });
 });
@@ -47,7 +49,7 @@ test('a boy in two classes: each saved record once, filters and access kept, unr
   const errors: string[] = [], size = { viewport: { width: 1366, height: 768 }, timezoneId: 'America/New_York' };
   const octx = await browser.newContext(size), tctx = await browser.newContext(size), p = await octx.newPage(), tp = await tctx.newPage();
   for (const x of [p, tp]) { x.on('pageerror', e => errors.push(String(e))); x.setDefaultTimeout(45000); }
-  await canFail(p);
+  await canFail(p); await canFail(tp);
   let undo: Record<string, unknown> | null = null;
   try {
     await signInAdult(tp, teacher!, SITE);
@@ -56,7 +58,11 @@ test('a boy in two classes: each saved record once, filters and access kept, unr
     const day = new Date(t - 5 * MIN).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     const try_ = (at: number) => ({ timestamp: at, hebrewScore: 90 });
     const chz = (posuk: number, saved?: string) => ({ reviewApplied: true, perek: 97, posuk, createdAt: t - 5 * MIN, ...(saved ? { workspaceClassId: saved } : {}) });
+    // Two classes with their own quizzes that happen to have the same id, and no class saved in them: two different quizzes.
+    const quiz = (id: string, title: string) => ({ [`b3Quiz/classes/${id}/launches/same-local-id`]: { startedAt: t - 6 * MIN, endedAt: t - 4 * MIN, quizSnapshot: { title, questions: [{ q: 'Question', choices: ['a', 'b'], correctIndex: 0 }] } },
+      [`b3Quiz/classes/${id}/responses/same-local-id/${TWOCLASS}`]: { 0: { choiceIndex: 0, correct: true, submittedAt: t - 5 * MIN } } });
     const add: Record<string, unknown> = {
+      ...quiz(CLASS, 'Spec Quiz First'), ...quiz(SECOND, 'Spec Quiz Second'),
       [`${WS}/classes/${CLASS}/members/${TWOCLASS}`]: { name: 'Spec Boy Two Classes', active: true }, [`${WS}/classes/${CLASS}/members/${ONECLASS}`]: { name: 'Spec Boy One Class', active: true },
       [`${WS}/classes/${SECOND}`]: { name: SECOND_NAME, active: true, ...(cls.schoolId ? { schoolId: cls.schoolId } : {}), ...(cls.toolGrants ? { toolGrants: cls.toolGrants } : {}), members: { [TWOCLASS]: { name: 'Spec Boy Two Classes', active: true } } },
       // Two tries of the same posuk at the very same time, and an older one: three different tries.
@@ -79,7 +85,8 @@ test('a boy in two classes: each saved record once, filters and access kept, unr
     await expect(cell(p, TWOCLASS, 'chazara')).toHaveText('2');
     await expect(cell(p, TWOCLASS, 'rashi')).toHaveText('1');
     await expect(cell(p, TWOCLASS, 'chayus')).toHaveText('1');
-    await expect(total(p, TWOCLASS)).toHaveText('6');
+    await expect(cell(p, TWOCLASS, 'quiz')).toHaveText('2');
+    await expect(total(p, TWOCLASS)).toHaveText('8');
     await expect(cell(p, ONECLASS, 'posuk')).toHaveText('1');
     await total(p, TWOCLASS).scrollIntoViewIfNeeded(); await shot(p, '1-owner-all-classes-each-record-once.png');
     await cell(p, TWOCLASS, 'chayus').hover();
@@ -91,10 +98,18 @@ test('a boy in two classes: each saved record once, filters and access kept, unr
     await cell(p, TWOCLASS, 'chazara').click();
     await expect(listed(p)).toHaveCount(2);
     await expect(listed(p).filter({ hasText: 'Perek 97:1' }).locator('td').nth(1)).toHaveText(SECOND_NAME);
-    await expect(listed(p).filter({ hasText: 'Perek 97:2' }).locator('td').nth(1)).toHaveText('Class not known');
+    await expect(listed(p).filter({ hasText: 'Perek 97:2' }).locator('td').nth(1)).toContainText('Class not recorded');
+    await expect(listed(p).filter({ hasText: 'Perek 97:2' }).locator('td').nth(1)).toContainText('Boy is in: ');
     await listed(p).filter({ hasText: 'Perek 97:2' }).click();
-    await expect(p.locator('tr.detail')).toContainText('Which class this was done in is not known here');
+    await expect(p.locator('tr.detail')).toContainText('No class was saved with this');
     await shot(p, '2-class-named-only-when-saved.png');
+
+    await p.locator('#crumbs button[data-go="all"]').click();
+    await cell(p, TWOCLASS, 'quiz').click();
+    await expect(listed(p)).toHaveCount(2);
+    await expect(listed(p).filter({ hasText: 'Spec Quiz First' }).locator('td').nth(1)).toHaveText(className);
+    await expect(listed(p).filter({ hasText: 'Spec Quiz Second' }).locator('td').nth(1)).toHaveText(SECOND_NAME);
+    await shot(p, '2b-same-quiz-id-two-classes.png');
 
     // ---- Filters: either class still lists his work once, and the dates still narrow it.
     await p.locator('#crumbs button[data-go="all"]').click();
@@ -105,6 +120,7 @@ test('a boy in two classes: each saved record once, filters and access kept, unr
       await p.locator('#fClass').selectOption(id);
       await expect(cell(p, TWOCLASS, 'posuk')).toHaveText('2');
       await expect(cell(p, TWOCLASS, 'chazara')).toHaveText('2');
+      await expect(cell(p, TWOCLASS, 'quiz')).toHaveText('1');
       await expect(cell(p, ONECLASS, 'posuk')).toHaveCount(id === CLASS ? 1 : 0);
     }
     await shot(p, '3-one-class-chosen.png');
@@ -117,7 +133,7 @@ test('a boy in two classes: each saved record once, filters and access kept, unr
     await p.evaluate(x => sessionStorage.setItem('specFail', x), attempts(TWOCLASS));
     await open(p, `?class=${CLASS}`);
     await expect(cell(p, TWOCLASS, 'posuk')).toHaveText('?');
-    await expect(total(p, TWOCLASS)).toHaveText('4+');
+    await expect(total(p, TWOCLASS)).toHaveText('5+');
     await expect(cell(p, ONECLASS, 'posuk')).toHaveText('1');
     await expect(cell(p, TWOCLASS, 'chazara')).toHaveText('2');
     await expect(p.locator('#cards [data-tool="posuk"] .tc')).toContainText('1+');
@@ -131,6 +147,21 @@ test('a boy in two classes: each saved record once, filters and access kept, unr
     }
     await p.evaluate(() => sessionStorage.removeItem('specFail'));
 
+    // ---- A whole class breaks: its boys stay, all of it not known, and the other class keeps its numbers.
+    await p.setViewportSize(size.viewport);
+    await p.evaluate(x => sessionStorage.setItem('specClassFail', x), CLASS);
+    await open(p, `?class=${CLASS}`);
+    for (const tool of ['posuk', 'chazara', 'rashi', 'chayus', 'quiz']) await expect(cell(p, ONECLASS, tool)).toHaveText('?');
+    await expect(total(p, ONECLASS)).toHaveText('?');
+    await expect(p.locator('#cards [data-tool="posuk"] .tc')).toHaveText('Not known');
+    await expect(p.locator('#status')).toContainText(className + ' could not be loaded');
+    await shot(p, '4b-whole-class-not-read.png');
+    if (await all.count()) await p.locator('#fClass').selectOption({ label: 'All school classes' });
+    await p.locator('#fClass').selectOption(SECOND);
+    await expect(cell(p, TWOCLASS, 'posuk')).toHaveText('2');
+    await expect(cell(p, TWOCLASS, 'quiz')).toHaveText('1');
+    await p.evaluate(() => sessionStorage.removeItem('specClassFail'));
+
     // ---- A teacher of the first class only: his work once, and nothing about the other class.
     await open(tp, `?class=${CLASS}`);
     await expect(tp.locator(`#fClass option[value="${SECOND}"]`)).toHaveCount(0);
@@ -138,11 +169,18 @@ test('a boy in two classes: each saved record once, filters and access kept, unr
     await cell(tp, TWOCLASS, 'chazara').click();
     await expect(listed(tp)).toHaveCount(2);
     await expect(listed(tp).filter({ hasText: 'Perek 97:1' }).locator('td').nth(1)).toHaveText('Class not known');
-    await expect(listed(tp).filter({ hasText: 'Perek 97:2' }).locator('td').nth(1)).toHaveText(className);
+    await expect(listed(tp).filter({ hasText: 'Perek 97:2' }).locator('td').nth(1)).toContainText('Class not recorded');
+    await expect(listed(tp).filter({ hasText: 'Perek 97:2' }).locator('td').nth(1)).toContainText('Boy is in: ' + className);
     await listed(tp).filter({ hasText: 'Perek 97:1' }).click();
     await expect(tp.locator('tr.detail')).toBeVisible();
     expect(await tp.locator('body').innerText()).not.toContain(SECOND_NAME);
     await shot(tp, '5-teacher-sees-own-class-only.png');
+
+    // ---- The teacher's class itself cannot be read: said in words, never "no classes" or a page of zeros.
+    await tp.evaluate(x => sessionStorage.setItem('specFail', x), `${WS}/classes/${CLASS}`);
+    await tp.goto(`${SITE}/activity-history/index.html`, { waitUntil: 'domcontentloaded' });
+    await expect(tp.locator('body')).toContainText(/could not be read, so those boys are not listed here|Your classes could not be read right now/, { timeout: 120000 });
+    await shot(tp, '6-teacher-class-could-not-be-read.png');
     expect(errors, 'no page errors').toEqual([]);
   } finally {
     if (undo) await patch(undo);

@@ -212,15 +212,18 @@
   }
 
   /* ---- Quiz Center: one row per quiz attempt that was started (B3QuizHistory.buildHistory) ----
-     launches (optional) = the saved quizzes: an old one with no class saved is the same record in B3 ET and B3 WT. */
-  function quizRows(who, hist, launches) {
+     store (optional) = {shared, launches}. shared = true ONLY for the one old quiz place B3 ET and B3 WT both use: there a quiz with no
+     class saved is the same record in both classes (each boy has one set of answers per launch, so boy + launch is the attempt).
+     Every other class has its own place, where the same launch id is a different quiz, so nothing is ever put together there. */
+  function quizRows(who, hist, store) {
     var out = [];
     ((hist && hist.quizzes) || []).forEach(function (z) {
       (z.attempts || []).forEach(function (a, i) {
         if (a.status === 'not_started') return;
         var done = a.status === 'completed';
         var extra = { key: z.key + '/' + i, score: done && isFinite(Number(a.pct)) ? Number(a.pct) : null };
-        if (launches && a.launchId && !obj(launches[a.launchId]).classId) extra.src = 'quiz:' + who.sid + ':' + a.launchId;
+        var launch = store && store.shared === true && a.launchId ? obj(store.launches)[a.launchId] : null;
+        if (launch && typeof launch === 'object' && !launch.classId) extra.src = 'quiz:shared:' + who.sid + ':' + a.launchId;
         out.push(mk(who, 'quiz', num(a.date) || num(z.lastDate) || num(z.date) || 0, z.title || 'Quiz Center',
           done ? a.correct + ' / ' + a.total + ' (' + a.pct + '%)' : (a.answered || 0) + ' of ' + a.total + ' answered',
           done ? 'Completed' : 'In progress', extra));
@@ -349,10 +352,12 @@
   /* ---- One saved record = one row ----
      Some work is saved for the boy, not for a class (r.src names that one saved record). The page reads each class, so a boy
      in two classes brings the same record twice. This keeps it once. r.classIds = the classes it was read for, so choosing
-     either class still lists it. className names a class only when that is known: the class saved with the record when it is
-     one of the viewer's classes, or the boy's one class when no class was saved. Otherwise it says "Class not known".
+     either class still lists it. className names a class only when it was saved with the record and is one of the viewer's
+     classes. Being in a class (even only one) does not prove the work was done there, so otherwise it says "Class not recorded"
+     (or "Class not known" when the saved class is not one the viewer has), and r.classIn says which classes the boy is in.
+     classId stays a class the boy is in, so the link opens the tool on a class where he is listed.
      classNames = {classId: name} of the classes this viewer may see. */
-  var CLASS_NOT_KNOWN = 'Class not known';
+  var CLASS_NOT_KNOWN = 'Class not known', CLASS_NOT_RECORDED = 'Class not recorded';
   function oneRowPerRecord(rows, classNames) {
     var names = obj(classNames), bySrc = {}, out = [];
     var norm = function (v) { return String(v || '').toLowerCase().replace(/^b3[_-]/, ''); };
@@ -371,14 +376,17 @@
       if (!r.src) return;
       var saved = r.savedClassId ? Object.keys(names).filter(function (id) { return norm(id) === norm(r.savedClassId); })[0] : '';
       var his = r.classIds.map(function (id) { return names[id] || id; }).join(', ');
-      if (saved) { r.classId = saved; r.className = names[saved]; }
-      else if (r.savedClassId || r.classIds.length > 1) { r.className = CLASS_NOT_KNOWN; r.classNote = 'Which class this was done in is not known here. The boy is in: ' + his + '.'; }
+      if (saved) { r.className = names[saved]; if (r.classIds.indexOf(saved) >= 0) r.classId = saved; return; }
+      r.classIn = his;
+      r.className = r.savedClassId ? CLASS_NOT_KNOWN : CLASS_NOT_RECORDED;
+      r.classNote = (r.savedClassId ? 'The class saved with this is not in your list.' : 'No class was saved with this, so where it was done is not known.') + ' The boy is in: ' + his + '.';
     });
     return dedupe(out);
   }
 
   /* ---- Work that could not be read is "not known", never zero ----
-     unread = [{tool, sid, classId}]. Answers: could this boy's work in this tool not be read (in the chosen class)? */
+     unread = [{tool, sid, classId}] (sid '' = a class whose list of boys could not be read).
+     Answers: could this boy's work in this tool not be read (in the chosen class)? */
   function unreadCheck(unread) {
     return function (tool, sid, classId) {
       return (unread || []).some(function (u) { return u.tool === tool && (!sid || u.sid === sid) && (!classId || u.classId === classId); });
@@ -441,6 +449,6 @@
 
   return { TOOLS: TOOLS, TOOL_BY_ID: TOOL_BY_ID, posukRows: posukRows, chazaraRows: chazaraRows, shorashimRows: shorashimRows,
     chayusRows: chayusRows, rashiListRows: rashiListRows, rashiProgressRows: rashiProgressRows, quizRows: quizRows, rewardRows: rewardRows, applyFilters: applyFilters, sortNewest: sortNewest,
-    dedupe: dedupe, oneRowPerRecord: oneRowPerRecord, unreadCheck: unreadCheck, CLASS_NOT_KNOWN: CLASS_NOT_KNOWN, rowHref: rowHref, posukLabel: posukLabel, shorashimLookup: shorashimLookup, shorashimItemLabel: shorashimItemLabel,
+    dedupe: dedupe, oneRowPerRecord: oneRowPerRecord, unreadCheck: unreadCheck, CLASS_NOT_KNOWN: CLASS_NOT_KNOWN, CLASS_NOT_RECORDED: CLASS_NOT_RECORDED, rowHref: rowHref, posukLabel: posukLabel, shorashimLookup: shorashimLookup, shorashimItemLabel: shorashimItemLabel,
     periodRange: periodRange, toolTotals: toolTotals, toolGrid: toolGrid, cellLevel: cellLevel };
 });

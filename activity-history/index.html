@@ -84,6 +84,7 @@ tbody tr.row:focus{outline:2px solid #2563eb;outline-offset:-2px}
  tr.row td:before{content:attr(data-l)': ';font-size:12px;color:#94a3b8;font-weight:700}
  tr.detail td{padding:8px 12px}
 }
+td .cin{display:block;font-size:12px;color:#64748b}
 td.cell.unk{background:#fef3c7;color:#92400e;font-weight:700}
 </style>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head><body>
@@ -134,7 +135,7 @@ td.cell.unk{background:#fef3c7;color:#92400e;font-weight:700}
 <script src="../chayus-meter/history.js?v=20261126-history"></script>
 <script src="../shorashim/booklet-3rd-grade.js"></script>
 <script src="../shorashim/chumash-vocab.js"></script>
-<script src="core.js?v=20261228-one-record"></script>
+<script src="core.js?v=20261228-one-record2"></script>
 <script>
 (function(){
 'use strict';
@@ -153,14 +154,16 @@ const obj=v=>v&&typeof v==='object'?v:{};
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const get=async p=>{try{return (await db.ref(p).once('value')).val()}catch(e){return undefined}};
 const PAGE=200;
-let period=(EMBED||FIXED_TOOL)?'all':'week',rashiAdminAsked=false,user=null,access=null,classes=[],people={},allRows=[],shown=PAGE,filtered=[],notes=[],unread=[],isUnread=()=>false,readOnce={};
+let period=(EMBED||FIXED_TOOL)?'all':'week',rashiAdminAsked=false,user=null,access=null,classes=[],people={},allRows=[],shown=PAGE,filtered=[],notes=[],unread=[],isUnread=()=>false,readOnce={},lostClasses=[];
 
 /* ---------- Which classes: same rule as the Student Report ---------- */
 async function classesFor(acc,u){
+ lostClasses=[]; /* classes that could not be read: undefined = the read failed, null = there is no such class */
  let allRaw=await get('b3Games/workspaces/'+WS+'/classes');
  if(allRaw===undefined){
   const own=(acc.classIds||[]).filter(id=>id&&id!=='*');
-  allRaw={};await Promise.all(own.map(async id=>{const row=await get('b3Games/workspaces/'+WS+'/classes/'+id);if(row)allRaw[id]=row}));
+  if(acc.role==='admin')lostClasses.push('');
+  allRaw={};await Promise.all(own.map(async id=>{const row=await get('b3Games/workspaces/'+WS+'/classes/'+id);if(row)allRaw[id]=row;else if(row===undefined)lostClasses.push(id)}));
  }
  const all=obj(allRaw);let ids;
  if(acc.role==='admin')ids=Object.keys(all);
@@ -211,7 +214,7 @@ async function loadClass(c){
   people[id].classNames[c.id]=c.name;
   rows.push(...H.posukRows(who,att),...H.chazaraRows(who,chzEv),...H.shorashimRows(who,sh,wordLookup,legacy),...H.chayusRows(who,chayus),...H.rashiProgressRows(who,rashiP));
   if(quizRoot&&window.B3QuizHistory){
-   try{rows.push(...H.quizRows(who,B3QuizHistory.buildHistory({root:quizRoot,studentId:id,classId:c.id,joinedAt:0,since:0}),quizRoot.launches))}catch(e){console.warn('Quiz history',e);miss('quiz',[id])}
+   try{rows.push(...H.quizRows(who,B3QuizHistory.buildHistory({root:quizRoot,studentId:id,classId:c.id,joinedAt:0,since:0}),{shared:legacy,launches:quizRoot.launches}))}catch(e){console.warn('Quiz history',e);miss('quiz',[id])}
   }
  }));
  /* Recorded Rashi readings: the same server list the Rashi teacher page uses (class-scoped by the server). */
@@ -221,10 +224,20 @@ async function loadClass(c){
    if(access.role==='admin')rashiAdminAsked=true;
    const list=await rashiList(c.id);
    const known=new Set(classes.map(x=>x.id));
-   rows.push(...H.rashiListRows(list,classPeople).map(r=>known.has(r.classId)?r:{...r,classId:c.id,className:c.name}));
+   rows.push(...H.rashiListRows(list,classPeople).map(r=>known.has(r.classId)?r:{...r,unplaced:true}));
   }
  }catch(e){console.warn('Rashi recordings',e);(access.role==='admin'?classes:[c]).forEach(x=>Object.keys(x.members).forEach(sid=>unread.push({tool:'rashi',sid,classId:x.id})));notes.push('Rashi recordings could not be loaded for '+c.name+'.')}
  return rows;
+}
+/* A whole class failed: its boys stay on the page, and everything loaded with the class is not known (never 0 and never left out). */
+async function classFailed(c){
+ notes.push(c.name+' could not be loaded.');
+ await Promise.all(Object.entries(c.members).filter(([id,m])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&(!m||m.active!==false)).map(async([id,m])=>{
+  if(!people[id])people[id]={name:String(obj(m).name||obj(await get('b3Games/students/'+id+'/profile')).name||id),classId:c.id,className:c.name,classNames:{}};
+  people[id].classNames[c.id]=c.name;
+  ['posuk','chazara','shorashim','rashi','chayus','quiz'].forEach(tool=>unread.push({tool,sid:id,classId:c.id}));
+ }));
+ return [];
 }
 async function rashiList(classId){
  const token=await user.getIdToken();
@@ -252,8 +265,14 @@ async function loadRewards(){
 async function loadAll(){
  notes=[];people={};allRows=[];rashiAdminAsked=false;unread=[];readOnce={};
  $('status').textContent='Loading activity from every tool…';
- const parts=await Promise.all(classes.map(c=>loadClass(c).catch(e=>{console.error(e);notes.push('Could not load '+c.name+'.');return []})));
+ const parts=await Promise.all(classes.map(c=>loadClass(c).catch(e=>{console.error(e);return classFailed(c)})));
  parts.forEach(p=>allRows.push(...p));
+ /* A recording saved in a class that is not in this list: say so, and list it with the classes the boy is in. */
+ allRows.forEach(r=>{if(!r.unplaced)return;const p=people[r.sid];r.classIds=p?Object.keys(p.classNames):[];r.classId=r.classIds[0]||'';r.className=H.CLASS_NOT_KNOWN;r.classIn=r.classIds.map(id=>p.classNames[id]).join(', ')});
+ if(lostClasses.length){
+  notes.push((lostClasses[0]?lostClasses.map(id=>id.toUpperCase()).join(', '):'The class list')+' could not be read, so those boys are not listed here.');
+  lostClasses.forEach(classId=>H.TOOLS.forEach(t=>unread.push({tool:t.id,sid:'',classId})));
+ }
  try{
   const root=await loadRewards();
   const byId=Object.fromEntries(classes.map(c=>[c.id,c]));
@@ -321,7 +340,7 @@ function draw(){
 /* Tools that could not be read for the boys on screen, in words. */
 function unreadNote(ids,sid,classId){
  const un=ids.filter(id=>isUnread(id,sid,classId));
- return un.length?' · Could not be read'+(sid?'':' for some or all boys')+': '+un.map(id=>H.TOOL_BY_ID[id].label).join(', ')+'. This is not known, not zero; Refresh to try again.':'';
+ return un.length?' · Could not be read'+(sid?'':' for some or all boys')+': '+(un.length>5?'most tools':un.map(id=>H.TOOL_BY_ID[id].label).join(', '))+'. This is not known, not zero; Refresh to try again.':'';
 }
 function drawOverview(){
  const f=filters(),ids=toolIds();
@@ -354,7 +373,7 @@ function drawDetail(){
  const slice=filtered.slice(0,shown);
  $('rows').innerHTML=slice.map((r,i)=>{
   const t=H.TOOL_BY_ID[r.tool]||{icon:'',label:r.tool};
-  return '<tr class="row" tabindex="0" data-i="'+i+'"><td data-l="Student"><b>'+esc(r.student)+'</b></td><td data-l="Class">'+esc(r.className)+'</td><td class="tool" data-l="Tool">'+esc(t.icon+' '+t.label)+'</td><td class="when" data-l="When">'+esc(fmtTime(r))+'</td><td data-l="What">'+esc(r.what)+'</td><td data-l="Result">'+esc(r.result)+'</td><td data-l="Status"><span class="pill '+pillClass(r.status)+'">'+esc(r.status)+'</span></td></tr>';
+  return '<tr class="row" tabindex="0" data-i="'+i+'"><td data-l="Student"><b>'+esc(r.student)+'</b></td><td data-l="Class">'+esc(r.className)+(r.classIn?'<span class="cin">Boy is in: '+esc(r.classIn)+'</span>':'')+'</td><td class="tool" data-l="Tool">'+esc(t.icon+' '+t.label)+'</td><td class="when" data-l="When">'+esc(fmtTime(r))+'</td><td data-l="What">'+esc(r.what)+'</td><td data-l="Result">'+esc(r.result)+'</td><td data-l="Status"><span class="pill '+pillClass(r.status)+'">'+esc(r.status)+'</span></td></tr>';
  }).join('');
  const un=unreadNote(tool?[tool]:toolIds(),stu,f.classId);
  $('empty').textContent=un?'Nothing to show, but some work could not be read, so this is not known.':'No activity matches these filters.';
@@ -475,7 +494,7 @@ $('fClass').addEventListener('change',()=>{fillStudents('');shown=PAGE;draw()});
 $('fText').addEventListener('input',()=>{shown=PAGE;draw()});
 $('fClear').onclick=()=>{['fStudent','fClass','fText'].forEach(id=>$(id).value='');if(!FIXED_TOOL)$('fTool').value='';setPeriod((EMBED||FIXED_TOOL)?'all':'week');fillStudents('');shown=PAGE;draw()};
 $('more').onclick=()=>{shown+=PAGE;draw()};
-$('refresh').onclick=async()=>{await loadAll();fillSelects();draw()};
+$('refresh').onclick=async()=>{if(lostClasses.length){const again=await classesFor(access,user);if(again.length)classes=again}await loadAll();fillSelects();draw()};
 
 async function start(u,authorized,acc){
  user=u;access=acc||{authorized};
@@ -487,7 +506,7 @@ async function start(u,authorized,acc){
  }
  try{
   classes=await classesFor(access,u);
-  if(!classes.length){$('gate').textContent='No classes are assigned to this teacher account yet.';return}
+  if(!classes.length){$('gate').textContent=lostClasses.length?'Your classes could not be read right now. Please refresh the page.':'No classes are assigned to this teacher account yet.';return}
   $('gate').style.display='none';$('app').style.display='';
   await loadAll();fillSelects();setPeriod(period);draw();
  }catch(e){console.error(e);$('gate').textContent='Could not load Activity History: '+(e.message||e)}
