@@ -32,6 +32,26 @@
     return hit ? String(hit.classId) : '';
   }
 
+  /* ---------- stars. Only added to, never written as this page's own total (2026-12-28: a tab left open wrote its old total and took away what the boy earned elsewhere).
+     Two kinds of small numbers sit next to his best times (the live rules allow them, and pages from before this fix never write a "best:" key back):
+       best:stars               the highest total saved. An old page can still write a lower total; the stars are never less than this.
+       best:s<yyyymmdd>-<id>    how much of what one open page earned is already in the total (kept 30 days). */
+  const TOP = 'best:stars', MARK_RE = /^best:s(\d{8})-[a-z0-9]{4,16}$/, MAX_STARS = 99999999, num = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
+  const newMark = day => 'best:s' + String(day || schoolDay()).replace(/-/g, '') + '-' + (Math.random().toString(36).slice(2, 10) + '0000').slice(0, 8);
+  const markDay = m => { const d = (MARK_RE.exec(m) || [])[1]; return d ? Date.UTC(d.slice(0, 4), d.slice(4, 6) - 1, d.slice(6)) : 0; };
+  const markAge = m => (markDay(newMark()) - markDay(m)) / 86400000;   // in days
+  const starsOf = p => { const o = p || {}; return Math.max(num(o.total), num((o.unlocked || {})[TOP])); };
+  /* The saved record after this page's save; undefined = nothing to change. */
+  function starsAfter(was, p) {
+    const o = clean(was || {}), u = o.unlocked = o.unlocked || {}, sent = num(p.sent), had = num(u[p.mark]), today = markDay(newMark()); let changed = false;
+    if (sent > had) { o.total = u[TOP] = Math.min(MAX_STARS, starsOf(o) + sent - had); u[p.mark] = sent; changed = true; }
+    // rewards: only added, the newest date stays. Best times are left out: this tab may hold an older, slower one (saveBest)
+    Object.keys(p.unlocked || {}).filter(k => !/^best:/.test(k) && num(p.unlocked[k]) > num(u[k])).forEach(k => { u[k] = p.unlocked[k]; changed = true; });
+    if (!changed) return undefined;
+    Object.keys(u).forEach(k => { if (k !== p.mark && MARK_RE.test(k) && today - markDay(k) > 30 * 86400000) delete u[k]; });
+    return o;
+  }
+
   function forStudent(db, ws, classId, studentId) {
     const P = paths(ws, classId, studentId);
     const ref = p => db.ref(P.student + (p ? '/' + p : ''));
@@ -44,10 +64,9 @@
       saveProfile: p => ref('profile').set(clean(p)),
       saveSummary: s => ref('summary').set(clean(s)),
       saveDaily: (day, d) => ref('daily/' + day).set(clean(d)),
-      /* field by field: a second tab with an older list never takes away a reward or a retest (both are kept under unlocked). Best times are left out: this tab may hold an older, slower one (saveBest) */
-      /* Stars are ADDED to what is saved (p.add = earned here since the last save), never written as a total: a tab left open holds an old total, and writing it took away
-         what the boy earned meanwhile in another tab or on another computer (2026-12-28). */
-      savePoints: p => { const u = {}; if (p.add > 0) u.total = root.firebase.database.ServerValue.increment(p.add); Object.keys(p.unlocked || {}).filter(k => !/^best:/.test(k)).forEach(k => { u['unlocked/' + k] = p.unlocked[k]; }); return Object.keys(u).length ? ref('points').update(clean(u)) : Promise.resolve(); },
+      /* Stars and rewards. Each open page saves how much it earned ALL TOGETHER (p.sent) under its own mark (p.mark), in the same step as the total. So a save that is sent
+         twice (Wi-Fi dropped before the answer came back), refused and tried again, or passed by a newer one never counts twice and never gets lost. See starsAfter. */
+      savePoints: async p => { const res = await ref('points').transaction(was => starsAfter(was, p), undefined, false); return res.snapshot.val() || {}; },
       readPoints: async () => (await ref('points').once('value')).val() || {},
       readUnlocked: async () => (await ref('points/unlocked').once('value')).val() || {},
       saveRetest: (key, at) => ref('points/unlocked/' + key).set(at),   // "Test my level again": see engine.js retests()
@@ -61,7 +80,7 @@
   function forDemo() {
     const none = () => Promise.resolve();
     return { paths: {}, load: async () => ({ profile: { start: 1, startBy: 'teacher', placedAt: Date.now() } }), saveWord: none, removeWord: none, saveWords: none, saveProfile: none,
-      saveSummary: none, saveDaily: none, savePoints: none, readPoints: async () => null, readUnlocked: async () => ({}), saveRetest: none, saveBest: none, addSkip: none };
+      saveSummary: none, saveDaily: none, savePoints: async () => ({}), readPoints: async () => null, readUnlocked: async () => ({}), saveRetest: none, saveBest: none, addSkip: none };
   }
   const readSettings = async (db, ws, classId) => (await db.ref(paths(ws, classId).settings).once('value')).val() || {};
   const writeSettings = (db, ws, classId, s) => db.ref(paths(ws, classId).settings).set(clean(s));
@@ -92,5 +111,5 @@
   /* approve a picture straight from the owner page (a suggestion or one he picked): approved = { url, at }, and any proposal for it is cleared */
   const approveUrl = async (db, id, url) => { if (!/^https:\/\/[^ "'<>]{4,290}$/.test(String(url || ''))) throw new Error('bad picture'); await picRef(db, 'approved', id).set({ url: String(url), at: Date.now() }); await picRef(db, 'proposed', id).remove(); };
 
-  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, forDemo, readSettings, writeSettings, updateSettings, switchSource, readList, readAllLists, writeList, deleteList, writeTeacherNote };
+  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, forDemo, starsOf, starsAfter, newMark, markAge, readSettings, writeSettings, updateSettings, switchSource, readList, readAllLists, writeList, deleteList, writeTeacherNote };
 })(typeof window !== 'undefined' ? window : globalThis);
