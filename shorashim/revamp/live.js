@@ -33,15 +33,19 @@
     let head; try { head = await Promise.all(['state', 'host', 'round', 'mode'].map(k => roomRef(code).child(k).once('value'))); } catch (e) { console.error(e); return wait('This game is not for your class.'); }
     const [state, host, round, mode] = head.map(s => s.val());
     if (!/^teacher_/.test(String(host || '')) || (state !== 'lobby' && state !== 'playing')) return wait('That game is over. When your teacher opens a new one, it comes up here.');
-    const g = st.g = { code, ref: roomRef(code), mine: roomRef(code).child('players/' + st.me.participantId), state, round: Number(round) || 1, mode: mode || 'race', q: 0, score: 0, finishedAt: 0, questions: null, offs: [], timer: 0, kick: 0, shown: '' };
+    const g = st.g = { code, tab: Math.random().toString(36).slice(2, 10), ref: roomRef(code), mine: roomRef(code).child('players/' + st.me.participantId), state, round: Number(round) || 1, mode: mode || 'race', q: 0, score: 0, finishedAt: 0, questions: null, offs: [], timer: 0, kick: 0, shown: '' };
     try {
       const had = (await g.mine.once('value')).val(), at = C.resume({ round: g.round, players: { me: had } }, 'me'); if (st.g !== g) return; Object.assign(g, at);
-      await g.mine.set(Object.assign({ name: st.me.participantName, role: 'student', round: g.round, score: g.score, q: g.q, left: false }, g.finishedAt ? { finishedAt: g.finishedAt } : {}));
+      await g.mine.set(Object.assign({ name: st.me.participantName, role: 'student', round: g.round, score: g.score, q: g.q, left: false, tab: g.tab }, g.finishedAt ? { finishedAt: g.finishedAt } : {}));
     } catch (e) { console.error(e); st.g = null; return wait('You could not join this game. Try again.'); }
     if (st.g !== g) return; route(code);
     const on = (ref, f) => { const cb = ref.on('value', f, e => { console.error(e); if (st.g === g) wait('You left the game.'); }); g.offs.push(() => ref.off('value', cb)); };
     // state and round change together: look at both once they are both here
     const seen = {}; ['state', 'round'].forEach(k => on(g.ref.child(k), s => { seen[k] = s.val(); clearTimeout(g.kick); g.kick = setTimeout(() => { if (st.g === g && 'state' in seen && 'round' in seen) phase(g, seen.state, Number(seen.round) || 1); }, 0); }));
+    // one game, one tab: the tab he opened last plays on, so two tabs never write over each other's score
+    on(g.mine.child('tab'), s => { const v = s.val(); if (v && v !== g.tab && st.g === g) moved(g); });
+    // the old tab of a sleeping computer may still mark him as gone while he plays here
+    on(g.mine.child('left'), s => { if (s.val() === true && st.g === g && !g.finishedAt && g.state !== 'ended') g.mine.update({ left: false }).catch(() => {}); });
     // a short drop marked him as gone: he is back
     on(st.db.ref('.info/connected'), s => { if (s.val() !== true || st.g !== g) return; if (!g.finishedAt) g.mine.onDisconnect().update({ left: true }); if (g.state !== 'ended') g.mine.update({ left: false }).catch(() => {}); });
   }
@@ -49,9 +53,10 @@
     const g = st.g; if (!g) return; st.g = null; clearTimeout(g.timer); clearTimeout(g.kick); if (g.stop) g.stop(); g.offs.forEach(f => f());
     g.mine.onDisconnect().cancel(); if (!g.finishedAt && g.state !== 'ended') g.mine.update({ left: true }).catch(() => {});
   }
+  function moved(g) { g.mine.onDisconnect().cancel(); g.finishedAt = g.finishedAt || 1; leave(); view('moved'); note('🗂️', 'You opened this game in another tab. Go on there.', '<button type="button" class="btn ghost" id="liveHere">Play here instead</button>'); $('liveHere').onclick = () => join(g.code); }
   function phase(g, state, round) {
     if (!state) { g.state = 'ended'; return wait('Your teacher closed the game. When he opens a new one, it comes up here.'); }
-    if (round !== g.round) { clearTimeout(g.timer); if (g.stop) g.stop(); g.stop = null; if (g.offBoard) g.offBoard(); Object.assign(g, { round, q: 0, score: 0, finishedAt: 0, questions: null, shown: '', offBoard: null, last: null }); g.mine.set({ name: st.me.participantName, role: 'student', round, score: 0, q: 0, left: false }).catch(e => console.warn('live round', e)); g.mine.onDisconnect().update({ left: true }); }
+    if (round !== g.round) { clearTimeout(g.timer); if (g.stop) g.stop(); g.stop = null; if (g.offBoard) g.offBoard(); Object.assign(g, { round, q: 0, score: 0, finishedAt: 0, questions: null, shown: '', offBoard: null, last: null }); g.mine.set({ name: st.me.participantName, role: 'student', round, score: 0, q: 0, left: false, tab: g.tab }).catch(e => console.warn('live round', e)); g.mine.onDisconnect().update({ left: true }); }
     g.state = state;
     if (state === 'lobby') { g.shown = 'lobby'; view('lobby'); return note('🙌', 'You are in! Wait for your teacher to start.', '<p class="rule">Tap what each Hebrew word means. Everyone gets the same words.</p>'); }
     if (state === 'ended') { clearTimeout(g.timer); if (g.stop) g.stop(); return results(g, true); }
@@ -65,7 +70,7 @@
   }
   /* his own line, and only that: the number right and how far he is */
   function report(g) {
-    const done = g.q >= g.questions.length, up = { score: g.score, q: g.q }; if (done) { up.finishedAt = stamp(); g.finishedAt = 1; g.mine.onDisconnect().cancel(); }
+    const done = g.q >= g.questions.length, up = { score: g.score, q: g.q, round: g.round }; if (done) { up.finishedAt = stamp(); g.finishedAt = 1; g.mine.onDisconnect().cancel(); }
     g.mine.update(up).catch(e => { console.warn('live score', e); if (st.g === g && g.state === 'playing') $('liveNote').textContent = 'Your score is on its way. Check your connection.'; });
   }
   function choice(c) { const pic = c.pic && Pics.parse(c.pic) ? Pics.choicePicHTML(c.pic) : ''; return '<div class="cw hasSay"><button type="button" class="choice' + (pic ? ' withpic' : '') + '" data-id="' + esc(c.id) + '">' + pic + '<span class="ctext">' + esc(c.en).replace(/\//g, '/<wbr>') + '</span></button>' + say(c.en) + '</div>'; }
@@ -87,7 +92,7 @@
   function results(g, over) {
     g.shown = 'play-board'; view(over ? 'ended' : 'finished');
     const paint = players => {
-      const r = { players, state: over ? 'ended' : 'playing' }, a = C.ranked(r), me = a.find(p => p.id === st.me.participantId), medal = ['🥇', '🥈', '🥉'];
+      const r = { players, round: g.round, state: over ? 'ended' : 'playing' }, a = C.ranked(r), me = a.find(p => p.id === st.me.participantId), medal = ['🥇', '🥈', '🥉'];
       box('<div class="lres"><h2>' + (over ? (me ? (me.place <= 3 ? medal[me.place - 1] + ' ' : '') + 'You are number ' + me.place + ' of ' + a.length : 'The game is over') : '🏁 You finished!') + '</h2><p class="big-note">You got ' + (me ? me.score : g.score) + ' right.' + (over ? '' : ' Wait for the others.') + '</p><ol class="lboard' + (a.length > 12 ? ' two' : '') + '">'
         + a.map(p => '<li class="' + (p.id === st.me.participantId ? 'me' : '') + '"><b class="pl">' + (over ? medal[p.place - 1] || p.place : p.place) + '</b><span class="nm">' + esc(p.name) + '</span><span class="sc">' + p.score + ' right</span></li>').join('') + '</ol>' + (over ? '<p class="rule">Stay here if your teacher plays again.</p>' : '') + '</div>');
     };
