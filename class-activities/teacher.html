@@ -51,6 +51,8 @@ button.up{min-height:42px;padding:0 18px;border:2px solid #fff;border-radius:14p
 .row .nm{font-weight:800;font-size:18px;color:#10274a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .meta{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .off{font-size:12px;font-weight:800;color:var(--red)}
+.row .scope{color:#7a4b00;font-weight:700;font-size:13px}
+.scopelist{margin:8px 0 0;padding-left:22px;font-weight:700}
 .row .acts{display:flex;align-items:center;gap:8px}
 .sw{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 6px;border:0;border-radius:999px;background:var(--green);color:#fff;font:800 14px system-ui;cursor:pointer}
 .sw::before{content:"";width:22px;height:22px;border-radius:50%;background:#fff;flex:none}
@@ -334,6 +336,26 @@ Never take points away.</pre>
     });
   }
 
+  // Shown / Hidden is saved on the activity itself, so one tap changes it for EVERY class it is given to, whatever class is chosen above.
+  // names: this teacher's classes that have it; others: classes that have it and are not in this teacher's list (counted, never named).
+  function scopeOf(a) {
+    var ids = a.classIds || [], mine = ids.filter(function (id) { return classes.some(function (c) { return c.id === id; }); });
+    return { total: ids.length, names: mine.map(className), others: ids.length - mine.length };
+  }
+  function setHidden(a, back) {
+    var s = scopeOf(a), hide = !a.hidden, go = function () { act({ action: 'update', id: a.id, hidden: hide }); };
+    if (s.total < 2) { go(); return; }
+    var wrap = el('div'), ul = el('ul', { 'class': 'scopelist' });
+    wrap.appendChild(el('p', { 'class': 'note' }, 'This activity has one Shown / Hidden switch for all of its classes. ' + (hide ? 'Boys in all of these classes will stop seeing it, also a boy who has it open now:' : 'It will be shown to the boys in all of these classes:')));
+    s.names.forEach(function (n) { ul.appendChild(el('li', {}, n)); });
+    if (s.others) ul.appendChild(el('li', {}, s.others + (s.names.length ? ' other' : '') + (s.others === 1 ? ' class' : ' classes') + ' not in your class list'));
+    wrap.appendChild(ul);
+    if (view.cls) wrap.appendChild(el('p', { 'class': 'note' }, 'You are looking at ' + className(view.cls) + ' only, but this changes every class above.'));
+    var cancel = btn('Cancel', 'alt', function () { closeDlg(); back.focus(); });
+    dialog((hide ? 'Hide "' : 'Show "') + a.name + '" in ' + s.total + ' classes?', wrap, [cancel, btn((hide ? 'Hide in all ' : 'Show in all ') + s.total + ' classes', '', function () { closeDlg(); go(); })]);
+    cancel.focus();
+  }
+
   function render() {
     renderFolders(); renderBanner();
     var list = $('list'); list.textContent = '';
@@ -351,9 +373,11 @@ Never take points away.</pre>
       body.appendChild(el('div', { 'class': 'nm', title: a.name }, a.name));
       body.appendChild(el('div', { 'class': 'meta' }, (a.classIds || []).map(className).join(' · ') + ' · ' + mb(a.size || 0) + ' · version ' + (a.version || 1)));
       if (a.disabled) body.appendChild(el('div', { 'class': 'off' }, 'Switched off by an administrator'));
+      var scope = scopeOf(a), forAll = scope.total > 1 ? ' in all ' + scope.total + ' classes' : '';
+      if (forAll) body.appendChild(el('div', { 'class': 'scope' }, (a.hidden ? 'Hidden' : 'Shown') + forAll));
       var acts = el('div', { 'class': 'acts' });
-      var sw = el('button', { 'class': 'sw' + (a.hidden ? ' hid' : ''), type: 'button', 'aria-label': a.hidden ? 'Show to students' : 'Hide from students', 'aria-pressed': a.hidden ? 'false' : 'true' }, a.hidden ? 'Hidden' : 'Shown');
-      sw.addEventListener('click', function () { act({ action: 'update', id: a.id, hidden: !a.hidden }); });
+      var sw = el('button', { 'class': 'sw' + (a.hidden ? ' hid' : ''), type: 'button', 'aria-label': (a.hidden ? 'Show to students' : 'Hide from students') + forAll, 'aria-pressed': a.hidden ? 'false' : 'true' }, a.hidden ? 'Hidden' : 'Shown');
+      sw.addEventListener('click', function () { setHidden(a, sw); });
       var open = el('button', { 'class': 'open', type: 'button' }, 'Open');
       open.addEventListener('click', function () { location.href = 'view.html?id=' + encodeURIComponent(a.id) + '&class=' + encodeURIComponent((view.cls && (a.classIds || []).indexOf(view.cls) >= 0 ? view.cls : (a.classIds || [])[0]) || ''); });
       var dots = el('button', { 'class': 'dots', type: 'button', 'aria-label': 'More actions', 'aria-haspopup': 'menu' }, '⋯');
