@@ -44,12 +44,12 @@
       const html=document.documentElement;if(!html||typeof html.appendChild!=='function')return;
       const at=document.scrollingElement?.scrollTop||0;
       note=document.createElement('div');note.id='cpMirrorNote';note.className='rr-block ftt-mirror-hide';note.setAttribute('role','note');note.textContent=TEXT;
-      note.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:2147483000;box-sizing:border-box;height:22px;max-width:calc(100vw - 12px);white-space:nowrap;padding:0 10px;border-radius:999px;background:#1e293b;color:#fff;font:600 clamp(10px,3vw,12.5px)/22px system-ui,sans-serif;pointer-events:none';
+      note.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:2147483642;box-sizing:border-box;height:22px;max-width:calc(100vw - 12px);white-space:nowrap;padding:0 min(10px,1.5vw);border-radius:999px;background:#1e293b;color:#fff;font:600 clamp(9px,2.65vw,12.5px)/22px system-ui,sans-serif;pointer-events:none';
       if(!style){
         style=document.createElement('style');style.id='cpMirrorReserve';
         style.textContent='@media screen{html{overflow:hidden!important;height:100%!important}body{height:calc(100% - '+NOTICE_H+'px)!important;min-height:0!important;max-height:calc(100% - '+NOTICE_H+'px)!important;overflow:auto!important;box-sizing:border-box!important}'+
-          // Class Pointer's own full-window layers end above the strip too, so the line stays readable and covers none of their buttons.
-          '#fttEmbeddedPointerStage,#fttPresentOverlay,#cpIaView,#fttTeacherLessonOverlay:not([style*="position: relative"]){bottom:'+NOTICE_H+'px!important}}'+
+          // Class Pointer's own full-window layers keep the strip free too (a plain edge under their content), so the line covers none of their buttons.
+          '#fttEmbeddedPointerStage,#fttPresentOverlay,#cpIaView,#fttTeacherLessonOverlay:not([style*="position: relative"]){border-bottom:'+NOTICE_H+'px solid #e8eef7!important;box-sizing:border-box!important}}'+
           '@media print{#cpMirrorNote{display:none!important}}';
       }
       (document.head||html).appendChild(style);

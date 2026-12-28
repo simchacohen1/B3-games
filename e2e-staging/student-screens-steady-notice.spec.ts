@@ -2,7 +2,7 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials } from './staging-common';
-import { classAccess, freshBoys, signInFreshBoy, stagingDb, stagingSite } from './fresh-boys';
+import { classAccess, freshBoys, openItem, signInFreshBoy, stagingDb, stagingSite } from './fresh-boys';
 
 // #1587: the line "Your teacher or principal may view your SOLS Tools screen." is always on a boy's page and nothing on his page moves when a
 // teacher opens, enlarges, shrinks or closes Student Screens. Two fictional boys (one in a moving game, one writing at the end of a long
@@ -48,15 +48,20 @@ const lineIsClear = async (p: Page, where: string) => {
       for (let a = x.parentElement; a; a = a.parentElement) if (getComputedStyle(a).overflowY !== 'visible' && a !== document.documentElement) { const c = a.getBoundingClientRect(); t = Math.max(t, c.top); bt = Math.min(bt, c.bottom); }
       if (q.width > 1 && bt - t > 1 && q.left < b.right && q.right > b.left && t < b.bottom - .5 && bt > b.top + .5) hits.push(x.tagName + '#' + x.id + ' ' + (x.textContent || '').trim().slice(0, 30));
     }
-    return { text: e.textContent, inside: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, cut: e.scrollWidth > e.clientWidth + 1, font: parseFloat(getComputedStyle(e).fontSize), shown: getComputedStyle(e).visibility, hits };
+    // Really on top: nothing is drawn over the line, and nothing of the page behind shows in its strip on a full-window layer.
+    e.style.pointerEvents = 'auto'; const top = [b.left + 14, (b.left + b.right) / 2, b.right - 14].every(x => document.elementFromPoint(x, b.top + b.height / 2) === e); e.style.pointerEvents = 'none';
+    const layer = Array.from(document.querySelectorAll('#fttEmbeddedPointerStage,#fttPresentOverlay,#cpIaView,#fttTeacherLessonOverlay')).find(x => x.getClientRects().length);
+    if (layer && !layer.contains(document.elementFromPoint(60, innerHeight - 6))) hits.push('the page behind shows under the full-window layer');
+    return { text: e.textContent, top, inside: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, cut: e.scrollWidth > e.clientWidth + 1, font: parseFloat(getComputedStyle(e).fontSize), shown: getComputedStyle(e).visibility, hits };
   });
-  expect(r, where).toMatchObject({ text: LINE, inside: true, cut: false, shown: 'visible', hits: [] });
+  expect(r, where).toMatchObject({ text: LINE, top: true, inside: true, cut: false, shown: 'visible', hits: [] });
   expect(r.font, where + ': big enough to read').toBeGreaterThanOrEqual(10);
 };
 
 test('the line is always there, and nothing on a boy\'s page moves when the teacher looks', async ({ browser }) => {
   await stagingDb('PUT', `b3Games/workspaces/b3-2026/classes/${CLASS}/toolGrants/class-activities`, true);
   await stagingDb('PATCH', `${classAccess(CLASS)}/defaultOn`, { 'class-activities': true });
+  await openItem(CLASS, 'halacha');
   const mk = async () => { const c = await browser.newContext({ viewport: { width: 1366, height: 768 } }); contexts.push(c); const p = await c.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
   const t = await mk();
   await t.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
