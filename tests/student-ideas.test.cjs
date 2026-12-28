@@ -107,6 +107,23 @@ test('#1588: the owner can put another account on the readers list; it never wor
   for (const who of [A1, adult('tAlef')]) await assert.rejects(db.run(who, { action: 'idea-list' }), { code: 403 });
 });
 
+test('#1588: taking an account off the readers list shuts it out at once; ideas saved in the older, shorter form still open', async () => {
+  const db = makeDb();
+  db.set('b3StudentIdeas/ideas/old1', { id: 'old1', at: 1, text: 'An older idea', classId: 'ALEF', studentId: 's1' }); // no picture mark, page, class name or class index
+  const live = body => core.handle({ body, identity: adult('owner1'), ownerEmail: '', now: () => 9, store: { get: async p => db.get(p), set: async (p, v) => db.set(p, v), lastChildren: async p => db.get(p) || {} } });
+  db.set('b3StudentIdeas/readers/owner1', true);
+  assert.deepEqual((await live({ action: 'idea-list' })).ideas.map(i => [i.id, i.read]), [['old1', false]]);
+  assert.deepEqual(await live({ action: 'idea-get', id: 'old1' }), { idea: { id: 'old1', at: 1, text: 'An older idea', classId: 'ALEF', studentId: 's1', read: false }, screenshot: '' });
+  await live({ action: 'idea-read', id: 'old1' });
+  assert.equal((await live({ action: 'idea-list' })).ideas[0].read, true);
+  const before = structuredClone(db.get('b3StudentIdeas/ideas'));
+  for (const off of [null, false, 'true', 1]) {
+    db.set('b3StudentIdeas/readers/owner1', off);
+    for (const action of READS) await assert.rejects(live({ action, id: 'old1' }), { code: 403 }, off + ' ' + action);
+  }
+  assert.deepEqual(db.get('b3StudentIdeas/ideas'), before);
+});
+
 test('#1588: live has no owner address: with an empty list nobody reads, and a listed owner reads all', async () => {
   const db = makeDb();
   await db.run(A1, send()); await db.run(B1, send());
