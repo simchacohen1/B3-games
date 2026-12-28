@@ -3,6 +3,8 @@
 // out for a moment, until the saved sign-in is put back. The school check answered "signed-out" once and nobody listened to its later answer.
 // These tests run the real files together: nigri-school-gate.js, school-scope.js, nigri-connect.js and nigri-quiz-marks.js. Only the
 // sign-in, the database and the network are stand-ins. All names are fictional.
+// The stand-in database has NO access rules: it lets a teacher read his own school record. The real rules did not on 28 Dec 2026, so these
+// tests do not prove that a real teacher sees the button; e2e-staging/quiz-nigri-button-real-gate.spec.ts checks that.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
