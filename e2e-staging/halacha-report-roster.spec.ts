@@ -90,6 +90,8 @@ test('every boy of the class, four different answers, class kept, nothing writte
     await expect(p.locator('#status')).toContainText(`${own + 4} boys`);
     await expect(p.locator('#status')).toContainText('1 could not be read');
     await expect(p.locator('#accessRows')).toContainText('א');
+    await expect(row(SHARED).locator('button'), 'the boys are on the first screen').toBeInViewport();
+    await expect(p.locator('#accessBox')).toBeInViewport();
     await shot(p, '1-one-class-every-boy.png');
 
     // ---- The other class, then a scrapbook and back: the class stays.
@@ -101,8 +103,10 @@ test('every boy of the class, four different answers, class kept, nothing writte
     await p.waitForURL(/teacherView=/);
     await expect(p.locator('#cloudSaveStatus')).toBeAttached();
     await p.waitForTimeout(3000);
+    await expect(p.locator('#b3-gate-overlay'), 'no "Choose your class" in between').toBeHidden();
+    await expect(p.locator('body')).toContainText('Teacher view');
     await shot(p, '2-scrapbook-opened-read-only.png');
-    await p.locator('#b3Back, .b3-back-nav button, .b3-back-nav a').filter({ hasText: 'Back' }).first().click();
+    await p.locator('#b3NavBack').click();
     await p.waitForURL(/halacha\/teacher\.html/);
     await expect(p.locator('#fClass')).toHaveValue(SECOND);
     await expect(p.locator('#grid [data-student]')).toHaveCount(2);
@@ -146,6 +150,9 @@ test('every boy of the class, four different answers, class kept, nothing writte
     await expect(f.locator('#grid [data-student]')).toHaveCount(own + 4);
     await inner(SHARED).locator('button').click();
     await expect(p.locator('#backAll')).toBeVisible();
+    await p.waitForTimeout(3000);
+    await expect(f.locator('#b3-gate-overlay')).toBeHidden();
+    await shot(p, '6b-scrapbook-inside-class-reports.png');
     await p.locator('#backAll').click();
     await expect(f.locator('#grid [data-student]')).toHaveCount(own + 4, { timeout: 90000 });
     await expect(p.locator('#fClass')).toHaveValue(CLASS);

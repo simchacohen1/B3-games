@@ -27,8 +27,9 @@
       Object.keys(c.members || {}).forEach(function (id) {
         var m = c.members[id];
         if (m && m.active === false) return;
-        var b = by[id] || (by[id] = { id: id, name: '', classNames: [] });
+        var b = by[id] || (by[id] = { id: id, name: '', classIds: [], classNames: [] });
         if (!b.name && m && m.name) b.name = String(m.name);
+        b.classIds.push(c.id);
         b.classNames.push(c.name);
       });
     });

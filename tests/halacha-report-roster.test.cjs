@@ -32,6 +32,7 @@ test('a class lists exactly its own active boys; all classes lists a shared boy 
   assert.deepEqual(ids(''), ['avi', 'ben', 'dov', 'eli', 'nameless']);
   assert.deepEqual(H.roster(CLASSES, '')[0].classNames, ['Fictional One', 'Fictional Two']);
   assert.deepEqual(H.roster(CLASSES, 'two')[0].classNames, ['Fictional Two']);
+  assert.deepEqual(H.roster(CLASSES, '')[0].classIds, ['one', 'two']);
   assert.deepEqual(ids('not-mine'), []);
 });
 test('the page: inside Class Reports only the chosen class is read, and the old hiding is gone', () => {
@@ -44,5 +45,6 @@ test('the page: inside Class Reports only the chosen class is read, and the old 
 test('the page keeps the class in the address and writes only the Siman access it always wrote', () => {
   assert.match(html, /searchParams\.set\("class",id\|\|"all"\)/);
   assert.deepEqual(html.match(/\.(?:set|update|push|remove|transaction)\([^)]*\)/g).filter(x => !/^\.(set\("class"|push\(id)/.test(x)), ['.set(b.dataset.siman)']);
+  assert.match(html, /"&class="\+encodeURIComponent\(cls\)/, 'the scrapbook opens without asking for a class');
   assert.match(html, /\/halachaAccess\/maxSiman"\)\.set\(b\.dataset\.siman\)/);
 });
