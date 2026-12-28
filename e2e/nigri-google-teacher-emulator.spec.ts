@@ -129,20 +129,28 @@ for (const [cls, label] of [['et', 'the older B3 address'], [CLASS_ID, 'a class 
 });
 
 test('the same teacher account signed in with a password is refused, and no mark is sent', async ({ browser }) => {
-  const s = await browserFor(browser);
+  // Two separate browsers: the site puts a saved Google sign-in back after a plain sign-out, so the password browser must never have had one.
+  const g = await browserFor(browser), s = await browserFor(browser);
   try {
+    const first = await g.open();
+    await googleSignIn(first, 'et');
+    const google = await token(first);
+    await first.evaluate(async p => (window as any).firebase.auth().currentUser.updatePassword(p), PASSWORD);
+
     const page = await s.open();
-    await googleSignIn(page, 'et');
-    const google = await token(page);
-    await page.evaluate(() => { const w = window as any, t0 = Date.now(); w.__log = []; const at = () => Date.now() - t0; w.B3NigriGate.onChange((r: any) => w.__log.push([at(), 'gate', r.allowed, r.reason])); w.firebase.auth().onAuthStateChanged((u: any) => { const n = at(); if (!u) w.__log.push([n, 'auth', 'out']); else u.getIdTokenResult().then((t: any) => w.__log.push([n, 'auth', t.signInProvider])); }); const c = w.B3SchoolScope.checkNigri; w.B3SchoolScope.checkNigri = async (x: any) => { const n = at(), r = await c(x); const now = w.firebase.auth().currentUser; w.__log.push([n, 'check', at(), r.reason, now ? (await now.getIdTokenResult()).signInProvider : 'out']); return r; }; });
-    await page.evaluate(async p => (window as any).firebase.auth().currentUser.updatePassword(p), PASSWORD);
-    const mine = await page.evaluate(async ({ mail, password }) => { const a = (window as any).firebase.auth(); await a.signOut(); const u = (await a.signInWithEmailAndPassword(mail, password)).user; const t = await u.getIdTokenResult(); return { provider: t.signInProvider, uid: u.uid, verified: u.emailVerified }; }, { mail: MAIL, password: PASSWORD });
+    await openQuiz(page, 'et');
+    await expect.poll(() => page.evaluate(() => (window as any).B3NigriGate?.result?.reason), { timeout: 30000 }).toBe('signed-out');
+    const mine = await page.evaluate(async ({ mail, password }) => { const u = (await (window as any).firebase.auth().signInWithEmailAndPassword(mail, password)).user, t = await u.getIdTokenResult(); return { provider: t.signInProvider, uid: u.uid, verified: u.emailVerified }; }, { mail: MAIL, password: PASSWORD });
     expect(mine).toEqual({ provider: 'password', uid: google.uid, verified: true });   // only the sign-in method differs
     expect((await readFixture(`${W}/teachers/${google.uid}`)).active).toBe(true);
+    // Refused at once, and still refused after every one of the page's own retries (3, three seconds apart).
+    await expect.poll(() => page.evaluate(() => (window as any).B3NigriGate.result.reason), { timeout: 15000 }).toBe('check-failed');
+    expect(await hidden(page)).toEqual(FIVE);
+    await page.waitForTimeout(11000);
+    expect((await token(page)).provider).toBe('password');
     expect(await canRead(page, FLAG)).toEqual({ ok: false });
-    await expect.poll(() => page.evaluate(async () => { const f = (window as any).firebase, r = await (window as any).B3SchoolScope.checkNigri({ db: f.database(), user: f.auth().currentUser, workspaceId: 'b3-2026' }); return r.allowed; })).toBe(false);
-    await page.waitForTimeout(12000); console.log('GATELOG', JSON.stringify(await page.evaluate(() => (window as any).__log)));
-    await expect.poll(() => hidden(page), { timeout: 15000 }).toEqual(FIVE);
+    expect(await page.evaluate(() => (window as any).B3NigriGate.result)).toMatchObject({ allowed: false, reason: 'check-failed' });
+    expect(await hidden(page)).toEqual(FIVE);
     expect(s.sent).toEqual([]);
-  } finally { await s.context.unrouteAll({ behavior: 'ignoreErrors' }); await s.context.close(); }
+  } finally { for (const x of [g, s]) { await x.context.unrouteAll({ behavior: 'ignoreErrors' }); await x.context.close(); } }
 });
