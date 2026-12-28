@@ -1,0 +1,134 @@
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import http from 'node:http';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { ref, get, update } from 'firebase/database';
+import { PROJECT, WORKSPACE, CLASS_ID, DB_PORT, fictionalOwnerRules, serveSyntheticSite, closeSyntheticSite, configureBrowser } from './helpers/synthetic-firebase';
+
+// A Google teacher sends quiz marks to Nigri, from sign-in to "already in Nigri", on the local emulators only: the Auth emulator gives a
+// Google-type sign-in, the real funTorahTeacherClaim function links the invitation, the real rules answer, the real page runs.
+// No real account, no hosted database. Nigri is answered inside the browser, and any other outside address is blocked.
+test.skip(!process.env.FIREBASE_AUTH_EMULATOR_HOST, 'Run with the demo Firebase Auth/Database/Functions emulators.');
+test.setTimeout(120_000);
+
+const W = `b3Games/workspaces/${WORKSPACE}`, INVITE = 'teacher_example_test', MAIL = 'teacher@example.test', PASSWORD = 'fictional-only-1';
+const BOY = 'fict_alpha', LIVE = 'gt_live', ENDED = 'gt_ended', TITLE = 'Google teacher check';
+const ROOTS: Record<string, string> = { et: 'b3Quiz', [CLASS_ID]: `b3Quiz/classes/${CLASS_ID}` };
+const FLAG = `${W}/schools/nigri_school/syncsToNigri`;
+const FIVE = ['nigriMarksBtn', 'nigriMarksMoreBtn', 'resultsNigriTopBtn', 'resultsNigriMoreBtn', 'resultsNigriBtn'];
+let env: Awaited<ReturnType<typeof initializeTestEnvironment>>, server: http.Server, origin: string;
+const write = (values: Record<string, unknown>) => env.withSecurityRulesDisabled(async c => { await update(ref(c.database()), values); });
+async function readFixture(p: string) { let v: any; await env.withSecurityRulesDisabled(async c => { v = (await get(ref(c.database(), p))).val(); }); return v; }
+
+async function seed() {
+  await env.clearDatabase();
+  const questions = [0, 1].map(i => ({ q: `Question ${i + 1}?`, choices: ['Right', 'Wrong'], correctIndex: 0, skillType: 'comprehension' }));
+  const answers = Object.fromEntries(questions.map((_, i) => [i, { choice: 0, correct: true, points: 1, name: 'Alpha Fictional', at: Date.now() }]));
+  const values: Record<string, unknown> = {
+    [`${W}/schools/nigri_school`]: { name: 'Fictional Nigri School', syncsToNigri: true, createdAt: 1, updatedAt: 1 },
+    // Not claimed yet: the sign-in itself must link it.
+    [`${W}/teacherInvites/${INVITE}`]: { email: MAIL, name: 'Fictional Teacher', active: true, schoolId: 'nigri_school', classIds: { et: true, [CLASS_ID]: true } }
+  };
+  for (const [cls, root] of Object.entries(ROOTS)) {
+    values[`${W}/classes/${cls}`] = { name: cls === 'et' ? 'Fictional B3 ET' : 'Pilot Room Alpha', active: true, toolGrants: { 'weekly-quiz': true }, members: { [BOY]: { name: 'Alpha Fictional', active: true } } };
+    for (const id of [LIVE, ENDED]) {
+      values[`${root}/launches/${id}`] = { quizId: 'gt', classId: cls, createdAt: Date.now(), started: id === LIVE, quizSnapshot: { title: TITLE, skillType: 'comprehension', questions }, targetStudents: { [BOY]: true }, ...(id === ENDED ? { endedAt: Date.now(), showScore: true } : {}) };
+      values[`${root}/responses/${id}`] = { [BOY]: answers };
+      values[`${root}/completions/${id}`] = { [BOY]: { name: 'Alpha Fictional', at: Date.now() } };
+    }
+  }
+  await write(values);
+}
+test.beforeAll(async () => {
+  env = await initializeTestEnvironment({ projectId: PROJECT, database: { host: '127.0.0.1', port: DB_PORT, rules: fictionalOwnerRules() } });
+  ({ server, origin } = await serveSyntheticSite());
+});
+test.beforeEach(seed);
+test.afterAll(async () => { await env?.cleanup(); await closeSyntheticSite(server); });
+
+async function browserFor(browser: Browser) {
+  const context = await browser.newContext({ viewport: { width: 1000, height: 768 } }), sent: any[] = [], said: string[] = [];
+  const open = async () => {
+    const page = await context.newPage();
+    await configureBrowser(page, [], []);
+    // Registered last, so these answer first.
+    await context.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
+    await context.route(/nigrisync\.onrender\.com/, async route => {
+      const req = route.request(), headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, where = new URL(req.url()).pathname;
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      const json = (body: unknown) => route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(body) });
+      if (where === '/health') return json({ ok: true });
+      if (where === '/nigri-login') return json({ saved: true, hint: '123' });
+      if (where === '/sync-marks') { const b = JSON.parse(req.postData() || '{}'); sent.push(b); return json({ status: 'success', test_id: '9001', results: (b.students || []).map((s: any) => s.name + ' ok') }); }
+      return json({ saved: false });
+    });
+    page.on('dialog', d => { said.push(d.message()); d.accept().catch(() => undefined); });
+    return page;
+  };
+  return { context, open, sent, said };
+}
+const openQuiz = (page: Page, cls: string) => page.goto(`${origin}/weekly-quiz/teacher.html?class=${cls}`, { waitUntil: 'domcontentloaded' });
+async function googleSignIn(page: Page, cls: string) {
+  await openQuiz(page, cls);
+  await page.locator('#lockGoogle').click();
+  await expect(page.locator('#mainContent')).toBeVisible({ timeout: 30000 });
+}
+const token = (page: Page, renew = false) => page.evaluate(async r => { const u = (window as any).firebase.auth().currentUser, t = await u.getIdTokenResult(r); return { provider: t.signInProvider, uid: u.uid }; }, renew);
+const canRead = (page: Page, p: string) => page.evaluate(async x => { try { return { ok: true, value: (await (window as any).firebase.database().ref(x).once('value')).val() }; } catch (e) { return { ok: false }; } }, p);
+const hidden = (page: Page) => page.evaluate(ids => ids.filter(id => (document.getElementById(id) as HTMLElement).hidden), FIVE);
+async function showLive(page: Page) {
+  await page.waitForFunction(`!!(allLaunches && allLaunches[${JSON.stringify(LIVE)}])`, null, { timeout: 30000 });
+  await page.evaluate(`selectedRunId=${JSON.stringify(LIVE)};showTab('live');syncLive()`);
+  await expect(page.locator('#liveQuizTitle')).toHaveText(TITLE, { timeout: 20000 });
+}
+
+for (const [cls, label] of [['et', 'the older B3 address'], [CLASS_ID, 'a class of his own']]) test(`Google teacher, ${label}: sees the buttons, sends once, and a new tab sends nothing more`, async ({ browser }, info) => {
+  const s = await browserFor(browser);
+  try {
+    const page = await s.open();
+    await googleSignIn(page, cls);
+    const me = await token(page);
+    expect(me.provider).toBe('google.com');
+    expect((await readFixture(`${W}/teacherInvites/${INVITE}`)).claimedUid, 'the sign-in linked the invitation').toBe(me.uid);
+    expect(await canRead(page, FLAG)).toEqual({ ok: true, value: true });
+    for (const p of [`${W}/schools`, `${W}/schools/nigri_school`, `${W}/schools/nigri_school/name`]) expect(await canRead(page, p), p).toEqual({ ok: false });
+    await showLive(page);
+    await expect.poll(() => hidden(page), { timeout: 15000 }).toEqual([]);
+    expect(new URL(page.url()).searchParams.get('class')).toBe(cls);
+    await expect(page.locator('#nigriMarksBtn')).toHaveText('Send marks to Nigri (1)', { timeout: 15000 });
+    await page.locator('#nigriMarksBtn').click();
+    await expect(page.locator('#nigriLastSent')).toContainText('9001', { timeout: 60000 });
+    expect(s.sent).toHaveLength(1); expect(s.sent[0].students).toHaveLength(1); expect(Number(s.sent[0].students[0].mark)).toBe(100);
+    if (cls === 'et') expect(s.sent[0].class_section).toBe('B3 ET');
+    await page.locator('#nigriMarksBtn').click();
+    await expect.poll(() => s.said.some(t => /already in Nigri, so nothing new was sent/.test(t)), { timeout: 15000 }).toBe(true);
+    // A new tab gets the saved Google sign-in back, also after its token is renewed.
+    const tab = await s.open();
+    await openQuiz(tab, cls);
+    await expect(tab.locator('#mainContent')).toBeVisible({ timeout: 45000 });
+    await showLive(tab);
+    await expect.poll(() => hidden(tab), { timeout: 15000 }).toEqual([]);
+    expect((await token(tab, true)).provider, 'still Google after the token is renewed').toBe('google.com');
+    expect(await canRead(tab, FLAG)).toEqual({ ok: true, value: true });
+    await tab.locator('#nigriMarksBtn').click();
+    await tab.waitForTimeout(3000);
+    expect(s.sent, 'never a second mark').toHaveLength(1);
+    await tab.screenshot({ path: info.outputPath(`google-teacher-${cls}.png`) });
+  } finally { await s.context.unrouteAll({ behavior: 'ignoreErrors' }); await s.context.close(); }
+});
+
+test('the same teacher account signed in with a password is refused, and no mark is sent', async ({ browser }) => {
+  const s = await browserFor(browser);
+  try {
+    const page = await s.open();
+    await googleSignIn(page, 'et');
+    const google = await token(page);
+    await page.evaluate(async p => (window as any).firebase.auth().currentUser.updatePassword(p), PASSWORD);
+    const mine = await page.evaluate(async ({ mail, password }) => { const a = (window as any).firebase.auth(); await a.signOut(); const u = (await a.signInWithEmailAndPassword(mail, password)).user; const t = await u.getIdTokenResult(); return { provider: t.signInProvider, uid: u.uid, verified: u.emailVerified }; }, { mail: MAIL, password: PASSWORD });
+    expect(mine).toEqual({ provider: 'password', uid: google.uid, verified: true });   // only the sign-in method differs
+    expect((await readFixture(`${W}/teachers/${google.uid}`)).active).toBe(true);
+    expect(await canRead(page, FLAG)).toEqual({ ok: false });
+    await expect.poll(() => page.evaluate(async () => { const f = (window as any).firebase, r = await (window as any).B3SchoolScope.checkNigri({ db: f.database(), user: f.auth().currentUser, workspaceId: 'b3-2026' }); return r.allowed; })).toBe(false);
+    await expect.poll(() => hidden(page), { timeout: 15000 }).toEqual(FIVE);
+    expect(s.sent).toEqual([]);
+  } finally { await s.context.unrouteAll({ behavior: 'ignoreErrors' }); await s.context.close(); }
+});

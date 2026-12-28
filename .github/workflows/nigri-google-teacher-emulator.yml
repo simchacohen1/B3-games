@@ -1,0 +1,57 @@
+name: Nigri Google teacher (emulators only)
+# The whole path of a Google teacher sending marks, on local emulators: no hosted Firebase, no real account, no real Nigri.
+on:
+  pull_request:
+    paths:
+      - 'firebase-rules*.json'
+      - 'school-scope.js'
+      - 'sync-to-nigri/nigri-school-gate.js'
+      - 'sync-to-nigri/nigri-connect.js'
+      - 'weekly-quiz/nigri-quiz-marks.js'
+      - 'backend/functions/teacher-claim*'
+      - 'e2e/helpers/synthetic-firebase.ts'
+      - 'e2e/nigri-google-teacher-emulator.spec.ts'
+      - 'tests/nigri-google-provider-emulator.test.cjs'
+      - '.github/workflows/nigri-google-teacher-emulator.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  google-teacher:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      B3_RUN_AUTH_EMULATOR_TESTS: '1'
+      FIREBASE_DATABASE_EMULATOR_PORT: '19100'
+      JAVA_TOOL_OPTIONS: '-XX:ActiveProcessorCount=2 -Xmx2g'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm ci --prefix backend/functions --ignore-scripts
+      - run: npx playwright install chromium
+      - name: One account, every sign-in method (real emulator tokens)
+        timeout-minutes: 3
+        run: npx firebase emulators:exec --project demo-b3-provider --config firebase.security-test.json --only auth,database "node --test tests/nigri-google-provider-emulator.test.cjs"
+      - name: Google teacher in a real browser, from sign-in to sent mark
+        timeout-minutes: 7
+        run: npx firebase emulators:exec --project demo-ftt-readiness --config firebase.security-test.json --only auth,database,storage,functions "npx playwright test e2e/nigri-google-teacher-emulator.spec.ts --project=chromium --workers=1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nigri-google-teacher
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

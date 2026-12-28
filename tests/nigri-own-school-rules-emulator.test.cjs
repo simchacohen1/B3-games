@@ -18,8 +18,9 @@ for (const [file, ownerEmail] of [['firebase-rules.json', 'simcha5770@gmail.com'
   const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
   const start = rules => initializeTestEnvironment({ projectId: 'demo-b3-ownschool', database: { host: '127.0.0.1', port, rules } });
   let env = await start(text);
+  const GOOGLE = { firebase: { sign_in_provider: 'google.com' } };
   const as = (uid, claims) => env.authenticatedContext(uid, claims).database();
-  const teacher = (id, claims) => as(id, { email: mail(id), email_verified: true, ...claims });
+  const teacher = (id, claims) => as(id, { email: mail(id), email_verified: true, ...GOOGLE, ...claims });
   const get = (db, p) => db.ref(p).once('value');
   try {
     await env.clearDatabase();
@@ -43,8 +44,11 @@ for (const [file, ownerEmail] of [['firebase-rules.json', 'simcha5770@gmail.com'
     await assertFails(get(teacher('good'), FLAG('school_on').replace('b3-2026', 'other-ws')));
     // Everyone else is refused.
     for (const id of Object.keys(PEOPLE).filter(x => !['good', 'offschool', 'noactive'].includes(x))) for (const s of ['school_on', 'school_off']) await assertFails(get(teacher(id), FLAG(s)));
-    for (const db of [env.unauthenticatedContext().database(), as('boy', { b3StudentId: 'fict_boy', b3ClassId: 'alpha', b3StudentRole: 'student' }), as('good', {}), teacher('good', { email_verified: false }), as('stranger', { email: mail('stranger'), email_verified: true }),
-      as('stranger', { email: mail('good'), email_verified: true }), as('good', { email: mail('offschool'), email_verified: true }), teacher('exadm')]) await assertFails(get(db, FLAG('school_on')));
+    for (const db of [env.unauthenticatedContext().database(), as('boy', { b3StudentId: 'fict_boy', b3ClassId: 'alpha', b3StudentRole: 'student' }), as('good', {}), teacher('good', { email_verified: false }), as('stranger', { email: mail('stranger'), email_verified: true, ...GOOGLE }),
+      as('stranger', { email: mail('good'), email_verified: true, ...GOOGLE }), as('good', { email: mail('offschool'), email_verified: true, ...GOOGLE }), teacher('exadm')]) await assertFails(get(db, FLAG('school_on')));
+    // The right teacher, signed in some other way than Google.
+    for (const p of ['password', 'phone', 'anonymous', 'custom', 'github.com', 'microsoft.com', 'apple.com', 'facebook.com', 'emailLink', 'google.com.example', '']) await assertFails(get(teacher('good', { firebase: { sign_in_provider: p } }), FLAG('school_on')));
+    await assertFails(get(as('good', { email: mail('good'), email_verified: true }), FLAG('school_on')));
     // No writes, and no way to give himself another school.
     const g = teacher('good');
     for (const [p, v] of [['schools/school_on/syncsToNigri', false], ['schools/school_on/syncsToNigri', null], ['schools/school_on/name', 'X'], ['schools/school_on', null], ['schools/new_one', { name: 'N', syncsToNigri: true }], ['teacherInvites/' + key('good') + '/schoolId', 'school_off'], ['teacherInvites/' + key('good') + '/claimedUid', 'x'], ['teachers/good/inviteId', key('offschool')], ['teachers/good/active', true]]) await assertFails(g.ref(W + p).set(v));
