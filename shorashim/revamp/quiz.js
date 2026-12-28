@@ -16,16 +16,21 @@
 
   function byId(bank) { return bank._qById || (bank._qById = new Map(bank.entries.map(e => [e.id, e]))); }
 
-  /* wrong choices for entry `id`: look-alike words first (only after he has been right once), then words of the same level, then any */
-  function wrongChoices(bank, wordsState, id, n, rand, labelOf) {
+  /* wrong choices for entry `id`: look-alike words first (only after he has been right once), then words of the same level, then any.
+     hasPic (optional): says which words have an approved picture. When this word has one, wrong answers that have one too come first, so the question can show pictures
+     (all or none, pics.js) and a boy who cannot read the English still has help. */
+  function wrongChoices(bank, wordsState, id, n, rand, labelOf, hasPic) {
     const E = byId(bank), me = E.get(id);
     const ok = e => e.id !== id && !sameMeaning(e.en, me.en) && hebKey(e.he) !== hebKey(me.he);
     const out = [], labels = new Set([labelOf(me)]);
     const add = e => { if (out.length >= n || !e || !ok(e)) return; const l = labelOf(e); if (labels.has(l)) return; labels.add(l); out.push(e); };
-    if (sumRight(wordsState && wordsState[id]) >= 1) Engine.shuffle(me.look || [], rand).forEach(o => add(E.get(o)));
+    const order = [];
+    if (sumRight(wordsState && wordsState[id]) >= 1) Engine.shuffle(me.look || [], rand).forEach(o => order.push(E.get(o)));
     const mine = bank.levels[me.level - 1], lvl = mine.was ? bank.levels.filter(l => l.was === mine.was).reduce((a, l) => a.concat(l.ids), []) : mine.ids;   // both halves of its ten, so 5-word levels do not repeat the same 4 wrong answers
-    Engine.shuffle(lvl, rand).forEach(o => add(E.get(o)));
-    Engine.shuffle(bank.entries, rand).forEach(e => add(e));
+    Engine.shuffle(lvl, rand).forEach(o => order.push(E.get(o)));
+    Engine.shuffle(bank.entries, rand).forEach(e => order.push(e));
+    if (hasPic && hasPic(id)) order.filter(e => e && hasPic(e.id)).forEach(add);
+    order.forEach(add);
     return out;
   }
 
@@ -41,7 +46,7 @@
     const shuffle = a => Engine.shuffle(a, rand);
 
     if (activity === 'match') {
-      const others = wrongChoices(bank, ws, id, 3, rand, e => e.en);
+      const others = wrongChoices(bank, ws, id, 3, rand, e => e.en, opts.hasPic);
       if (others.length >= 3) {
         const pairs = [me].concat(others).map(e => ({ id: e.id, he: e.he, en: e.en }));
         return { type: 'match', activity, target: id, pairs, hebOrder: shuffle(pairs.map(p => p.id)), enOrder: shuffle(pairs.map(p => p.id)) };
@@ -50,7 +55,7 @@
     }
     const toEn = activity === 'heb_to_meaning';
     const label = toEn ? (e => e.en) : (e => e.he);
-    const wrong = wrongChoices(bank, ws, id, 3, rand, label);
+    const wrong = wrongChoices(bank, ws, id, 3, rand, label, toEn ? opts.hasPic : null);
     const choices = shuffle([me].concat(wrong)).map(e => ({ id: e.id, label: label(e) }));
     return {
       type: activity, activity, target: id, choices, answer: id,
@@ -66,7 +71,7 @@
   function buildGame(opts) {
     const { bank, words: ws, id, rand, game } = opts, E = byId(bank), me = E.get(id), shuffle = a => Engine.shuffle(a, rand);
     if (!me) throw new Error('unknown word ' + id);
-    const others = wrongChoices(bank, ws, id, 3, rand, e => e.en);
+    const others = wrongChoices(bank, ws, id, 3, rand, e => e.en, opts.hasPic);
     if (others.length < 3) return null;
     const pick = e => ({ id: e.id, he: e.he, en: e.en });
     if (game === 'memory') {
@@ -93,7 +98,7 @@
     const review = known.filter(k => st(k) === 'mastered').sort((a, b) => due(a) - due(b) || String(ws[a].last || '').localeCompare(String(ws[b].last || '')) || (a < b ? -1 : 1));
     const add = (e, max) => { if (e && pairs.length < max && pairs.every(p => p.id !== e.id && !sameMeaning(p.en, e.en) && !sameMeaning(e.en, p.en) && p.en !== e.en && hebKey(p.he) !== hebKey(e.he))) pairs.push(e); };
     learning.forEach(k => add(E.get(k), 3)); review.forEach(k => add(E.get(k), DRAG_PAIRS)); learning.forEach(k => add(E.get(k), DRAG_PAIRS));
-    wrongChoices(bank, ws, id, 12, rand, e => e.en).forEach(e => add(e, DRAG_PAIRS));
+    wrongChoices(bank, ws, id, 12, rand, e => e.en, opts.hasPic).forEach(e => add(e, DRAG_PAIRS));
     if (pairs.length < DRAG_PAIRS) return null;
     const list = pairs.map(e => ({ id: e.id, he: e.he, en: e.en }));
     return { type: 'drag', activity: 'match', target: id, pairs: list, hebOrder: shuffle(list.map(p => p.id)), enOrder: shuffle(list.map(p => p.id)) };

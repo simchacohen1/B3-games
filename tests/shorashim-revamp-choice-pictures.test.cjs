@@ -148,7 +148,7 @@ test('the 🔊 only speaks: the page-wide speaker click never answers, and answe
 
 test('nothing about which words are asked or how they are scored changed: the questions are still built by quiz.js the same way', () => {
   assert.match(app, /if \(game === 'mc' \|\| game === 'mc2' \|\| game === 'odd'\) showChoices\(build\(game === 'mc' \? 'heb_to_meaning'/);
-  assert.match(app, /const id = sp\.ids\[sp\.i\], q = Q\.build\(\{ bank: st\.bank, words: st\.words, id, activity: 'heb_to_meaning', rand: Math\.random \}\);/);
+  assert.match(app, /const id = sp\.ids\[sp\.i\], q = Q\.build\(\{ bank: st\.bank, words: st\.words, id, activity: 'heb_to_meaning', rand: Math\.random, hasPic: picFor\(id, 'heb_to_meaning'\) \}\);/);
   assert.match(app, /const ok = id === st\.q\.answer;/);
   assert.match(app, /if \(st\.mode === 'place'\) \{ if \(b\.dataset\.id === id\) b\.classList\.add\('sel'\); return; \}/, 'the word check still shows no right or wrong');
 });
@@ -160,4 +160,12 @@ test('the same picture box on every answer, and the new files are loaded (cache 
   assert.ok(html.includes('pics.js?v=20261220-choicepics')); assert.match(html, /games\.js\?v=2026122\d-/);
   assert.match(html, /app\.js\?v=2026122\d-/);
   assert.match(html, /style\.css\?v=2026122\d-/);   // a later CSS change may bump it again
+});
+test('a word with a picture gets wrong answers with pictures first, so all the answers can show one; a word without one is asked as before', () => {
+  const Q = require('../shorashim/revamp/quiz.js'), Eng = require('../shorashim/revamp/engine.js'), Li = require('../shorashim/revamp/lists.js'), P = require('../shorashim/revamp/pics.js');
+  const bank = Li.halves(require('../shorashim/revamp/bank.json')), have = new Set(bank.entries.filter((e, i) => i % 9 === 0).map(e => e.id)), hasPic = id => have.has(id), w = Object.assign(Eng.newWord('2026-12-01'), { right: { heb_to_meaning: 1 } });
+  bank.entries.forEach((e, i) => { const q = Q.build({ bank, words: { [e.id]: w }, id: e.id, activity: 'heb_to_meaning', rand: Math.random, hasPic }), n = q.choices.filter(c => have.has(c.id)).length;
+    assert.equal(q.choices.length, 4); assert.equal(new Set(q.choices.map(c => c.label)).size, 4); if (have.has(e.id)) assert.equal(n, 4, 'pictures for all four: ' + e.en); });
+  const few = new Set([bank.entries[0].id, bank.entries[5].id]), q = Q.build({ bank, words: {}, id: bank.entries[0].id, activity: 'heb_to_meaning', rand: Math.random, hasPic: id => few.has(id) });
+  assert.equal(q.choices.length, 4, 'too few pictures: still four answers'); assert.equal(P.choicePics(Object.fromEntries([...few].map(id => [id, { url: P.emojiUrl('🐟') }])), q.choices.map(c => c.id)), null, 'and then no picture at all, so none gives the answer away');
 });

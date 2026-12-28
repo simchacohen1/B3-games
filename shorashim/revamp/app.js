@@ -350,7 +350,7 @@
     clearTimeout(st.autoTimer);
     const sp = st.speed; if (!sp) return;
     if (sp.i >= sp.ids.length) return speedDone();
-    const id = sp.ids[sp.i], q = Q.build({ bank: st.bank, words: st.words, id, activity: 'heb_to_meaning', rand: Math.random });
+    const id = sp.ids[sp.i], q = Q.build({ bank: st.bank, words: st.words, id, activity: 'heb_to_meaning', rand: Math.random, hasPic: picFor(id, 'heb_to_meaning') });
     sp.cur = { id, q }; sp.locked = false;
     $('speedCount').textContent = 'Word ' + (sp.i + 1) + ' of ' + sp.ids.length;
     $('speedBar').style.width = Math.round(100 * sp.i / sp.ids.length) + '%';
@@ -561,7 +561,7 @@
     clearTimeout(st.autoTimer);
     const rv = st.rv; if (!rv) return;
     if (rv.i >= rv.ids.length) return reviewDone();
-    const id = rv.ids[rv.i], q = Q.build({ bank: st.bank, words: st.words, id, activity: 'heb_to_meaning', rand: Math.random }), pics = choicePics(q);
+    const id = rv.ids[rv.i], q = Q.build({ bank: st.bank, words: st.words, id, activity: 'heb_to_meaning', rand: Math.random, hasPic: picFor(id, 'heb_to_meaning') }), pics = choicePics(q);
     rv.cur = { id, q }; rv.locked = false;
     $('rvCount').textContent = (rv.i + 1) + ' of ' + rv.ids.length;
     $('rvPrompt').innerHTML = '<span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>';
@@ -678,7 +678,7 @@
   function checkOver() { const cd = st.cd; if (!cd) return; cd.s = C.checked(cd.s, cd.missed); cardsKeep(cd.s); saveProfile(); cardsNext(); }
   function checkChoice(ids, i) {
     const cd = st.cd; if (!cd) return; if (i >= ids.length) return checkOver();
-    const id = ids[i], q = Q.build({ bank: st.bank, words: st.words, id, activity: 'heb_to_meaning', rand: Math.random }), pics = choicePics(q); let done = false;
+    const id = ids[i], q = Q.build({ bank: st.bank, words: st.words, id, activity: 'heb_to_meaning', rand: Math.random, hasPic: picFor(id, 'heb_to_meaning') }), pics = choicePics(q); let done = false;
     $('cdAsk').textContent = 'What does this word mean? ' + (i + 1) + ' of ' + ids.length; $('cdMsg').textContent = '';
     $('cdBoard').innerHTML = '<div class="prompt"><span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>' + '</div><div class="choices">' + q.choices.map(c => enChoice(c, pics)).join('') + '</div>';
     const box = $('cdBoard').querySelector('.choices'); markPics(box, pics);
@@ -795,6 +795,8 @@
      each answer shows the approved picture of ITS OWN word beside the meaning, all the same size, with its own 🔊 that only speaks (never answers).
      All or nothing: one answer without an approved picture, or one picture that does not load, and the whole question shows none,
      so a picture can never give the answer away. The English and the 🔊 always stay. Nothing about the words asked or the scoring changes. */
+  /* which words have an approved picture, for choosing the wrong answers; null when this question shows no pictures anyway (it would master the word) */
+  const picFor = (id, activity) => (!Pics || masters(id, activity) ? null : x => !!Pics.approvedOf(st.pictures, x));
   function choicePics(q) { if (q && q.type === 'heb_to_meaning' && masters(q.target, q.activity)) return null;   // the question that would master the word
     return Pics && q && q.type === 'heb_to_meaning' && Array.isArray(q.choices) ? Pics.choicePics(st.pictures, q.choices.map(c => c.id)) : null; }
   function enChoice(c, pics) {
@@ -867,7 +869,7 @@
     if (R0 && R0.extra) $('qText').textContent = '';
     const total = st.pointsTotal, styleNow2 = () => { const b = R0.plan && Rd.blockAt(R0.plan, R0.n); return b ? b.game : ''; };   // R0.n is already this question's number
     let game = place ? (item.activity === 'meaning_to_heb' ? 'mc2' : 'mc') : (item.game && R0.sh ? item.game : Rd.gameFor({ style: styleNow2(), activity: item.activity, total }));
-    const words = place ? {} : st.words, build = a => Q.build({ bank: st.bank, words, id: item.id, activity: a, rand: Math.random });
+    const words = place ? {} : st.words, build = a => Q.build({ bank: st.bank, words, id: item.id, activity: a, rand: Math.random, hasPic: picFor(item.id, a) });
     // the Shoresh mode only: its questions already carry their game and shoresh
     const shoresh = place || !R0.sh || R0.extra ? null : (game === 'findshoresh' ? B.buildFindQuestion({ learned: [item.root], rand: Math.random }) : B.buildSpotRound({ rootId: item.root, rand: Math.random }));
     // a shoresh game for a shoresh he has not met yet: the "Meet the shoresh" screen comes first
@@ -876,8 +878,8 @@
     go();
     function go() {
     let gq = null;
-    if (game === 'memory' || game === 'truefalse') { gq = Q.buildGame({ bank: st.bank, words, id: item.id, game, rand: Math.random }); if (!gq) game = 'mc'; }
-    if (game === 'drag') { gq = Q.buildDrag({ bank: st.bank, words, id: item.id, day: st.day, rand: Math.random }); if (!gq) game = 'match'; }
+    if (game === 'memory' || game === 'truefalse') { gq = Q.buildGame({ bank: st.bank, words, id: item.id, game, rand: Math.random, hasPic: picFor(item.id, 'match') }); if (!gq) game = 'mc'; }
+    if (game === 'drag') { gq = Q.buildDrag({ bank: st.bank, words, id: item.id, day: st.day, rand: Math.random, hasPic: picFor(item.id, 'match') }); if (!gq) game = 'match'; }
     if (!place) R0.used.push(game);
     const meta = Rd.GAMES[game], board = $('gameBoard'), fin = res => result(res), label = place ? '' : meta.icon + ' ' + meta.name + ': ';
     $('qText').textContent = '';
