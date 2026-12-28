@@ -3,10 +3,11 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
-import { openUpload } from './class-activities-ui';
+import { menuAction, openUpload } from './class-activities-ui';
 import { findOverlaps } from '../e2e/helpers/overlap-detector';
 
 // Class Activities, Shown / Hidden on an activity of several classes: the card says it is for all of them and the page asks first, naming them.
+// Archive (⋯ menu, dragging, Move to folder) hides from all of them too, so it asks the same way.
 // Cancel, ✕ and Escape change nothing; an activity of one class stays one tap; only "hidden" is changed. A boy's browser confirms it.
 // Staging preview only, fictional accounts, the run's OWN temporary class plus two made here. Everything added is removed at the end.
 const SITE = String(process.env.FTT_ACTSCOPE_PREVIEW || '').replace(/\/$/, '');
@@ -43,7 +44,8 @@ test('several classes: says so and asks first; one class: one tap', async ({ bro
   const errors: string[] = [], size = { viewport: { width: 1366, height: 768 } };
   const tctx = await browser.newContext(size), sctx = await browser.newContext(size), t = await tctx.newPage(), s = await sctx.newPage();
   for (const x of [t, s]) { x.on('pageerror', e => errors.push(String(e))); x.setDefaultTimeout(45000); }
-  const sentHidden: string[] = [];
+  const sentHidden: string[] = [], sentArchive: string[] = [];
+  t.on('request', r => { if (/classActivities$/.test(r.url()) && r.method() === 'POST' && /"archived"/.test(r.postData() || '')) sentArchive.push(r.postData()!); });
   t.on('request', r => { if (/classActivities$/.test(r.url()) && r.method() === 'POST' && /"hidden"/.test(r.postData() || '')) sentHidden.push(r.postData()!); });
   let undo: Record<string, unknown> | null = null; const made: string[] = [];
   try {
@@ -122,6 +124,52 @@ test('several classes: says so and asks first; one class: one tap', async ({ bro
     await row(ONE).locator('.sw').click(); await expect(row(ONE).locator('.sw')).toHaveText('Hidden'); await expect(t.locator('#dlg')).toBeHidden();
     expect(await isHidden(one)).toBe(true);
     await row(ONE).locator('.sw').click(); await expect(row(ONE).locator('.sw')).toHaveText('Shown'); await expect(t.locator('#dlg')).toBeHidden();
+
+    // ---- Archive hides from every class too: all three ways ask first, and Cancel, ✕ and Escape leave the folder and Shown as they were.
+    const folder = (n: string) => t.locator('.fbtn', { hasText: n }), foot = (n: string) => t.locator('#dlgFoot button', { hasText: n });
+    const ways: Record<string, () => Promise<void>> = {
+      menu: () => menuAction(t, row(TWO), 'Archive'),
+      drag: () => row(TWO).dragTo(folder('Archive')),
+      folder: async () => { await menuAction(t, row(TWO), 'Move to folder'); await t.locator('#dlgBody button', { hasText: 'Archive' }).click(); },
+    };
+    let before = await rec(two);
+    for (const [way, how] of [['menu', 'Cancel'], ['drag', 'Escape'], ['folder', '✕'], ['drag', 'Cancel']]) {
+      await ways[way]();
+      await expect(t.locator('#dlgTitle'), way).toHaveText(`Archive "${TWO}" in 2 classes?`);
+      await expect(t.locator('#dlgBody li')).toHaveText([LABEL, SECOND_NAME]);
+      await expect(foot('Cancel')).toBeFocused();
+      if (way === 'menu') await shot(t, '7-archive-asks');
+      if (how === 'Cancel') await foot('Cancel').click(); else if (how === '✕') await t.locator('#dlgX').click(); else await t.keyboard.press('Escape');
+      await expect(t.locator('#dlg')).toBeHidden(); await expect(row(TWO).locator('.sw')).toHaveText('Shown');
+    }
+    expect(sentArchive, 'nothing was sent').toEqual([]);
+    expect(await rec(two), 'folder, visibility and everything else as they were').toEqual(before);
+    await expect(folder('Archive').locator('.ct')).toHaveText('(0)');
+    await boySees(true);
+    // The question at the three window sizes.
+    for (const [w, h] of [[1024, 768], [1280, 720], [1366, 768]]) {
+      await t.setViewportSize({ width: w, height: h }); await menuAction(t, row(TWO), 'Archive'); await expect(t.locator('#dlg .dlg')).toBeInViewport({ ratio: 1 });
+      expect(await overlaps(t), `nothing overlaps in the archive question at ${w}`).toEqual([]); await t.keyboard.press('Escape');
+    }
+    // Agreeing, each way: archived and hidden for both classes, nothing else changed. Restoring asks nothing and leaves it hidden, as before.
+    for (const way of Object.keys(ways)) {
+      before = await rec(two);
+      await ways[way](); await foot('Archive in all 2 classes').click();
+      await expect(folder('Archive').locator('.ct'), way).toHaveText('(1)');
+      const now = await rec(two); expect(now[0]).toEqual(before[0]); expect(now[1]).toEqual({ ...before[1], archived: true, hidden: true });
+      await boySees(false);
+      await page(SECOND); await folder('Archive').click(); await expect(row(TWO).locator('.scope')).toHaveText('Hidden in all 2 classes');
+      if (way === 'drag') await shot(t, '8-archived-in-both');
+      await menuAction(t, row(TWO), 'Restore from archive'); await expect(folder('Archive').locator('.ct')).toHaveText('(0)'); await expect(t.locator('#dlg')).toBeHidden();
+      expect((await rec(two))[1]).toEqual({ ...before[1], hidden: true });
+      await call(t, { action: 'update', id: two, hidden: false }); await page(CLASS); await boySees(true);
+    }
+    // One class: archived at once, by the menu and by dragging.
+    for (const go of [() => menuAction(t, row(ONE), 'Archive'), () => row(ONE).dragTo(folder('Archive'))]) {
+      await go(); await expect(folder('Archive').locator('.ct')).toHaveText('(1)'); await expect(t.locator('#dlg')).toBeHidden();
+      expect((await rec(one))[1]).toMatchObject({ archived: true, hidden: true });
+      await call(t, { action: 'update', id: one, hidden: false }); await page(CLASS);
+    }
 
     // ---- A class of another teacher that has it too: counted, never named.
     await patch({ [`teacherAddons/profile/${two}/classIds/${OTHER}`]: true });

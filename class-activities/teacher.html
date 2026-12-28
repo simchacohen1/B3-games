@@ -314,7 +314,8 @@ Never take points away.</pre>
     var body = { action: 'update', id: a.id };
     if (id === 'archive') body.archived = true;
     else { body.folder = id === 'unsorted' ? '' : id; if (a.archived) body.archived = false; }
-    api.call(body).then(function () { say('Moved "' + a.name + '"'); return load(); }).catch(fail);
+    var send = function () { api.call(body).then(function () { say('Moved "' + a.name + '"'); return load(); }).catch(fail); };
+    if (id === 'archive') askArchive(a, send); else send();
   }
 
   function renderBanner() {
@@ -343,16 +344,28 @@ Never take points away.</pre>
     return { total: ids.length, names: mine.map(className), others: ids.length - mine.length };
   }
   function setHidden(a, back) {
-    var s = scopeOf(a), hide = !a.hidden, go = function () { act({ action: 'update', id: a.id, hidden: hide }); };
+    var hide = !a.hidden, word = hide ? 'Hide' : 'Show';
+    askAllClasses(a, word, 'This activity has one Shown / Hidden switch for all of its classes. ' + (hide ? 'Boys in all of these classes will stop seeing it, also a boy who has it open now:' : 'It will be shown to the boys in all of these classes:'), back, function () { act({ action: 'update', id: a.id, hidden: hide }); });
+  }
+  // Archive (⋯ menu, dragging, Move to folder) also hides it from every class, so it asks the same way. Already archived: nothing changes, nothing to ask.
+  function askArchive(a, go) {
+    if (a.archived) { go(); return; }
+    askAllClasses(a, 'Archive', (a.hidden ? 'It is already hidden from the boys in all of these classes, and it stays hidden:' : 'Archiving also hides it. Boys in all of these classes will stop seeing it, also a boy who has it open now:'),
+      { focus: function () { var d = document.querySelector('#list .row[data-id="' + a.id + '"] .dots'); if (d) d.focus(); } }, go, 'Saved progress is kept. If you restore it later, it stays hidden until you show it.');
+  }
+  // One class: go straight on. Several: name them all and go on only when the teacher agrees. word: Hide / Show / Archive.
+  function askAllClasses(a, word, note, back, go, after) {
+    var s = scopeOf(a);
     if (s.total < 2) { go(); return; }
     var wrap = el('div'), ul = el('ul', { 'class': 'scopelist' });
-    wrap.appendChild(el('p', { 'class': 'note' }, 'This activity has one Shown / Hidden switch for all of its classes. ' + (hide ? 'Boys in all of these classes will stop seeing it, also a boy who has it open now:' : 'It will be shown to the boys in all of these classes:')));
+    wrap.appendChild(el('p', { 'class': 'note' }, note));
     s.names.forEach(function (n) { ul.appendChild(el('li', {}, n)); });
     if (s.others) ul.appendChild(el('li', {}, s.others + (s.names.length ? ' other' : '') + (s.others === 1 ? ' class' : ' classes') + ' not in your class list'));
     wrap.appendChild(ul);
     if (view.cls) wrap.appendChild(el('p', { 'class': 'note' }, 'You are looking at ' + className(view.cls) + ' only, but this changes every class above.'));
+    if (after) wrap.appendChild(el('p', { 'class': 'note' }, after));
     var cancel = btn('Cancel', 'alt', function () { closeDlg(); back.focus(); });
-    dialog((hide ? 'Hide "' : 'Show "') + a.name + '" in ' + s.total + ' classes?', wrap, [cancel, btn((hide ? 'Hide in all ' : 'Show in all ') + s.total + ' classes', '', function () { closeDlg(); go(); })]);
+    dialog(word + ' "' + a.name + '" in ' + s.total + ' classes?', wrap, [cancel, btn(word + ' in all ' + s.total + ' classes', '', function () { closeDlg(); go(); })]);
     cancel.focus();
   }
 
@@ -404,7 +417,7 @@ Never take points away.</pre>
     item('📊', 'Saved progress', function () { progressDialog(a, false); });
     item('♻️', 'Reset progress', function () { progressDialog(a, true); });
     if (a.archived) item('📤', 'Restore from archive', function () { act({ action: 'update', id: a.id, archived: false }); });
-    else item('🗄️', 'Archive', function () { api.call({ action: 'update', id: a.id, archived: true }).then(function () { say("Archived \"" + a.name + "\""); return load(); }).catch(fail); });
+    else item('🗄️', 'Archive', function () { askArchive(a, function () { api.call({ action: 'update', id: a.id, archived: true }).then(function () { say("Archived \"" + a.name + "\""); return load(); }).catch(fail); }); });
     item('🗑️', 'Delete', function () {
       if (confirm('Delete "' + a.name + '" for good? Students will no longer see it, every boy\'s saved progress and report in it are deleted too, and it cannot be brought back.')) act({ action: 'delete', id: a.id });
     }, 'danger');
