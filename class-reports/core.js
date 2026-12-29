@@ -28,7 +28,7 @@
     { id: 'gematria', title: 'Gematria', view: 'Boys', icon: '🔢', more: true, grants: ['gematria'], page: 'gematria/teacher.html', times: ['any'], noTime: TOTALS, problems: 'not started', item: '' },
     { id: 'yiddish', title: 'Yiddish', view: 'Boys', icon: '🗣️', more: true, grants: ['yiddish'], page: 'yiddish/teacher.html', times: ['any'], noTime: TOTALS, problems: 'not started', item: '' },
     { id: 'wordbank', title: 'Word Bank', view: 'Boys', icon: '📚', more: true, grants: [], page: 'word-bank/teacher.html', times: ['any'], noTime: TOTALS, problems: 'no words collected', item: '' },
-    { id: 'halacha', title: 'Halacha', view: 'Scrapbooks', icon: '📔', more: true, grants: ['halacha'], page: 'halacha/teacher.html', times: ['any'], noTime: TOTALS, problems: '', noProblems: 'It lists only boys who saved work.', item: '' }
+    { id: 'halacha', title: 'Halacha', view: 'Boys', icon: '📔', more: true, grants: ['halacha'], page: 'halacha/teacher.html', times: ['any'], noTime: TOTALS, problems: '', noProblems: 'It shows every boy, and does not mark anything as a problem.', item: '' }
   ];
   function tool(id) { for (var i = 0; i < TOOLS.length; i++) if (TOOLS[i].id === id) return TOOLS[i]; return null; }
   // firstClasses: the two original classes (et, wt) have this tool without a grant, as on the server.
