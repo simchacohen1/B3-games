@@ -24,7 +24,7 @@ const NAMES = ['Avi Fictional', 'Ben Fictional', 'Chaim Fictional', 'Dov Fiction
 const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com', WS = 'b3Games/workspaces/b3-2026/classes/' + CLASS;
 const slug = CLASS.replace(/[^A-Za-z0-9]/g, '').slice(-24), NEWER = 'b3_' + CLASS, OLDER = 'class-zzcr2-' + slug, rid = (i: number) => 'zzcr2_' + slug + '_' + i;
 // Another site class's Student Rewards class: Avi is in both, and was absent THERE on the first day of last week; the stranger is only there.
-const OTHER = 'class-zzcr2-other-' + slug, STRANGER = 'zzcr2_' + slug + '_stranger';
+const OTHER = 'class-zzcr2-other-' + slug, STRANGER = 'zzcr2_' + slug + '_stranger', OTHER_SITE = CLASS + '-OTHER', WS2 = 'b3Games/workspaces/b3-2026/classes/' + OTHER_SITE;
 const addDays = (day: string, n: number) => new Date(Date.parse(day + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date()), sunday = addDays(today, -new Date(today + 'T12:00:00Z').getUTCDay());
 const LAST = [1, 2, 3, 4, 5].map(n => addDays(sunday, n - 7)), THIS = [1, 2, 3, 4, 5].map(n => addDays(sunday, n)).filter(d => d <= today);
@@ -51,7 +51,9 @@ test.beforeAll(async () => {
       v[`studentRewards/dailyAwards/${rid(i)}/${OLDER}/${day}`] = { points: first && i === 10 ? -3 : out || (first && i === 6) ? 0 : 5 + (i * 3 + n * 2) % 6, savedAt: day + 'T15:00:00.000Z' };
     });
   });
-  v[`studentRewards/classes/${OTHER}`] = { id: OTHER, name: 'Fictional other class', active: true, b3ClassId: CLASS + '-OTHER' };
+  v[`studentRewards/classes/${OTHER}`] = { id: OTHER, name: 'Fictional other class', active: true, b3ClassId: OTHER_SITE };
+  // The fictional teacher teaches CLASS (the staging setup puts him there), and nobody teaches this one.
+  v[WS2] = { name: 'Fictional other class', active: true, tempTestClass: true, toolGrants: { 'daily-points': true, 'student-rewards': true }, members: { [STRANGER]: { name: 'Stranger Fictional', active: true } } };
   v[`studentRewards/students/${STRANGER}`] = { id: STRANGER, name: 'Stranger Fictional', active: true, classId: OTHER, rewardBalance: 0 };
   for (const id of [STRANGER, rid(0)]) {
     v[`studentRewards/enrollments/${OTHER}/${id}`] = true;
@@ -62,7 +64,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => {
   if (!TOKEN || !boys.length) return;
-  const v: Record<string, null> = {};
+  const v: Record<string, null> = { [WS2]: null };
   for (const id of [NEWER, OLDER, OTHER]) { v[`studentRewards/classes/${id}`] = null; v[`studentRewards/enrollments/${id}`] = null; }
   boys.slice(0, 12).forEach((_b, i) => { for (const k of ['students', 'dailyAttendance', 'dailyAwards']) v[`studentRewards/${k}/${rid(i)}`] = null; });
   for (const k of ['students', 'dailyAttendance', 'dailyAwards']) v[`studentRewards/${k}/${STRANGER}`] = null;
@@ -195,14 +197,16 @@ test('attendance that could not be read shows an error, never a list of boys, pr
   await shot(page, '9-attendance-could-not-be-read');
 });
 
-test('a teacher of another class is refused this class and its saved days', async ({ browser }) => {
+test('a teacher is refused a class that is not his, and every boy\'s saved days', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
   await signInAdult(page, teacher!, SITE);
   await page.route('**/student-rewards/**', r => r.abort());   // only who may read is checked here, so the tool itself is not opened
-  await page.goto(`${SITE}/class-reports/index.html?class=${CLASS}&tool=attendance`, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#fClass option').first()).toBeAttached({ timeout: 60000 });
-  await expect(page.locator(`#fClass option[value="${CLASS}"]`)).toHaveCount(0);
+  await page.goto(`${SITE}/class-reports/index.html?class=${OTHER_SITE}&tool=attendance`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator(`#fClass option[value="${CLASS}"]`), 'his own class is offered').toBeAttached({ timeout: 60000 });
+  await expect(page.locator(`#fClass option[value="${OTHER_SITE}"]`)).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('Stranger Fictional');
   const answers = await page.evaluate(paths => Promise.all(paths.map(p => (window as any).firebase.database().ref(p).once('value').then(() => 'read', (e: any) => String(e.code || e.message)))),
-    [WS, `studentRewards/dailyAttendance/${rid(0)}`, `studentRewards/dailyAwards/${rid(0)}`]);
-  for (const a of answers) expect(a).toMatch(/permission.denied/i);
+    [WS, WS2, `studentRewards/dailyAttendance/${STRANGER}`, `studentRewards/dailyAwards/${STRANGER}`]);
+  expect(answers[0], 'his own class can be read').toBe('read');
+  for (const a of answers.slice(1)) expect(a).toMatch(/permission.denied/i);
 });
