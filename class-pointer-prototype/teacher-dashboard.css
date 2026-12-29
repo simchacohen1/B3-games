@@ -451,6 +451,7 @@ body:has(#boardsView:not([hidden])) .cp-live-tiles{display:none}
 .boards-tiles-word[hidden],.boards-tiles-from[hidden]{display:none}.boards-tiles-from{grid-column:1/-1;color:#1d4ed8;font-size:15px}
 .boards-tiles-word:is(.unknown,.context) input{border-color:#d97706;background:#fffbeb}.boards-tiles-word.small span{color:#64748b}.boards-tiles-word.small input{border-style:dashed;background:#f1f5f9}
 .boards-tiles-words{max-height:clamp(110px,calc(100vh - 560px),230px)}
+@media(max-width:1200px),(max-height:740px){.boards-src-text{max-height:82px}}
 :is(.boards-tiles-row,strong):has(~.boards-tiles-activities>.boards-tiles-editor:not([hidden])){display:none}
 
 /* The class being taught is the big coloured class tag on this page too (colour = the class, set by the teacher bar script). */

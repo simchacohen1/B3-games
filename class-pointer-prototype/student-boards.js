@@ -1694,7 +1694,7 @@
   function openTilesDialog(){
     if(!Tiles)return;
     const panel=el('div','boards-tiles-panel');
-    panel.style.cssText='background:white;color:#142642;border-radius:15px;padding:16px 18px;width:min(980px,95vw);max-height:94vh;box-sizing:border-box;overflow:auto;box-shadow:0 16px 55px #0005;display:grid;gap:10px';
+    panel.style.cssText='background:white;color:#142642;border-radius:15px;padding:16px 18px;width:min(1240px,95vw);max-height:94vh;box-sizing:border-box;overflow:auto;box-shadow:0 16px 55px #0005;display:grid;gap:10px';
     const field=(label,node)=>{const wrap=el('label');wrap.style.cssText='display:grid;gap:4px;font-weight:700';wrap.append(el('span',null,label),node);return wrap};
     const text=el('textarea');text.rows=2;text.dir='rtl';text.lang='he';text.maxLength=Tiles.LIMITS.source;
     text.style.cssText='font:400 26px "David Libre","Frank Ruehl CLM","Times New Roman",serif;padding:8px;border:2px solid #94a3b8;border-radius:10px;width:100%;box-sizing:border-box';

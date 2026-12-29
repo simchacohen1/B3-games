@@ -124,7 +124,8 @@ test('several pesukim with their whole text, and an activity that works on My Wh
   const meaning = card(/Match the meanings/), shoresh = card(/Find the shoresh/);
   for (const c of [meaning, shoresh]) { await expect(c.locator('button').first()).toBeEnabled({ timeout: 30000 }); await expect(c.locator('.boards-tiles-count')).toHaveText(/\d+ of \d+ words/); }
   const both = await texts(); expect(both).toHaveLength(2);
-  expect(await fitsScreen()).toBe(true); await shot(t, 'teacher-two-pesukim-both-activities');
+  for (const [w, h] of [[1024, 768], [1280, 720], [1366, 768]]) { await t.setViewportSize({ width: w, height: h }); await t.waitForTimeout(500); if (w !== 1366) await shot(t, 'teacher-two-pesukim-window-' + w); expect(await fitsScreen(), w + ' wide: the window fits without scrolling').toBe(true); }
+  await shot(t, 'teacher-two-pesukim-both-activities');
 
   // ---- Check words: what is not in the list, and what has nothing to match ----
   await shoresh.getByRole('button', { name: /Check words/ }).click();
