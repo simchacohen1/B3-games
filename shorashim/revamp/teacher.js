@@ -115,6 +115,7 @@
     $('studentLink').value = link.href;
     const c = '?class=' + encodeURIComponent(classId); $('dictLink').href = 'index.html' + c + '&open=dictionary'; $('cardsLink').href = 'index.html' + c + '&open=cards'; $('solsLink').href = '../../sols-shoroshim/teacher.html' + c;
     $('copyLink').onclick = () => { $('studentLink').select(); try { navigator.clipboard.writeText(link.href); status('Link copied'); } catch (e) { document.execCommand('copy'); } };
+    window.ShorashimTeacherFriends.init({ db, ws, classId, box: $('friendsRow'), status });
     window.ShorashimTeacherLists.init({ db, ws, classId, uid: s.user.uid, S, L, vocab, builtin, settings, custom, perakim, srcLog, week, onWeek: n => { weekN = n; if (weekly) renderBoys(); }, boys: rows.map(r => ({ sid: r.sid, name: r.name, words: Object.keys(r.data.words || {}).reduce((o, id) => { const w = L.bookletWeekOf(id) && E.normalizeWord(r.data.words[id]); if (w) o[id] = w; return o; }, {}) })), members: members.map(m => m[0]), status, reload: () => setTimeout(() => location.reload(), 600) });
     if (act.error) $('listNote').textContent = act.error;
     $('t-msg').classList.add('hidden'); $('t-body').classList.remove('hidden');

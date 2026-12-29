@@ -11,6 +11,8 @@
  *     studentId, studentName,
  *     makeQuestions: () => [{prompt, big, bigClass, choices:[...], answer, choiceClass, explain}],  // may also return a Promise
  *     roomInfo: () => ({label:'Level 2'}),   // optional extra info shown on invitations
+ *     startRace: code => {},         // optional, instead of makeQuestions: called when the host presses Start; it puts the questions in the room and starts it.
+ *                                    // Returns (a Promise of) a message to show when it cannot start.
  *     onCorrect: () => {}, onFinish: ({won, score, total}) => {}, onExit: () => {}
  *   });
  *   race.start();   // opens the friends screen
@@ -256,8 +258,9 @@
       players[me] = { name: myName, role: opts.role || "student", score: 0, q: 0 };
       var info = (opts.roomInfo && opts.roomInfo()) || {};
       var qs, v = view;
-      try { qs = await opts.makeQuestions(); } catch (e) { qs = null; showProblem(e && e.message); return; }
-      if (!qs || !list(qs).length) { showProblem("There are no questions to race on yet."); return; }
+      if (opts.startRace) qs = null;   // the questions come when the host presses Start
+      else try { qs = await opts.makeQuestions(); } catch (e) { qs = null; showProblem(e && e.message); return; }
+      if (!opts.startRace && (!qs || !list(qs).length)) { showProblem("There are no questions to race on yet."); return; }
       if (v !== view) return;
       await ref.set({ host: me, hostName: myName, hostRole: opts.role || "student", label: info.label || "", state: "lobby",
         createdAt: firebase.database.ServerValue.TIMESTAMP, questions: qs, players: players });
@@ -359,8 +362,16 @@
       panel.append(el("div", "b3r-status", n + " player" + (n === 1 ? "" : "s") + " here"), chips);
       if (r.isHost) {
         var go = el("button", "b3r-btn", n < 2 ? "Waiting…" : "▶ Start the race!"); go.type = "button"; go.disabled = n < 2;
-        go.onclick = function () { go.disabled = true; r.ref.update({ state: "playing", startedAt: firebase.database.ServerValue.TIMESTAMP }); };
+        if (r.starting) { go.disabled = true; go.textContent = "Getting the questions ready…"; }
+        go.onclick = function () {
+          go.disabled = true;
+          if (!opts.startRace) { r.ref.update({ state: "playing", startedAt: firebase.database.ServerValue.TIMESTAMP }); return; }
+          var told = function (note) { r.starting = false; r.startNote = note || ""; if (room === r && r.shown === "lobby") renderLobby(r.data); };
+          r.starting = true; r.startNote = ""; go.textContent = "Getting the questions ready…";
+          Promise.resolve().then(function () { return opts.startRace(r.code); }).then(told, function () { told("Could not start the race. Try again."); });
+        };
         panel.append(go);
+        if (r.startNote) { var note = el("p", "b3r-status", r.startNote); note.setAttribute("role", "status"); panel.append(note); }
       } else {
         panel.append(el("p", "b3r-prompt", "Waiting for " + (data.hostName || "the host") + " to start…"));
         var waitMs = now() - (r.waitStartedAt || (r.waitStartedAt = now()));
