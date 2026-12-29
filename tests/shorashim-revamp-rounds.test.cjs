@@ -238,15 +238,7 @@ test('the page has no source tabs, only the weekly booklet link (owner 2026-12-2
 });
 
 /* ---------- Play with Friends ---------- */
-test('Play with Friends: 10 questions from the class list, Hebrew with nekudos, 4 English choices each, the right one among them', () => {
-  const F = require('../shorashim/revamp/friends.js'), qs = F.makeQuestions(bank, E.mulberry32(3));
-  assert.equal(qs.length, 10);
-  for (const q of qs) {
-    assert.equal(q.choices.length, 4); assert.ok(q.choices.includes(q.answer)); assert.equal(new Set(q.choices).size, 4);
-    assert.match(q.big, /[ְ-ּׁׂ]/, 'nekudos: ' + q.big); assert.equal(q.bigDir, 'rtl');
-  }
-  assert.equal(F.makeQuestions({ entries: bank.entries.slice(0, 3) }).length, 0, 'fewer than 4 words: no race');
-});
+// the questions, the switch and the server part: tests/shorashim-friends.test.cjs
 
 /* ---------- "Skip this activity" and every button doing something ---------- */
 const teacherJs = fs.readFileSync('shorashim/revamp/teacher.js', 'utf8');

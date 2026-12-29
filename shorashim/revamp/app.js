@@ -1319,7 +1319,7 @@
     $('wallFilter').onclick = ev => { const b = ev.target.closest('[data-lv]'); if (b) { st.wallLevel = Number(b.dataset.lv) || 0; renderWall(); } };
     $('wallBox').onclick = ev => { if (ev.target.closest('[data-say]')) return; const t = ev.target.closest('.wtile'); if (t) flipTile(t); };
     $('wallBox').onkeydown = ev => { if (ev.key !== 'Enter' && ev.key !== ' ') return; const t = ev.target.closest('.wtile'); if (t) { ev.preventDefault(); flipTile(t); } };
-    const openFriends = () => { show('v-friends'); window.ShorashimFriends.open({ box: $('friendsBox'), db: firebase.database(), firebase, bank: st.bank, studentId, studentName: String(sessionStorage.getItem('b3Games_studentName') || ''), onExit: () => { window.ShorashimFriends.leave(); renderHome(); } }); };
+    const openFriends = () => { show('v-friends'); window.ShorashimFriends.open({ box: $('friendsBox'), db: firebase.database(), firebase, studentId, studentName: String(sessionStorage.getItem('b3Games_studentName') || ''), onExit: () => { window.ShorashimFriends.leave(); renderHome(); } }); };
     $('friendsBtn').onclick = openFriends;
     $('friendsBack').onclick = () => { window.ShorashimFriends.leave(); renderHome(); };
     st.openFriends = openFriends;
@@ -1345,6 +1345,7 @@
       const db = firebase.database();
       const info = st.demo ? demoClass(account) : await window.FunTorahStudentClass.resolve(db, studentId);
       if (!info.classId) return block(st.demo ? 'Choose a class first: open Shorashim from your Teacher Home.' : 'Ask your teacher to add you to a class.');
+      window.ShorashimFriends.watch(db, info.workspaceId, info.classId, on => $('friendsBtn').classList.toggle('hidden', !on));   // the teacher can turn Play with Friends off
       // No separate on/off switch (owner, 2026-12-14): the usual Shorashim open/close for the class (game-gate.js) decides.
       const settings = await S.readSettings(db, info.workspaceId, info.classId);
       // the list the teacher chose for this class: every question, the placement test and the games use only its words

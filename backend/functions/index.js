@@ -2996,3 +2996,4 @@ exports.bugReport=require('./bug-report').bugReport;
 exports.oneLockSave=require('./one-lock-save').oneLockSave;
 exports.oneLockStatus=require('./one-lock-save').oneLockStatus;
 exports.spokenWord=require('./spoken-word').spokenWord;
+exports.shorashimFriendsStart=require('./shorashim-friends').shorashimFriendsStart;
