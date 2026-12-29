@@ -244,7 +244,7 @@ test('a list of boards with their own activities: a private practice board, Chec
   await nums.getByLabel('Posuk 1', { exact: true }).click({ timeout: 30000 });
   await cards.nth(0).getByRole('button', { name: /Try it/ }).click();
   await expect(practice).toBeVisible(); await t.waitForTimeout(500);
-  await practice.getByRole('button', { name: /Put on my whiteboard/ }).click();
+  await practice.getByRole('button', { name: /Pin a picture/ }).click();
   await expect(practice).toBeHidden({ timeout: 45000 }); await expect(dialog).toBeHidden();
   const own = await t.evaluate(async () => (await (window as any).ClassPointerPdf.exportPieces()).map((x: any) => x.strokes.map((m: any) => m.tool === 'picture' ? 'picture' : m.text))) as string[][];
   expect(own).toEqual([['KEEP THIS'], ['picture']]);
