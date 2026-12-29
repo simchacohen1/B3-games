@@ -181,23 +181,12 @@ test('a slow first sign-in (the claim takes 5 seconds): the buttons show by them
     await openQuiz(visitor, CLASS_ID);
     await expect.poll(() => visitor.evaluate(() => (window as any).B3NigriGate?.result?.reason), { timeout: 30000 }).toBe('signed-out');
     expect(await canRead(visitor, FLAG), 'signed out').toEqual({ ok: false });
-    await visitor.evaluate(async () => { await (window as any).firebase.auth().signInAnonymously(); });
-    expect(await canRead(visitor, FLAG), 'anonymous').toEqual({ ok: false });
     expect(await hidden(visitor)).toEqual(FIVE);
+    // Anonymous: the site sends him away from a teacher page, so only what he can see is checked here. The database's refusal of a real
+    // anonymous token is in tests/nigri-google-provider-emulator.test.cjs.
+    await visitor.evaluate(() => { (window as any).firebase.auth().signInAnonymously(); });
+    await visitor.waitForTimeout(5000);
+    for (const id of FIVE) await expect(visitor.locator('#' + id), 'anonymous: ' + id).toBeHidden();
     expect([...s.sent, ...other.sent]).toEqual([]);
   } finally { for (const x of [s, other]) { await x.context.unrouteAll({ behavior: 'ignoreErrors' }); await x.context.close(); } }
-});
-
-for (const sec of [0, 2, 5]) test('MEASURE ' + sec, async ({ browser }) => {
-  const s = await browserFor(browser);
-  try {
-    const page = await s.open(), log: any[] = []; let t0 = Date.now();
-    page.on('framenavigated', f => { if (f === page.mainFrame()) log.push([Date.now() - t0, 'nav', f.url().replace(/^https?:\/\/[^/]+/, '')]); });
-    page.on('response', r => { if (/funTorahTeacherClaim/.test(r.url())) log.push([Date.now() - t0, 'claim answer', r.request().method(), r.status()]); });
-    page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') log.push([Date.now() - t0, m.type(), m.text().slice(0, 140)]); });
-    await page.route(/funTorahTeacherClaim/, async r => { if (r.request().method() === 'POST') { log.push([Date.now() - t0, 'claim asked']); await new Promise(x => setTimeout(x, sec * 1000)); } await r.fallback(); });
-    await openQuiz(page, CLASS_ID); log.length = 0; t0 = Date.now(); await page.locator('#lockGoogle').click(); let was = '';
-    while (Date.now() - t0 < 16000) { const v = await page.evaluate(() => { const b = document.getElementById('nigriMarksBtn') as any, m = document.getElementById('mainContent'); return location.pathname + ' button ' + (!b ? 'none' : b.hidden ? 'hidden' : 'shown') + ' page ' + !!(m && m.offsetParent) + ' gate ' + ((window as any).B3NigriGate?.result?.reason); }).catch(() => 'moving'); if (v !== was) { log.push([Date.now() - t0, v]); was = v; } await page.waitForTimeout(150); }
-    console.log('MEASURE', sec, JSON.stringify(log));
-  } finally { await s.context.unrouteAll({ behavior: 'ignoreErrors' }); await s.context.close(); }
 });
