@@ -123,6 +123,8 @@ test('a long list stays on one screen and nothing overlaps', async ({ context })
   await t.goto(SITE + '/class-activities/approvals.html?class=cA');
   await expect(t.locator('.item')).toHaveCount(25); await shot(t, '07-teacher-long-list');
   expect(await t.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // The strip under the list is kept free for the site's Report a bug button (it once sat on the list's corner).
+  expect(await t.evaluate(() => innerHeight - document.querySelector('#list')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(40);
   await t.getByRole('button', { name: /Show more/ }).click(); await expect(t.locator('.item')).toHaveCount(50);
   await t.getByRole('button', { name: 'Send back' }).nth(1).click();
   expect(await overlapsAtEverySize(t)).toEqual([]);

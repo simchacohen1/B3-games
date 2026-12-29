@@ -69,6 +69,10 @@ test('1. the teacher uploads it, a boy sends two acts, and they are there after 
 });
 test('2. the teacher approves one and sends one back; the boy sees both answers', async () => {
   await list(teacher); await expect(teacher.locator('.item')).toHaveCount(2); await shot(teacher, 'teacher-waiting');
+  // The site's Report a bug button has its own strip: never on the list.
+  const bug = teacher.locator('#b3-report-bug-root'); await expect(bug).toBeVisible();
+  const at = (await bug.boundingBox())!, box = (await teacher.locator('#list').boundingBox())!;
+  expect(at.y >= box.y + box.height || at.x + at.width <= box.x || at.x >= box.x + box.width || at.y + at.height <= box.y).toBe(true);
   await teacher.locator('.item', { hasText: 'clean up' }).getByRole('button', { name: '✓ Approve' }).click();
   await expect(teacher.locator('[data-tab=approved]')).toHaveText('Approved (1)', { timeout: 30000 });
   await open(boy1, '1 approved, 1 waiting, 0 sent back'); await shot(boy1, 'boy-one-approved');
