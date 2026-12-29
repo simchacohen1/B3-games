@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { credentials, teacherPage, studentPage, openPosuk, wholePosuk, recordPart, shooter, LAUNCH } from './posuk-smaller-common';
+import { branchBuild } from './branch-build';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Issue 1641: the teacher's example has a bar with the time, and a speed. Fictional boy, teacher and recordings (plain tones), the run's own class.
@@ -21,7 +22,8 @@ const work = (page: Page) => page.evaluate(async () => {
   return JSON.stringify(out);
 });
 
-test('seek first, middle and end, pause and resume, speed, another posuk, several pesukim; his own work stays as it was', async ({ browser }) => {
+test('seek first, middle and end, pause and resume, speed, another posuk, several pesukim; his own work stays as it was', async ({ browser: real }) => {
+  const browser = await branchBuild(real, SITE);   // no free preview place: this branch's own pages, only in this browser
   const t = await teacherPage(browser, SITE, CLASS);
   const lengths = await t.evaluate(async cls => {
     const w = window as any, put = (n: number, audio: string, mime: string) => w.firebase.database().ref('posukPractice/translationAudio/' + cls + '/Bereishis_23_' + n).set({ audio, mime, updatedAt: Date.now() });
