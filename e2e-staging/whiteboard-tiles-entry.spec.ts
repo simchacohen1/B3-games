@@ -195,7 +195,7 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   // ---- Just the words, on the teacher's own whiteboard ----
   for (const c of [2, 1]) { await chips.first().getByRole('button', { name: '✕' }).click(); await expect(chips).toHaveCount(c - 1); }
   await pasuk(17);
-  await picker.getByRole('button', { name: 'On my whiteboard' }).click();
+  await picker.getByRole('button', { name: 'On my whiteboard', exact: true }).click();
   await expect(dialog).toBeHidden({ timeout: 45000 });
   await t.waitForTimeout(1500); await undisturbed('words on my whiteboard');
   await shot(t, 'teacher-words-on-my-own-whiteboard-private');
