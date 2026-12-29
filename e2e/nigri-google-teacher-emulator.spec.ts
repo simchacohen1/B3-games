@@ -154,3 +154,34 @@ test('the same teacher account signed in with a password is refused, and no mark
     expect(s.sent).toEqual([]);
   } finally { for (const x of [g, s]) { await x.context.unrouteAll({ behavior: 'ignoreErrors' }); await x.context.close(); } }
 });
+
+test('a slow first sign-in (the claim takes 20 seconds): the buttons show by themselves; another school and an anonymous visitor are refused', async ({ browser }) => {
+  const s = await browserFor(browser), other = await browserFor(browser);
+  try {
+    await write({ [`${W}/schools/other_school`]: { name: 'Other Fictional School', syncsToNigri: true, createdAt: 1, updatedAt: 1 } });
+    const page = await s.open(), claims: number[] = [];
+    await page.route(/funTorahTeacherClaim/, async route => {
+      if (route.request().method() === 'POST') { claims.push(Date.now()); await new Promise(r => setTimeout(r, 20000)); }
+      await route.fallback();
+    });
+    await openQuiz(page, CLASS_ID);
+    await page.locator('#lockGoogle').click();
+    await expect.poll(() => claims.length, { timeout: 30000 }).toBeGreaterThan(0);
+    await page.waitForTimeout(12000);   // past the first tries: not linked yet, so still refused and hidden
+    expect((await readFixture(`${W}/teacherInvites/${INVITE}`)).claimedUid ?? null).toBe(null);
+    expect(await hidden(page)).toEqual(FIVE);
+    await expect.poll(() => hidden(page), { timeout: 60000 }).toEqual([]);   // no refresh
+    expect((await readFixture(`${W}/teacherInvites/${INVITE}`)).claimedUid).toBe((await token(page)).uid);
+    expect(await canRead(page, FLAG)).toEqual({ ok: true, value: true });
+    expect(await canRead(page, `${W}/schools/other_school/syncsToNigri`), 'another school').toEqual({ ok: false });
+
+    const visitor = await other.open();
+    await openQuiz(visitor, CLASS_ID);
+    await expect.poll(() => visitor.evaluate(() => (window as any).B3NigriGate?.result?.reason), { timeout: 30000 }).toBe('signed-out');
+    expect(await canRead(visitor, FLAG), 'signed out').toEqual({ ok: false });
+    await visitor.evaluate(async () => { await (window as any).firebase.auth().signInAnonymously(); });
+    expect(await canRead(visitor, FLAG), 'anonymous').toEqual({ ok: false });
+    expect(await hidden(visitor)).toEqual(FIVE);
+    expect([...s.sent, ...other.sent]).toEqual([]);
+  } finally { for (const x of [s, other]) { await x.context.unrouteAll({ behavior: 'ignoreErrors' }); await x.context.close(); } }
+});
