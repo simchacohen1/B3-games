@@ -84,10 +84,13 @@ test('teacher sees who knows which word: filters, boy, word and cell, Back, anot
   // A cell, a boy and a word; Back returns to the same filters, place and button.
   const at = await box.evaluate(e => [e.scrollLeft, e.scrollTop]);
   const target = await page.evaluate(() => { const b = document.querySelector('#wordChart .wc-scroll')!.getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width * .6, b.top + b.height * .7)!.closest<HTMLElement>('.wc-cell')!; return [e.dataset.boy!, e.dataset.word!]; });
-  const top = await page.evaluate(() => scrollY);
+  // "Does not jump" is what the teacher sees: where the chart sits on his screen. The scroll number alone also changes when something above the
+  // chart (the top bar) changes height and the browser keeps the chart in place, so it is only logged, with the heights above the chart.
+  const place = () => page.evaluate(() => { const r = (q: string) => document.querySelector(q)?.getBoundingClientRect(); return { chart: Math.round(r('#wordChartSection')!.top), scrollY: Math.round(scrollY), above: [...document.body.children].slice(0, 12).map(e => e.tagName + (e.id ? '#' + e.id : '') + ':' + Math.round(e.getBoundingClientRect().height)).join(' '), main: Math.round(r('main')!.top + scrollY), notice: Math.round(r('#notice')!.height), section: Math.round(r('#wordChartSection')!.top + scrollY) }; });
+  const top = await place(); console.log('PLACE before', JSON.stringify(top));
   await cell(page, target[0], target[1]).click(); await expect(page.locator('#wordChart h3')).toContainText(boys[target[0]]);
-  expect(await page.evaluate(() => scrollY), 'the page does not jump').toBe(top);
-  await page.locator('.wc-back').click(); expect(await page.evaluate(() => scrollY)).toBe(top);
+  const opened = await place(); console.log('PLACE opened', JSON.stringify(opened)); expect(Math.abs(opened.chart - top.chart), 'the page does not jump').toBeLessThanOrEqual(1);
+  await page.locator('.wc-back').click(); const back = await place(); console.log('PLACE back', JSON.stringify(back)); expect(Math.abs(back.chart - top.chart), 'Back returns to the same place on the screen').toBeLessThanOrEqual(1);
   expect(await box.evaluate(e => [e.scrollLeft, e.scrollTop])).toEqual(at); await expect(page.locator('#wcStory')).toHaveValue('all');
   expect(await page.evaluate(() => { const a = document.activeElement as HTMLElement; return [a.dataset.boy, a.dataset.word]; })).toEqual(target);
   await page.locator('#wcStory').selectOption('1');
