@@ -36,7 +36,7 @@ test('seek first, middle and end, pause and resume, speed, another posuk, severa
     const ac = new AudioContext(), o = ac.createOscillator(), d = ac.createMediaStreamDestination(); o.connect(d); o.start(); await ac.resume();
     const rec = new MediaRecorder(d.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 32000 }), bits: Blob[] = [];
     rec.ondataavailable = e => bits.push(e.data);
-    const done = new Promise(y => { rec.onstop = y; }); rec.start(); await new Promise(y => setTimeout(y, 20000)); rec.stop(); await done;
+    const done = new Promise(y => { rec.onstop = y; }); rec.start(1000); await new Promise(y => setTimeout(y, 20000)); rec.stop(); await done;
     const made = await url(new Blob(bits, { type: 'audio/webm' })); await put(15, made, 'audio/webm');
     const a = new Audio(made); await new Promise(y => { a.onloadedmetadata = y; }); return a.duration;
   }, CLASS);
