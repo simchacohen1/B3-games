@@ -144,10 +144,12 @@ test('the same meaning check as the quiz', () => {
   }
 });
 
+/* the whole old rule is in brackets, joined to the new part by && */
+function onlyNarrows(w) { let d = 0, i = 0; if (w[0] !== '(') return false; do { if (w[i] === '(') d++; if (w[i] === ')') d--; i++; } while (d && i < w.length); return w.slice(i).startsWith(" && ($gameKey != 'shorashim' || "); }
 test('the race rule asks the switch of the boy\'s own class, in all three rules files; other games are untouched', () => {
   const own = "root.child('multiplayerCenter/workspaces/' + $workspaceId + '/classes/' + auth.token.b3ClassId + '/itemAccess/defaultOn/shorashim-friends').val() != false";
   for (const f of ['firebase-rules.json', 'firebase-rules.hardened.json', 'staging/database.rules.json']) {
     const m = JSON.parse(fs.readFileSync(f, 'utf8')).rules.multiplayerCenter.workspaces.$workspaceId;
-    for (const n of [m.classes.$classId, m.lobbies.$lobbyId]) { const r = n.games.$gameKey.rooms.$roomId; for (const w of [r['.write'], r.players.$studentId['.write']]) { assert.ok(w.endsWith(own + ')'), f); assert.ok(w.includes("&& ($gameKey != 'shorashim' || auth.token.b3StudentId == null || !newData.exists()")); } }
+    for (const n of [m.classes.$classId, m.lobbies.$lobbyId]) { const r = n.games.$gameKey.rooms.$roomId; for (const w of [r['.write'], r.players.$studentId['.write']]) { assert.ok(w.endsWith(own + ')'), f); assert.ok(onlyNarrows(w), 'the old rule must still hold: the new part only adds a condition'); assert.ok(w.includes("&& ($gameKey != 'shorashim' || auth.token.b3StudentId == null || !newData.exists()")); } }
   }
 });
