@@ -13,7 +13,7 @@ function world() {
   // Like the real database: the first try sees nothing, then the real value.
   const transaction = async (p, fn) => { const real = await get(p); if (real !== null) fn(null); const v = fn(real); if (v !== undefined) await set(p, v); };
   const clock = { t: Date.parse('2027-01-13T15:00:00Z') };
-  const store = { get, set, transaction, update: async u => { for (const [p, v] of Object.entries(u)) await set(p, v); }, remove: p => set(p, null), oldKeys: async () => [] };
+  const store = { get, set, transaction, update: async u => { for (const [p, v] of Object.entries(u)) await set(p, v); }, remove: p => set(p, null), take: async p => { const v = await get(p); await set(p, null); return v; }, oldKeys: async () => [] };
   const files = new Map(), bucket = { file: n => ({ save: async b => { files.set(n, b); }, download: async () => [files.get(n)], delete: async () => { files.delete(n); } }) };
   let r = 0;
   const run = (identity, body) => core.handle({ body, identity, store, bucket, host: 'https://apps.sols.tools', ownerEmail: '', stagingPassword: false, now: () => clock.t, random: n => Buffer.alloc(n, ++r) });
