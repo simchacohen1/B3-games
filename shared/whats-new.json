@@ -2,6 +2,19 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-29",
+      "label": "Dec 29–Jan 4",
+      "groups": [
+        {
+          "title": "For every class",
+          "icon": "🎓",
+          "items": [
+            "Homework: after you press Mark done on a whole assignment, it shows one clear Done. Parts no longer show Not done yet with their own Mark done, and one-part homework has just one Mark done. The pages he really sent still show."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-22",
       "label": "Dec 22–28",
       "groups": [
