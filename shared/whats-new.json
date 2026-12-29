@@ -2,6 +2,19 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-29",
+      "label": "Dec 29 – Jan 4",
+      "groups": [
+        {
+          "title": "For every class",
+          "icon": "🎓",
+          "items": [
+            "Hebrew tiles: the words of Bereishis פרק כ״ג and כ״ד א׳–ג׳ now have their English, names too, and Find the Shoresh has nouns too. Change or remove any word in Check words."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-22",
       "label": "Dec 22–28",
       "groups": [

@@ -128,7 +128,7 @@ test('several pesukim with their whole text, and an activity that works on My Wh
 
   // ---- Check words: what is not in the list, and what has nothing to match ----
   await W.activity('shoresh'); await picker.getByRole('button', { name: /Check words/ }).click(); await expect(editor).toBeVisible();
-  await expect(editor).toContainText(/ready/); await expect(editor).toContainText(/not in our list yet/); await expect(editor).toContainText(/nothing to match/);
+  await expect(editor).toContainText(/ready/); await expect(editor).not.toContainText(/not in our list yet/); await expect(editor).toContainText(/nothing to match/);
   expect(await editor.locator('.boards-tiles-word input').evaluateAll(list => list.filter(e => { const i = e as HTMLInputElement, s = getComputedStyle(i), c = document.createElement('canvas').getContext('2d')!; c.font = s.font; return !i.value && i.clientWidth && c.measureText(i.placeholder).width > i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1; }).length), 'no hint is cut off').toBe(0);
   expect(await fitsScreen()).toBe(true); await shot(t, 'teacher-check-words-says-why');
   const all = editor.getByRole('button', { name: /Show all \d+ words/ }); if (await all.count()) { await all.click(); await shot(t, 'teacher-check-words-all'); expect(await fitsScreen()).toBe(true); }
