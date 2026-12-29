@@ -108,6 +108,15 @@
   }
 
   // Finds a free spot: the first candidate for which isFree(x, y, w, h) is true. Returns {x, y, w, h, compact} or null.
+  // A page that is one big activity has no free corner: everything under its bar belongs to the game or the worksheet, and this file cannot see
+  // inside it. Such a page keeps a place in its own bar for the buttons (<span data-bug-slot>). null = no place, or not in view now.
+  function slotSpot(r, vw, vh, sizes) {
+    if (!r || r.left < 0 || r.top < 0 || r.right > vw + 1 || r.bottom > vh) return null;
+    for (var i = 0; i < sizes.length; i++) if (sizes[i].w <= r.width + 0.5 && sizes[i].h <= r.height + 0.5) {
+      return { x: Math.round(r.right - sizes[i].w), y: Math.round(r.top + (r.height - sizes[i].h) / 2), w: sizes[i].w, h: sizes[i].h, compact: !!sizes[i].compact };
+    }
+    return null;
+  }
   function pickSpot(vw, vh, sizes, isFree) {
     var m = 8;
     for (var s = 0; s < sizes.length; s++) {
@@ -127,7 +136,7 @@
     return null;
   }
 
-  var api = { cleanUrl: cleanUrl, isSensitiveField: isSensitiveField, describeTarget: describeTarget, recent: recent, push: push, buildReport: buildReport, pickSpot: pickSpot, REASONS: REASONS, FUNCTION_URL: FUNCTION_URL };
+  var api = { cleanUrl: cleanUrl, isSensitiveField: isSensitiveField, describeTarget: describeTarget, recent: recent, push: push, buildReport: buildReport, pickSpot: pickSpot, slotSpot: slotSpot, REASONS: REASONS, FUNCTION_URL: FUNCTION_URL };
 
   // ---------------------------------------------------------------- the page part (browser only)
   var win = root && root.window === root ? root : null;
@@ -228,10 +237,20 @@
     return list;
   }
   var CONTROL = 'button,a[href],input,select,textarea,summary,[role=button],[role=tab],[role=link],[role=switch],[role=checkbox],img,video,option,label';
+  // On a phone (a window up to 600 px wide) a game or a card fills the width, so the buttons first look for a spot that is on no game and on no
+  // card's edge. Only when there is none do the usual rules decide, so the buttons never disappear because of this.
+  var strict = false;
+  function onEdge(node, x, y, w, h) {
+    if (!node || node === doc.documentElement || node === doc.body || inside(node)) return false;
+    var r = node.getBoundingClientRect();
+    if ((r.left <= x && r.right >= x + w && r.top <= y && r.bottom >= y + h) || r.width < 40 || r.height < 40) return false; // it is all inside, or a small thing
+    var s = win.getComputedStyle(node);
+    return s.borderTopWidth !== '0px' || s.boxShadow !== 'none' || s.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor);
+  }
   function holdsContent(node, x, y) {
     if (!node || node === doc.documentElement || node === doc.body || inside(node)) return false;
     var tag = node.tagName;
-    if (tag === 'CANVAS' || tag === 'IFRAME') return false; // drawing surfaces, like the site's overlap rule
+    if (tag === 'CANVAS' || tag === 'IFRAME') return strict; // drawing surfaces, like the site's overlap rule; on a phone a game's own buttons are in there
     if (node.hasAttribute && node.hasAttribute('data-bug-avoid')) return true; // a whole bar (like the new-version bar) to keep clear of
     if (node.matches && node.matches(CONTROL)) return true;
     if (tag === 'svg' || (node.ownerSVGElement && !node.closest('svg').hasAttribute('data-bug-ignore'))) {
@@ -252,7 +271,7 @@
       for (var px = x0; px <= x1 + 11; px += 12) {
         var cx = Math.min(Math.max(px, 0), vw - 1), cy = Math.min(Math.max(py, 0), vh - 1);
         var stack = doc.elementsFromPoint(cx, cy);
-        for (var i = 0; i < stack.length; i++) if (holdsContent(stack[i], cx, cy)) return false;
+        for (var i = 0; i < stack.length; i++) if (holdsContent(stack[i], cx, cy) || (strict && onEdge(stack[i], x, y, w, h))) return false;
       }
     }
     return true;
@@ -283,12 +302,15 @@
     textRectCache = new WeakMap();
     var vw = win.innerWidth, vh = win.innerHeight;
     // Stay where we are while that spot is still free.
-    var keep = null;
-    if (spot) {
-      root_.style.visibility = 'hidden'; // our own box must not count as "something in the way"
-      if (isFree(spot.x, spot.y, spot.w, spot.h) && spot.x + spot.w <= vw && spot.y + spot.h <= vh) keep = spot;
-    } else root_.style.visibility = 'hidden';
-    var next = keep || pickSpot(vw, vh, student ? STUDENT_SIZES : SIZES, isFree);
+    var sizes = student ? STUDENT_SIZES : SIZES, slot = doc.querySelector && doc.querySelector('[data-bug-slot]');
+    root_.style.visibility = 'hidden'; // our own box must not count as "something in the way"
+    var find = function () {
+      if (spot && isFree(spot.x, spot.y, spot.w, spot.h) && spot.x + spot.w <= vw && spot.y + spot.h <= vh) return spot;
+      return pickSpot(vw, vh, sizes, isFree);
+    };
+    var next = slot && slotSpot(slot.getBoundingClientRect(), win.innerWidth, win.innerHeight, sizes);
+    if (!next && vw <= 600) { strict = true; try { next = find(); } finally { strict = false; } }
+    if (!next) next = find();
     textRectCache = null;
     if (!next) { spot = null; root_.style.display = 'none'; root_.style.visibility = ''; return; }
     spot = next;
