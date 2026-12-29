@@ -203,7 +203,8 @@ test('several pesukim with their whole text, and an activity that works on My Wh
   // One wrong pair, checked in front of the class.
   s = await live(); const two = boxes.filter(b => !(s.answers[b] as string[]).includes(s.tiles.find((x: Tile) => x.box === boxes[0]).id)).slice(0, 1)[0];
   const first = s.tiles.find((x: Tile) => x.box === boxes[0]).id, second = s.tiles.find((x: Tile) => x.box === two).id;
-  const up = await onMine(.5, .9), at = s.tiles.find((x: Tile) => x.id === first), grab = await onMine(at.x, at.y), free = await onMine(.06, .93);
+  const up = await onMine(.5, .9), at = s.tiles.find((x: Tile) => x.id === first), grab = await onMine(at.x, at.y), free = await onMine(.5, .42);
+  expect(s.tiles.some((x: Tile) => Math.abs(x.x - .5) < .1 && Math.abs(x.y - .42) < .1), 'the middle of the board is empty').toBe(false);
   await t.mouse.move(grab.x, grab.y); await t.mouse.down(); await t.mouse.move(up.x, up.y, { steps: 3 }); await t.mouse.move(free.x, free.y, { steps: 3 }); await t.mouse.up();
   await expect.poll(async () => (await live()).tiles.find((x: Tile) => x.id === first).box).toBe('');
   await moveMine(second, boxes[0]); await moveMine(first, two);
