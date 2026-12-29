@@ -141,3 +141,31 @@ test('4. choosing separate files still works as before', async () => {
   await expect(teacher.locator('#fileNote')).toContainText('3 files joined into one page');
   await expect(teacher.locator('#err')).toHaveText('');
 });
+
+test('5. start from an existing tool: own copy, preview, upload to a ticked class, and it runs as a new tool', async () => {
+  await manage();
+  const before = uploads.length;
+  await teacher.getByRole('button', { name: 'Start from an existing tool' }).click();
+  await teacher.locator('[data-template="page-questions"]').getByRole('button', { name: 'Make my own copy' }).click();
+  await expect(teacher.locator('#name')).toHaveValue('My Page-by-page questions');
+  await teacher.locator('#name').fill('My copy');
+  await teacher.getByRole('button', { name: 'Preview', exact: true }).click();
+  const preview = teacher.frameLocator('#previewFrame iframe');
+  await preview.getByLabel('Your answer').fill('Adam');
+  await expect(preview.locator('#pageNum')).toHaveText('Page 1 of 4');
+  await shot('05-template-preview');
+  await teacher.getByRole('button', { name: 'Close' }).click();
+  expect(uploads.length, 'the preview sends nothing').toBe(before);
+  expect(await teacher.locator('#classes input:checked').count(), 'no class is ticked for him').toBe(0);
+  await teacher.locator(`#classes input[value="${CLASS}"]`).check();
+  const answer = teacher.waitForResponse(r => r.url() === FN && /"action":"upload"/.test(r.request().postData() || ''));
+  await teacher.locator('#save').click();
+  const id = (await (await answer).json()).id; mine.push(id);
+  expect(id).not.toBe(toolId);
+  await teacher.goto(`${SITE}/labs/view.html?id=${id}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await expect.poll(async () => {
+    for (const f of teacher.frames()) if (await f.locator('#pageNum').count().catch(() => 0)) return f.evaluate(() => document.getElementById('pageNum')!.textContent + '|' + document.querySelector('meta[name="sols-template"]')?.getAttribute('content'));
+    return '';
+  }, { timeout: 60000 }).toBe('Page 1 of 4|page-questions@1');
+  await shot('06-template-copy-running');
+});
