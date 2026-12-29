@@ -16,7 +16,7 @@ function world() {
   const store = { get, set, transaction, update: async u => { for (const [p, v] of Object.entries(u)) await set(p, v); }, remove: p => set(p, null), oldKeys: async () => [] };
   const files = new Map(), bucket = { file: n => ({ save: async b => { files.set(n, b); }, download: async () => [files.get(n)], delete: async () => { files.delete(n); } }) };
   let r = 0;
-  const run = (identity, body) => core.handle({ body, identity, store, bucket, host: 'https://apps.test', ownerEmail: '', stagingPassword: false, now: () => clock.t, random: n => Buffer.alloc(n, ++r) });
+  const run = (identity, body) => core.handle({ body, identity, store, bucket, host: 'https://apps.sols.tools', ownerEmail: '', stagingPassword: false, now: () => clock.t, random: n => Buffer.alloc(n, ++r) });
   return { data, run, clock, set, store, bucket, node: () => data.classActivityApprovals && data.classActivityApprovals['b3-2026'] };
 }
 const teacher = uid => ({ uid, firebase: { sign_in_provider: 'google.com' } }), boy = (id, c = 'cA') => ({ uid: 'u' + id, b3StudentRole: 'student', b3StudentId: id, b3ClassId: c });
