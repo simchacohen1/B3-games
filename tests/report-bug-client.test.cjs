@@ -154,3 +154,15 @@ test('while a page is settling the button looks for a free corner again at least
   assert.match(s, /at <= SETTLE_MS; at \+= SETTLE_EVERY_MS\) win\.setTimeout\(place, at\)/);
   assert.match(s, /ResizeObserver\(function \(\) \{ schedulePlace/);
 });
+
+// 28 Dec 2026: on a phone the two buttons sat on a game's own Left / Jump / Right buttons and on a worksheet's last line.
+test('a page that is one big activity keeps a place for the buttons in its own bar', () => {
+  const sizes = [{ w: 264, h: 26 }, { w: 66, h: 30, compact: true }, { w: 120, h: 26 }, { w: 30, h: 30, compact: true }];
+  const r = (left, top, w, h) => ({ left, top, right: left + w, bottom: top + h, width: w, height: h });
+  assert.deepEqual(R.slotSpot(r(1088, 10, 264, 32), 1366, 768, sizes), { x: 1088, y: 13, w: 264, h: 26, compact: false });
+  assert.deepEqual(R.slotSpot(r(314, 72, 66, 32), 390, 740, sizes), { x: 314, y: 73, w: 66, h: 30, compact: true });
+  assert.equal(R.slotSpot(r(314, -40, 66, 32), 390, 740, sizes), null, 'scrolled away: the usual search');
+  assert.equal(R.slotSpot(null, 390, 740, sizes), null);
+  const view = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-activities', 'view.html'), 'utf8');
+  assert.match(view, /<span data-bug-slot aria-hidden="true"><\/span>\s*<\/header>/);
+});
