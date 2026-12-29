@@ -328,3 +328,8 @@ body.boards-on #studentDock{display:none!important}
   .board-ask{right:40px}
   .board-tile.screen .board-name{max-width:calc(100% - 82px)}
 }
+/* The smallest tiles (about 35 boys) are 70 px high: the two rows of buttons move a little apart. */
+@container (max-width:150px){
+  .board-stop-x,.board-show,.board-block{top:3px}
+  .board-ask,.board-extra{bottom:3px}
+}
