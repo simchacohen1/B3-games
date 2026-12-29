@@ -268,11 +268,13 @@
       side.replaceChildren(...parts);shownNow={text,grid:side.querySelector('.ht-tiles')};fitSide();
     }
     const top=()=>{const row=el('div','ht-title'),h=el('h3',null,'Live preview'),n=st.nums.length;row.append(icon('eye'),h);if(n)row.append(el('bdi','ht-where',S.refOf(pick(),hebNum,st.nums)));return row};
+    // The end of a pasuk is a plain colon, as on the boards (the other mark runs into the last letter).
+    const shownText=text=>String(text||'').replace(/\u05c3/g,':');
     // With one pasuk the words are buttons: tap the first and the last word to use only a phrase.
     function words(b){
       const text=el('div','boards-src-text'),look=at()&&st.act==='text'?st.style:{};text.lang='he';text.dir='rtl';text.tabIndex=0;text.setAttribute('role','group');text.setAttribute('aria-label','The words');dress(text,look);
       if(st.nums.length===1&&st.view!=='destination'){
-        const list=S.words(st.texts[st.nums[0]]),ends=st.part?[Math.min(...st.part),Math.max(...st.part)]:[0,list.length-1];text.tabIndex=-1;
+        const list=S.words(shownText(st.texts[st.nums[0]])),ends=st.part?[Math.min(...st.part),Math.max(...st.part)]:[0,list.length-1];text.tabIndex=-1;
         list.forEach((w,i)=>{
           const x=button(w,'Tap the first and the last word of a phrase to use only that part',()=>{
             if(st.partFrom<0){st.partFrom=i;st.part=[i,i]}else{st.part=[st.partFrom,i];st.partFrom=-1}
@@ -286,8 +288,8 @@
       }
       for(const p of b.passages){
         const line=el('p');if(p.mark)line.append(el('b',null,p.mark+' '));
-        if(!p.part)line.append(p.text);
-        else{const [from,to]=[Math.min(...p.part),Math.max(...p.part)],list=S.words(p.text);list.forEach((w,i)=>{const x=el(i>=from&&i<=to?'mark':'span',null,w);line.append(x,w.endsWith('\u05be')?'':' ')})}
+        if(!p.part)line.append(shownText(p.text));
+        else{const [from,to]=[Math.min(...p.part),Math.max(...p.part)],list=S.words(shownText(p.text));list.forEach((w,i)=>{const x=el(i>=from&&i<=to?'mark':'span',null,w);line.append(x,w.endsWith('\u05be')?'':' ')})}
         text.append(line);
       }
       return text;
@@ -315,10 +317,16 @@
       const {text,grid}=shownNow,inner=text.classList.contains('boards-src-text')?text:text.firstChild,fits=node=>!node||node.scrollHeight<=node.clientHeight+1&&node.scrollWidth<=node.clientWidth+1;
       // Beside tiles the text has up to half of the room, and both get smaller together.
       side.classList.toggle('both',!!grid);const n=Number(grid?.dataset.cols);
+      const set=(size,more)=>{inner.style.fontSize=size+'px';grid?.style.setProperty('--letters',size+'px');grid?.style.setProperty('--cols',n+more);return fits(inner)&&fits(grid)&&(!grid||[...grid.querySelectorAll('li')].every(x=>x.scrollWidth<=x.clientWidth+1))};let done=false;
       for(const [size,more] of [[40,0],[36,0],[33,0],[30,0],[28,0],[26,0],[24,0],[24,1],[22,1],[22,2],[20,2],[20,3]]){
-        inner.style.fontSize=size+'px';grid?.style.setProperty('--letters',size+'px');grid?.style.setProperty('--cols',n+more);
-        if(fits(inner)&&fits(grid))break;
+        if(!set(size,more))continue;
+        done=true;
+        // More tiles in a row can leave room again: the letters grow back into it.
+        if(more){let big=size;while(big<34&&set(big+2,more))big+=2;set(big,more)}
+        break;
       }
+      // A very short screen with many tiles: whole words in a size to read, and the tiles scroll in their own box.
+      if(!done&&grid)set(22,1);
     }
     new ResizeObserver(()=>fitSide()).observe(side);document.fonts?.ready?.then(fitSide);
     function drawWords(){

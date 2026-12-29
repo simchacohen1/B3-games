@@ -67,7 +67,8 @@ export function tilesWindow(t: Page) {
         if (e.scrollHeight > e.clientHeight + 1) bad.push('scrolls ' + e.scrollHeight + '>' + e.clientHeight);
         if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) bad.push('off screen');
         for (let x = r.left + 12; x < r.right - 12; x += 40) for (let y = r.top + 12; y < r.bottom - 12; y += 20) { const hit = document.elementFromPoint(x, y); if (!hit || !e.contains(hit)) bad.push(`${x},${y} ${(hit as HTMLElement)?.className || hit?.tagName}`); }
-        for (const q of ['.ht-left', '.ht-right', '.ht-tiles']) for (const x of e.querySelectorAll(q)) if (x.getClientRects().length && x.scrollHeight > x.clientHeight + 1) bad.push(q + ' scrolls ' + x.scrollHeight + '>' + x.clientHeight);
+        // On a very short screen many tiles may scroll, in their own box only.
+        for (const q of innerHeight < 700 ? ['.ht-left', '.ht-right'] : ['.ht-left', '.ht-right', '.ht-tiles']) for (const x of e.querySelectorAll(q)) if (x.getClientRects().length && x.scrollHeight > x.clientHeight + 1) bad.push(q + ' scrolls ' + x.scrollHeight + '>' + x.clientHeight);
         const seen = [...e.querySelectorAll('button,select,input,canvas,h2,h3,.ht-sum,.ht-count,.ht-only,.ht-where,.ht-row li,.ht-hint')].filter(x => x.getClientRects().length).map(x => ({ x, t: (x.getAttribute('aria-label') || x.textContent || '').slice(0, 30), b: x.getBoundingClientRect() }));
         for (let i = 0; i < seen.length; i++) for (let j = i + 1; j < seen.length; j++) {
           const a = seen[i], c = seen[j]; if (a.x.contains(c.x) || c.x.contains(a.x) || a.x.closest(own) !== c.x.closest(own)) continue;
