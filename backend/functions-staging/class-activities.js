@@ -23,6 +23,8 @@ const store=()=>{
     set:(path,value)=>db.ref(path).set(value),
     update:updates=>db.ref().update(updates),
     remove:path=>db.ref(path).remove(),
+    // Only the ids at a path, without reading what is under them (a class record can be big).
+    keys:async path=>{const ids=await adminShallowKeys(path);if(!Array.isArray(ids))throw new Error('The class list could not be read.');return ids},
     transaction:(path,fn)=>db.ref(path).transaction(fn),
     // Remove a value and return what was there (only one caller can get it): used to make a link work once.
     take:async path=>{let seen=null;const r=await db.ref(path).transaction(cur=>{seen=cur;return null});return r.committed?seen:null},
@@ -53,6 +55,7 @@ exports.classActivityServe=onRequest({region:'us-central1',maxInstances:20,memor
   try{
     if(req.method!=='GET'&&req.method!=='HEAD')return res.status(405).end();
     // Teacher Labs tools (lb_...) are served here too, by their own checks (teacher-labs-core.cjs), with the same strict headers.
+const {adminShallowKeys}=require('./student-directory.cjs');
     const match=/^\/a\/(ad_[a-z0-9]{8,40}|lb_[a-z0-9]{16})\/?$/.exec(req.path||'');
     const serveOne=match&&match[1].startsWith('lb_')?labs.serve:core.serve;
     const result=match?await serveOne({id:match[1],token:String(req.query?.t||''),store:store(),bucket:admin.storage().bucket(BUCKET),fetchDest:String(req.headers['sec-fetch-dest']||'')}):{status:404};
