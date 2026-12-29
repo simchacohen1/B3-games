@@ -121,6 +121,8 @@ test('a list of boards with their own activities: a private practice board, Chec
   await t.evaluate(() => { const w = window as any, P = w.ClassPointerPosuk, make = P.make; w.__made = []; P.make = (...a: any[]) => { const m = make(...a); if (!m.error) w.__made.push(m); return m; }; });
   // The boards seen in the preview, in the order they went on the list.
   const seen: Faces[] = [];
+  // What goes out is that same board, with its place in the sefer written over it.
+  const titled = (m: Made, pasuk: string) => ({ ...m.activity, instruction: `בראשית פרק א׳, פסוק ${pasuk} · ${m.activity.instruction}` });
 
   // ---- A list: meanings of one pasuk, shorashim of another, and a pasuk just to read ----
   await t.getByRole('button', { name: /Hebrew tiles/ }).click();
@@ -164,7 +166,7 @@ test('a list of boards with their own activities: a private practice board, Chec
   for (const p of [A, B]) {
     await expect.poll(async () => (await board(p))?.pages?.length, { timeout: 45000 }).toBe(3);
     const pages = (await board(p)).pages;
-    expect(pages[0].act).toEqual(one.activity); expect(pages[1].act).toEqual(two.activity); expect(pages[2].act).toBeUndefined();
+    expect(pages[0].act).toEqual(titled(one, 'א׳')); expect(pages[1].act).toEqual(titled(two, 'ה׳')); expect(pages[2].act).toBeUndefined();
     expect(pages[2].strokes.length).toBeGreaterThan(0);
     expect(pages[0].tiles.every((x: Tile) => !x.box), 'nothing filled in').toBe(true);
     expect(JSON.stringify(pages)).not.toMatch(/answers/i);
