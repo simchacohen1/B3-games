@@ -1,3 +1,4 @@
+import { branchBuild } from './branch-build';
 import { tilesWindow } from './tiles-window';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
@@ -95,7 +96,8 @@ async function reopen(p: Page, name: string) {
 }
 const placed = (b: Board) => Object.fromEntries((b?.tiles || []).map(t => [t.id, t.box]));
 
-test('pesukim and Mishnayos as text on both sides; an activity in two clicks; ✓ only for the boy who has it all right, and only on the teacher’s page', async ({ browser }) => {
+test('pesukim and Mishnayos as text on both sides; an activity in two clicks; ✓ only for the boy who has it all right, and only on the teacher’s page', async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE);
   const mk = async (w = 1366, h = 768) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); contexts.push(ctx);
     // A preview address is not in the staging bucket's CORS list, so opening a saved file would be blocked by the browser here only.
     await ctx.route(/firebasestorage\.googleapis\.com/, async route => {

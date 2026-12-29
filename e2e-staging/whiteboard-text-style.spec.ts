@@ -1,3 +1,4 @@
+import { branchBuild } from './branch-build';
 import { tilesWindow } from './tiles-window';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
@@ -45,7 +46,8 @@ async function dragOn(p: Page, where: string, act: any, tile: Tile, boxId: strin
   await p.mouse.move(r.x + to.x * r.width, r.y + to.y * r.height, { steps: 4 }); await p.mouse.up();
 }
 const state = async (p: Page, i: number) => (await board(p)).pages[i] as { act: any; tiles: Tile[]; strokes: any[] };
-test('🎨 Style: the teacher chooses how a passage and tiles look before sending, each board keeps its own look, and every boy gets the same', async ({ browser }) => {
+test('🎨 Style: the teacher chooses how a passage and tiles look before sending, each board keeps its own look, and every boy gets the same', async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE);
   const mk = async (w = 1366, h = 768) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); contexts.push(ctx);
     // A preview address is not in the staging bucket's CORS list, so opening a saved file would be blocked by the browser here only.
     await ctx.route(/firebasestorage\.googleapis\.com/, async route => {

@@ -1,3 +1,4 @@
+import { branchBuild } from './branch-build';
 import { tilesWindow } from './tiles-window';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
@@ -74,7 +75,8 @@ const crowded = (p: Page, bar: string) => p.evaluate(bar => {
   return bad;
 }, bar);
 
-test('a list of boards with their own activities: a private practice board, Check answers with a private score, and the teacher sees every score', async ({ browser }) => {
+test('a list of boards with their own activities: a private practice board, Check answers with a private score, and the teacher sees every score', async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE);
   const mk = async (w = 1366, h = 768) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); contexts.push(ctx);
     // A preview address is not in the staging bucket's CORS list, so opening a saved file would be blocked by the browser here only.
     await ctx.route(/firebasestorage\.googleapis\.com/, async route => {

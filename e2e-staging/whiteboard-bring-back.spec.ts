@@ -1,3 +1,4 @@
+import { branchBuild } from './branch-build';
 import { tilesWindow } from './tiles-window';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
@@ -52,7 +53,8 @@ async function draw(p: Page, from: [number, number], to: [number, number]) {
   await p.mouse.move(r.x + to[0] * r.width, r.y + to[1] * r.height, { steps: 12 }); await p.mouse.up();
 }
 
-test('a new activity is never replaced by the old whiteboard, in either order, and the old copy can still be brought back', async ({ browser }) => {
+test('a new activity is never replaced by the old whiteboard, in either order, and the old copy can still be brought back', async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE);
   const files = { refused: false };
   const mk = async (w: number, h: number, boy: boolean) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } }); contexts.push(ctx);

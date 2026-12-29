@@ -1,3 +1,4 @@
+import { branchBuild } from './branch-build';
 import { tilesWindow } from './tiles-window';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
@@ -75,7 +76,8 @@ async function crowdedTop(p: Page) {
   return bad;
 }
 
-test('several pesukim with their whole text, and an activity that works on My Whiteboard while the boys only watch', async ({ browser }) => {
+test('several pesukim with their whole text, and an activity that works on My Whiteboard while the boys only watch', async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE);
   const mk = async (w = 1366, h = 768, hasTouch = false, ask = true) => { const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch }); contexts.push(ctx);
     const p = await ctx.newPage(); if (ask) p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
   const t = await mk(1366, 768, false, false), asked: string[] = []; let yes = true;
