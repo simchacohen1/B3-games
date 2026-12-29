@@ -27,13 +27,12 @@
     Object.keys(pk).forEach(id => add(Object.assign({ id }, pk[id])));
     (o.builtin || []).forEach(l => (l.entries || []).forEach(add));
     Object.keys(o.custom || {}).forEach(k => L.fromStored(o.custom[k]).forEach(add));
-    ((o.bank && o.bank.entries) || []).forEach(add);
     Object.keys(pk).forEach(id => (pk[id].same || []).forEach(x => { if (words.has(id) && words.has(x)) join(id, x); }));
     words.forEach(w => { w.card = top(w.id); });
     return words;
   }
 
-  /* his words on the class's list: the same words the numbers in the table count */
+  /* his words on the list he is on: the same words the numbers in the table count */
   const onList = (bank, words) => bank.entries.filter(e => words[e.id]).map(e => ({ id: e.id, he: e.he, en: e.en, status: E.statusOf(words[e.id]), last: words[e.id].last || '' }));
 
   /* everything he has learned, in every source. One word is listed once, with the best he has reached on any of its cards. unknown = saved words of a list that is gone */
@@ -63,7 +62,7 @@
       const c = cur, set = c.scope === 'list' ? c.list : c.all.rows, n = counts(set), list = pick(set, c.status, c.find);
       $('wdScopes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === c.scope)));
       $('wdFilters').querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.status === c.status)); b.querySelector('b').textContent = n[b.dataset.status]; });
-      $('wdNote').textContent = c.scope === 'list' ? 'He has started ' + n.all + ' of the ' + o.bank.entries.length + ' words the class has now.'
+      $('wdNote').textContent = c.scope === 'list' ? 'He has started ' + n.all + ' of the ' + c.row.bank.entries.length + (c.row.own ? ' words he has now. They are only for him.' : ' words the class has now.')
         : 'All his words in Shorashim, from every list and perek. A word on more than one list is here once.' + (c.all.unknown ? ' ' + c.all.unknown + ' more are from a list that was deleted.' : '');
       $('wdRows').innerHTML = list.slice(0, c.max).map(r => `<li class="${r.status}"><span class="he" dir="rtl" lang="he">${esc(r.he)}</span><span class="en">${esc(r.en)}</span><small>${NAMES[r.status]}</small></li>`).join('')
         || `<li class="none">${c.find.trim() ? 'No word fits this search.' : c.status === 'all' ? 'No words yet.' : 'No words here: ' + NAMES[c.status] + ' is 0.'}</li>`;
@@ -74,8 +73,8 @@
       const r = o.rows.find(x => x.sid === sid); if (!r) return; from = { sid, words: status };
       const bad = !!r.data._err; $('wdTitle').textContent = r.name; $('wdErr').classList.toggle('hidden', !bad); $('wdBody').classList.toggle('hidden', bad); box.classList.remove('hidden'); $('wdClose').focus();
       if (bad) return;   // could not be read: said plainly, never shown as 0 words
-      cat = cat || catalog(o); cur = { scope: 'list', status, find: '', max: STEP, list: onList(o.bank, o.wordsOf(r)), all: everywhere(cat, r.data.words) };
-      $('wdFind').value = ''; $('wdScopes').querySelector('[data-scope="list"]').textContent = 'This class\'s words: ' + o.listName; draw(); $('wdRows').scrollTop = 0;
+      cat = cat || catalog(o); cur = { row: r, scope: 'list', status, find: '', max: STEP, list: onList(r.bank, o.wordsOf(r)), all: everywhere(cat, r.data.words) };
+      $('wdFind').value = ''; $('wdScopes').querySelector('[data-scope="list"]').textContent = r.own ? 'His own words: ' + r.act.name : 'This class\'s words: ' + o.listName; draw(); $('wdRows').scrollTop = 0;
     };
     $('boysBody').addEventListener('click', ev => { const b = ev.target.closest('[data-words]'); if (b) open(b.closest('tr').dataset.sid, b.dataset.words); });
     const change = p => { Object.assign(cur, { max: STEP }, p); draw(); $('wdRows').scrollTop = 0; };

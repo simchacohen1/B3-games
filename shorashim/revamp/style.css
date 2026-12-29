@@ -817,7 +817,8 @@ body.teacher .tswitch,body.teacher .tlist{padding:14px 18px}body.teacher .tlist 
 .pk input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .pk:hover{border-color:var(--primary)}.pk.on{border-color:var(--primary);background:var(--primary);color:#fff}.pk:focus-within{outline:3px solid var(--primary2);outline-offset:1px}
 #pickNow{overflow-wrap:anywhere}
-#boys.noweek :is(th,td):nth-child(5){display:none}
+#boys .srcbtn{max-width:170px;text-align:start;overflow-wrap:anywhere}#boys .srcbtn small{display:block;color:var(--muted);font-size:12px}
+.pickboys{border:1px solid var(--line);border-radius:10px;padding:6px 10px}.pickboys summary{cursor:pointer;font-weight:600}.pickboyrows{display:flex;flex-wrap:wrap;gap:4px 14px;max-height:92px;overflow:auto;padding-top:6px}.pickboyrows label{display:inline-flex;gap:6px;align-items:center;font-size:14px}
 /* while one of the teacher windows is open the floating bug button makes way: it sat on the edge of the window */
 body.teacher:has(.modal:not(.hidden)) #b3-report-bug-root{visibility:hidden}
 /* the teacher's left cards never shrink below what is in them: on a small laptop the "Previous booklet" button sat behind the next card. The missed words scroll in the room that is left */
