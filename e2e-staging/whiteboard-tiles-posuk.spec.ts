@@ -139,7 +139,7 @@ test('pesukim and Mishnayos as text on both sides; an activity in two clicks; 鉁
   const pickPosuk = async (posuk: number) => {
     await openPicker();
     await nums.getByLabel('Posuk ' + posuk, { exact: true }).click({ timeout: 30000 });
-    return t.evaluate(() => (window as any).ClassPointerSource.words([...document.querySelectorAll('.boards-src-word')].map(e => e.textContent).join(' ').replace(/志 /g, '志').replace(/\u05c3/g, ''))) as Promise<string[]>;
+    return t.evaluate(() => (window as any).ClassPointerSource.words([...document.querySelectorAll('.boards-src-word')].map(e => e.textContent).join(' ').replace(/志 /g, '志').replace(/[\u05c3:]/g, ''))) as Promise<string[]>;
   };
   const clean = W.clean;
   const pagesOf = async (p: Page) => { const b: any = await board(p); return (b?.pages || [b]).map((x: any) => (x?.strokes || []).filter((m: any) => m.tool === 'text').map((m: any) => m.text)) as string[][]; };
