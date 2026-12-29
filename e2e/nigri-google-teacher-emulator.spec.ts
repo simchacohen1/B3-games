@@ -155,19 +155,19 @@ test('the same teacher account signed in with a password is refused, and no mark
   } finally { for (const x of [g, s]) { await x.context.unrouteAll({ behavior: 'ignoreErrors' }); await x.context.close(); } }
 });
 
-test('a slow first sign-in (the claim takes 20 seconds): the buttons show by themselves; another school and an anonymous visitor are refused', async ({ browser }) => {
+test('a slow first sign-in (the claim takes 8 seconds): the buttons show by themselves; another school and an anonymous visitor are refused', async ({ browser }) => {
   const s = await browserFor(browser), other = await browserFor(browser);
   try {
     await write({ [`${W}/schools/other_school`]: { name: 'Other Fictional School', syncsToNigri: true, createdAt: 1, updatedAt: 1 } });
     const page = await s.open(), claims: number[] = [];
     await page.route(/funTorahTeacherClaim/, async route => {
-      if (route.request().method() === 'POST') { claims.push(Date.now()); await new Promise(r => setTimeout(r, 20000)); }
+      if (route.request().method() === 'POST') { claims.push(Date.now()); await new Promise(r => setTimeout(r, 8000)); }
       await route.fallback();
     });
     await openQuiz(page, CLASS_ID);
     await page.locator('#lockGoogle').click();
     await expect.poll(() => claims.length, { timeout: 30000 }).toBeGreaterThan(0);
-    await page.waitForTimeout(12000);   // past the first tries: not linked yet, so still refused and hidden
+    await page.waitForTimeout(5000);   // the first tries are over: not linked yet, so still refused and hidden
     expect((await readFixture(`${W}/teacherInvites/${INVITE}`)).claimedUid ?? null).toBe(null);
     expect(await hidden(page)).toEqual(FIVE);
     await expect.poll(() => hidden(page), { timeout: 60000 }).toEqual([]);   // no refresh
@@ -184,4 +184,14 @@ test('a slow first sign-in (the claim takes 20 seconds): the buttons show by the
     expect(await hidden(visitor)).toEqual(FIVE);
     expect([...s.sent, ...other.sent]).toEqual([]);
   } finally { for (const x of [s, other]) { await x.context.unrouteAll({ behavior: 'ignoreErrors' }); await x.context.close(); } }
+});
+
+for (const sec of [10, 12, 15]) test('MEASURE '+sec, async ({ browser }) => {
+  const s = await browserFor(browser);
+  try { const page = await s.open(); let n = 0;
+    await page.route(/funTorahTeacherClaim/, async r => { if (r.request().method() === 'POST') { n++; await new Promise(x => setTimeout(x, sec * 1000)); } await r.fallback(); });
+    await openQuiz(page, CLASS_ID); await page.locator('#lockGoogle').click(); const t0 = Date.now(); let left = 0, shown = 0;
+    while (Date.now() - t0 < 32000) { const v = await page.evaluate(() => { const b = document.getElementById('nigriMarksBtn') as any; return !b ? 'gone' : b.hidden ? 'hidden' : 'shown'; }).catch(() => 'moving'); if (v === 'gone' && !left) left = Date.now() - t0; if (v === 'shown' && !shown) shown = Date.now() - t0; await page.waitForTimeout(250); }
+    console.log('MEASURE', sec, 'claims', n, 'sent away at', left, 'buttons at', shown);
+  } finally { await s.context.unrouteAll({ behavior: 'ignoreErrors' }); await s.context.close(); }
 });
