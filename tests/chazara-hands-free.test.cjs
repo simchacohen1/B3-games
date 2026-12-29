@@ -129,7 +129,9 @@ test('the Next mode, the live mic status and the lock are kept as they were', ()
 
 test('the teacher report labels the self-reported finish as his own report, apart from mic minutes', () => {
   const t = read('chazara-cycle/teacher.html');
-  assert.match(t, /Self-reported finish: <span class="r">/);
+  // Each Hebrew reference is isolated (bdi), so the brackets around "(3 pesukim from ...)" stay on the right side (run 52419318415).
+  assert.match(t, /Self-reported finish: <bdi class="r">/);
+  assert.match(t, /pesukim from <bdi class="r">/);
   assert.match(t, /his own report, not checked, and not counted as pesukim moved through/);
   assert.match(t, /min heard<\/span>/, 'mic minutes stay on their own');
   assert.match(t, /cycle-core\.js\?v=20261228-handsfree1/);
