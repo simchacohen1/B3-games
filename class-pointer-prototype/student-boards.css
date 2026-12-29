@@ -311,3 +311,20 @@ body.boards-on #studentDock{display:none!important}
 .present-btn{min-height:0;height:30px;padding:0 12px;border-radius:15px;border:1px solid #94a3b8;background:#fff;font-weight:700;font-size:14px;cursor:pointer}
 .present-btn.stop{background:#dc2626;border-color:#991b1b;color:#fff}
 .present-btn.go{background:#16a34a;border-color:#166534;color:#fff}
+
+/* Small tiles (28 Dec 2026): with 12 boys "Show" and "Pause" sat on each other. Each tile is measured by its own width, so this follows
+   the number of boys and the window. Show uses the corner kept for the ✕ while there is no ✕. */
+.board-tile{container-type:inline-size}
+.board-stop-x[hidden]~.board-show{left:6px}
+@container (max-width:260px){
+  .board-stop-x{width:28px;height:28px;font-size:14px}
+  .board-show,.board-block{height:28px;padding:0 8px;font-size:12px}
+  .board-tile .board-stop-x:not([hidden])~.board-show{left:38px}
+}
+/* Very small tiles (about 16 boys or more): the picture only. The words stay for screen readers and as the hover text. */
+@container (max-width:212px){
+  .board-show,.board-block,.board-ask{width:28px;height:28px;padding:0;font-size:0}
+  .board-show::before,.board-block::before,.board-ask::before{content:attr(data-icon);font-size:14px;line-height:1}
+  .board-ask{right:40px}
+  .board-tile.screen .board-name{max-width:calc(100% - 82px)}
+}
