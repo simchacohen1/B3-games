@@ -229,7 +229,7 @@
   try {
     if (window.top !== window.self || window.B3ReportBug || window.B3ReportBugStarted) return;
     var s = document.createElement("script");
-    s.src = "/report-bug.js?v=20261228-room1";
+    s.src = "/report-bug.js?v=20261228-room2";
     s.async = true;
     (document.head || document.documentElement).appendChild(s);
   } catch (e) {}

@@ -42,6 +42,10 @@ test('a phone: a game or a card in the page is left alone when there is room bes
   await page.waitForTimeout(1200);
   const b = await box(page), g = (await page.locator('#g').boundingBox())!;
   expect(b.y + b.height <= g.y || (b.y >= g.y && b.x >= g.x && b.x + b.width <= g.x + g.width), 'not on the edge of the card').toBe(true);
+  // Room beside the game for one small button only: a boy still gets both.
+  await layout('<iframe style="display:block;border:0;margin-left:50px;width:340px;height:740px" srcdoc="x"></iframe>');
+  await page.waitForTimeout(1200);
+  await expect(page.locator('#b3-report-bug-root .b3rb-idea')).toBeVisible();
   await layout('<iframe style="display:block;border:0;width:390px;height:740px" srcdoc="x"></iframe>');
   await page.waitForTimeout(1200);
   await expect(page.locator('#b3-report-bug-root')).toBeVisible();
