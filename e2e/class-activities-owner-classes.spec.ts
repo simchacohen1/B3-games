@@ -38,7 +38,7 @@ test('the owner uploads once for several grades, after seeing every class by nam
   await expect(dlg).not.toContainText('last year'); await expect(dlg.locator('.sharerows')).not.toContainText('Temp Test'); await shot(page, '01-owner-picker');
   expect(await overlapsAtEverySize(page)).toEqual([]);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await dlg.getByLabel('All B4').check(); await dlg.getByLabel('B2', { exact: true }).check(); await dlg.getByLabel('B5 ET Morning (off)').check(); await dlg.getByLabel('East Track').check();
+  await dlg.getByRole('checkbox', { name: 'All B4', exact: true }).check(); await dlg.getByRole('checkbox', { name: 'B2', exact: true }).check(); await dlg.getByRole('checkbox', { name: 'B5 ET Morning (off)', exact: true }).check(); await dlg.getByRole('checkbox', { name: 'East Track', exact: true }).check();
   await expect(dlg.locator('.sharesum')).toContainText('5 classes chosen'); await shot(page, '02-owner-chosen');
   await dlg.getByRole('button', { name: 'Use these classes' }).click();
   await expect(page.locator('#classes input:checked')).toHaveCount(5);
@@ -57,7 +57,7 @@ test('the owner changes the classes: only what he changed is saved', async ({ pa
   await open(page, w, owner);
   const dlg = page.locator('#dlg'), start = async () => { await page.getByRole('button', { name: 'More actions' }).click(); await page.getByRole('menuitem', { name: 'Which classes' }).click(); await expect(dlg.locator('.sharesum')).toContainText('3 classes chosen (up to 20), 1 of them not in use now'); };
   await start(); await dlg.getByRole('button', { name: 'Next' }).click(); await expect(dlg).toBeHidden(); expect(given(w)).toEqual(['b2', 'b4et', 'et']);
-  await start(); await dlg.getByLabel('B2', { exact: true }).uncheck(); await dlg.getByLabel('B10', { exact: true }).check(); await dlg.getByRole('button', { name: 'Next' }).click();
+  await start(); await dlg.getByRole('checkbox', { name: 'B2', exact: true }).uncheck(); await dlg.getByRole('checkbox', { name: 'B10', exact: true }).check(); await dlg.getByRole('button', { name: 'Next' }).click();
   await expect(dlg).toContainText('Their saved progress is kept'); await expect(dlg).toContainText('2 other classes stay as before'); await shot(page, '04-owner-change');
   await dlg.getByRole('button', { name: 'Save' }).click(); await expect(page.locator('#status')).toHaveText('Classes saved.');
   expect(given(w)).toEqual(['b10', 'b4et', 'et']);
