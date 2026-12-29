@@ -10,7 +10,7 @@ const path = require('node:path');
 const RR = require('../assignment-center/report-range.js');
 const RC = require('../class-reports/core.js');
 const B = require('../assignment-center/boy-progress.js');
-const page = fs.readFileSync(path.join(__dirname, '..', 'assignment-center', 'teacher.html'), 'utf8');
+const page = fs.readFileSync(path.join(__dirname, '..', 'assignment-center', 'teacher.html'), 'utf8').replace(/\r\n/g, '\n'); // the same on Windows and Linux checkouts
 
 const day = d => RC.startMs(d) + 12 * 3600000;   // noon New York on that day
 const NOW = day('2026-12-29');                     // a Tuesday: this week is Sun 27 Dec – Sat 2 Jan, last week 20–26 Dec
