@@ -6,7 +6,8 @@ import { branchBuild } from './branch-build';
 // Fictional boy and teacher, the run's own temporary class. Nothing is sent to the teacher here.
 const SITE = (process.env.FTT_PARTSCUT_SITE || '').replace(/\/$/, '');
 const CLASS = process.env.FTT_PARTSCUT_CLASS || '';
-const shot = shooter(process.env.FTT_PARTSCUT_SHOTS || '');
+const take = shooter(process.env.FTT_PARTSCUT_SHOTS || '');
+const shot = async (page: Page, name: string) => { await page.locator('#splitList').evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await take(page, name); };
 test.skip(!SITE || !CLASS || !credentials, 'NOT VERIFIED: FTT_PARTSCUT_SITE, FTT_PARTSCUT_CLASS and credentials are required');
 test.use({ launchOptions: LAUNCH });
 test.setTimeout(300000);
