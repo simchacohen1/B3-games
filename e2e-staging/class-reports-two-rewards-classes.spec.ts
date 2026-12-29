@@ -16,13 +16,15 @@ if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].inc
 const SHOTS = process.env.FTT_CR_SHOTS || path.join('staging-results', 'class-reports-two');
 fs.mkdirSync(SHOTS, { recursive: true });
 const boys: { id: string; name: string }[] = BOYS_FILE && fs.existsSync(BOYS_FILE) ? JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8')).boys : [];
-const owner = loadCredentials()?.adultAccounts.find(a => a.role === 'owner');
-test.skip(!SITE || !CLASS || !TOKEN || boys.length < 12 || !owner, 'NOT VERIFIED: needs students=12, the FTT_CR_* variables, ACCESS_TOKEN and the fictional credentials');
+const owner = loadCredentials()?.adultAccounts.find(a => a.role === 'owner'), teacher = loadCredentials()?.adultAccounts.find(a => a.role === 'teacher');
+test.skip(!SITE || !CLASS || !TOKEN || boys.length < 12 || !owner || !teacher, 'NOT VERIFIED: needs students=12, the FTT_CR_* variables, ACCESS_TOKEN and the fictional credentials');
 test.setTimeout(5 * 60 * 1000);
 
 const NAMES = ['Avi Fictional', 'Ben Fictional', 'Chaim Fictional', 'Dov Fictional', 'Eli Fictional', 'Fishel Fictional', 'Gershon Fictional', 'Hillel Fictional', 'Itche Fictional', 'Koppel Fictional', 'Leibel Fictional', 'Meir Fictional'];
 const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com', WS = 'b3Games/workspaces/b3-2026/classes/' + CLASS;
 const slug = CLASS.replace(/[^A-Za-z0-9]/g, '').slice(-24), NEWER = 'b3_' + CLASS, OLDER = 'class-zzcr2-' + slug, rid = (i: number) => 'zzcr2_' + slug + '_' + i;
+// Another site class's Student Rewards class: Avi is in both, and was absent THERE on the first day of last week; the stranger is only there.
+const OTHER = 'class-zzcr2-other-' + slug, STRANGER = 'zzcr2_' + slug + '_stranger';
 const addDays = (day: string, n: number) => new Date(Date.parse(day + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date()), sunday = addDays(today, -new Date(today + 'T12:00:00Z').getUTCDay());
 const LAST = [1, 2, 3, 4, 5].map(n => addDays(sunday, n - 7)), THIS = [1, 2, 3, 4, 5].map(n => addDays(sunday, n)).filter(d => d <= today);
@@ -49,13 +51,21 @@ test.beforeAll(async () => {
       v[`studentRewards/dailyAwards/${rid(i)}/${OLDER}/${day}`] = { points: first && i === 10 ? -3 : out || (first && i === 6) ? 0 : 5 + (i * 3 + n * 2) % 6, savedAt: day + 'T15:00:00.000Z' };
     });
   });
+  v[`studentRewards/classes/${OTHER}`] = { id: OTHER, name: 'Fictional other class', active: true, b3ClassId: CLASS + '-OTHER' };
+  v[`studentRewards/students/${STRANGER}`] = { id: STRANGER, name: 'Stranger Fictional', active: true, classId: OTHER, rewardBalance: 0 };
+  for (const id of [STRANGER, rid(0)]) {
+    v[`studentRewards/enrollments/${OTHER}/${id}`] = true;
+    v[`studentRewards/dailyAttendance/${id}/${OTHER}/${LAST[0]}`] = { status: 'absent', savedAt: LAST[0] + 'T20:00:00.000Z' };
+    v[`studentRewards/dailyAwards/${id}/${OTHER}/${LAST[0]}`] = { points: 99, savedAt: LAST[0] + 'T20:00:00.000Z' };
+  }
   await patch(v);
 });
 test.afterAll(async () => {
   if (!TOKEN || !boys.length) return;
   const v: Record<string, null> = {};
-  for (const id of [NEWER, OLDER]) { v[`studentRewards/classes/${id}`] = null; v[`studentRewards/enrollments/${id}`] = null; }
+  for (const id of [NEWER, OLDER, OTHER]) { v[`studentRewards/classes/${id}`] = null; v[`studentRewards/enrollments/${id}`] = null; }
   boys.slice(0, 12).forEach((_b, i) => { for (const k of ['students', 'dailyAttendance', 'dailyAwards']) v[`studentRewards/${k}/${rid(i)}`] = null; });
+  for (const k of ['students', 'dailyAttendance', 'dailyAwards']) v[`studentRewards/${k}/${STRANGER}`] = null;
   await patch(v);
 });
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
@@ -75,6 +85,9 @@ test('days saved in the older Student Rewards class show in Daily points and Att
   await expect(grid('points').locator('thead th')).toHaveCount(2 + LAST.length);
   await expect(row('points', 'Chaim').locator('td.rg-bad')).toHaveText('Absent · 0');
   await expect(row('points', 'Avi').locator('td.rg-bad')).toHaveCount(0);
+  // Another class stays out: its boy is not listed, and Avi keeps this class's own 5 points (99 and absent were saved there, later that day).
+  await expect(row('points', 'Stranger')).toHaveCount(0);
+  await expect(row('points', 'Avi').locator('td').last()).toHaveText('5 ★');
   // Newest day first, so the first day of last week is the last column.
   await expect(row('points', 'Hillel').locator('td').last()).toHaveText(/^\d+ ★$/);
   await expect(row('points', 'Gershon').locator('td').last()).toHaveText('0');
@@ -105,6 +118,8 @@ test('days saved in the older Student Rewards class show in Daily points and Att
     await expect(row('attendance', n).locator('td.rg-ok')).toHaveCount(LAST.length - 1);
   }
   await expect(row('attendance', 'Gershon').locator('td').last()).toHaveText('✓');
+  await expect(row('attendance', 'Avi').locator('td').last(), 'absent in the other class only').toHaveText('✓');
+  await expect(row('attendance', 'Stranger')).toHaveCount(0);
   await expect(row('attendance', 'Meir').locator('td').first()).toHaveText('— · 5 days not recorded');
   await shot(page, '4-attendance-last-week');
   await time('week');
@@ -157,4 +172,37 @@ test('the daily report, its CSV and a boy\'s own history say the same: not recor
   await history.last().scrollIntoViewIfNeeded();
   await shot(page, '8-one-boy-history-not-recorded');
   expect(problems, 'no page errors').toEqual([]);
+});
+
+test('attendance that could not be read shows an error, never a list of boys, present or 0', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage(), LOAD = { timeout: 60000 };
+  await signInAdult(page, owner!, SITE);
+  // Only this one read is refused, in this browser. Nothing in the database or its rules changes.
+  await page.addInitScript(() => {
+    const timer = setInterval(() => {
+      const proto = (window as any).firebase?.database?.Reference?.prototype;
+      if (!proto) return;
+      clearInterval(timer);
+      const base = Object.getPrototypeOf(proto), owns = Object.prototype.hasOwnProperty.call(proto, 'once') ? proto : base, once = owns.once;
+      owns.once = function (...a: any[]) { if (String(this).endsWith('/studentRewards/dailyAttendance')) { (window as any).__refused = true; return Promise.reject(new Error('permission_denied (refused by the test)')); } return once.apply(this, a); };
+    }, 1);
+  });
+  await page.goto(`${SITE}/class-reports/index.html?class=${CLASS}&tool=attendance`, { waitUntil: 'domcontentloaded' });
+  const f = page.frameLocator('#view iframe');
+  await expect(f.locator('#loginError')).toContainText('Could not open Student Rewards', LOAD);
+  await expect(f.locator('#loginError')).toContainText('Refresh the page to try again');
+  await expect(f.locator('[data-report-grid]')).toHaveCount(0);
+  await shot(page, '9-attendance-could-not-be-read');
+});
+
+test('a teacher of another class is refused this class and its saved days', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
+  await signInAdult(page, teacher!, SITE);
+  await page.route('**/student-rewards/**', r => r.abort());   // only who may read is checked here, so the tool itself is not opened
+  await page.goto(`${SITE}/class-reports/index.html?class=${CLASS}&tool=attendance`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#fClass option').first()).toBeAttached({ timeout: 60000 });
+  await expect(page.locator(`#fClass option[value="${CLASS}"]`)).toHaveCount(0);
+  const answers = await page.evaluate(paths => Promise.all(paths.map(p => (window as any).firebase.database().ref(p).once('value').then(() => 'read', (e: any) => String(e.code || e.message)))),
+    [WS, `studentRewards/dailyAttendance/${rid(0)}`, `studentRewards/dailyAwards/${rid(0)}`]);
+  for (const a of answers) expect(a).toMatch(/permission.denied/i);
 });
