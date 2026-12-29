@@ -125,7 +125,7 @@ test('My Files follows its own lock on the real staging server; sent worksheets 
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 90000 }).toBe(true);
   const stamp = Date.now().toString(36), own = 'Own PDF ' + stamp, board = 'Board ' + stamp, sheet = 'Worksheet ' + stamp;
   const names = (page: Page) => page.evaluate(async mark => (await (window as any).FTTSavedWork.store.list()).filter((f: any) => f.name.includes(mark)).map((f: any) => f.id).sort(), stamp);
-  const filled = (page: Page, id: string) => page.evaluate(async sheetId => (await (window as any).FTTSavedWork.store.list()).filter((f: any) => f.sheetId === sheetId).length, id);
+  const filled = (page: Page, id: string) => page.evaluate(async sheetId => (await (window as any).FTTSavedWork.store.list()).filter((f: any) => f.worksheet && f.sheetId === sheetId).length, id);
 
   const sent = await test.step('the teacher sends a worksheet; the boy has a PDF and a board of his own', async () => {
     const it = await t.evaluate(async ({ bytes, name }) => {
