@@ -147,9 +147,12 @@ test('several pesukim with their whole text, and an activity that works on My Wh
   // ---- Together, privately: every word of both pesukim is on top of the board they are on ----
   const boardsOf = () => t.evaluate(() => (window as any).__shown as any[]);
   await t.evaluate(() => { const w = window as any, T = w.ClassPointerTiles, paint = T.paint; w.__shown = []; T.paint = (...a: any[]) => { const s = JSON.stringify(a[3]); if (!w.__shown.some((x: any) => JSON.stringify(x) === s)) w.__shown.push(a[3]); return paint(...a); }; });
+  const promised = Number((await meaning.locator('.boards-tiles-count').innerText()).match(/ · (\d+) boards/)?.[1] || 1);
   await meaning.getByRole('button', { name: /Match the meanings/ }).click(); await expect(practice).toBeVisible();
+  // Every board the card promised is there. (The page number appears a moment after the practice board.)
+  if (promised > 1) await expect(practice.getByText('Page 1 of ' + promised)).toBeVisible();
   const pagesOf = async () => { const label = practice.getByText(/Page \d+ of \d+/); return await label.count() ? Number((await label.first().innerText()).match(/of (\d+)/)![1]) : 1; };
-  const total = await pagesOf(); await t.waitForTimeout(800); await shot(t, 'teacher-try-it-two-pesukim');
+  const total = await pagesOf(); expect(total).toBe(promised); await t.waitForTimeout(800); await shot(t, 'teacher-try-it-two-pesukim');
   for (let i = 1; i < total; i++) { await practice.locator('.board-pages-step').last().click(); await t.waitForTimeout(600); await shot(t, 'teacher-try-it-board-' + (i + 1)); }
   const seen = (await boardsOf()).flatMap(a => a.source.map((s: any) => s.text)); for (const x of both) expect(seen, 'the whole pasuk is on a board').toContain(x);
   expect((await boardsOf()).flatMap(a => a.tiles.map((x: any) => x.text.replace(/[^א-ת:׃]/g, ''))), 'the last word is on a tile').toContain('סביב');
