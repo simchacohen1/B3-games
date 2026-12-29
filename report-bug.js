@@ -311,13 +311,14 @@
     // Stay where we are while that spot is still free.
     var sizes = student ? STUDENT_SIZES : SIZES, slot = doc.querySelector && doc.querySelector('[data-bug-slot]');
     root_.style.visibility = 'hidden'; // our own box must not count as "something in the way"
-    var find = function () {
-      if (spot && isFree(spot.x, spot.y, spot.w, spot.h) && spot.x + spot.w <= vw && spot.y + spot.h <= vh) return spot;
-      return pickSpot(vw, vh, sizes, isFree);
+    var find = function (list) {
+      if (spot && list.some(function (z) { return z.w === spot.w; }) && isFree(spot.x, spot.y, spot.w, spot.h) && spot.x + spot.w <= vw && spot.y + spot.h <= vh) return spot;
+      return pickSpot(vw, vh, list, isFree);
     };
     var next = slot && slotSpot(slot.getBoundingClientRect(), win.innerWidth, win.innerHeight, sizes);
-    if (!next && vw <= 600) { strict = true; try { next = find(); } finally { strict = false; } }
-    if (!next) next = find();
+    // The careful search only looks for room for BOTH of a boy's buttons: it must never cost him "Suggest an idea" (it did on Halacha).
+    if (!next && vw <= 600) { strict = true; try { next = find(student ? sizes.slice(0, 2) : sizes); } finally { strict = false; } }
+    if (!next) next = find(sizes);
     textRectCache = null;
     if (!next) { spot = null; root_.style.display = 'none'; root_.style.visibility = ''; return; }
     spot = next;
