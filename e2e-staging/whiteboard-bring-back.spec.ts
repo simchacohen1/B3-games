@@ -1,3 +1,4 @@
+import { tilesWindow } from './tiles-window';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -85,24 +86,13 @@ test('a new activity is never replaced by the old whiteboard, in either order, a
 
   for (const p of [A, B]) await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 });
 
-  const dialog = t.getByRole('dialog', { name: 'Hebrew word tiles' }), picker = dialog.locator('.boards-tiles-pick');
-  const nums = picker.getByRole('group', { name: 'Posuk', exact: true }), meanings = picker.locator('.boards-tiles-card').nth(0);
-  const pick = async (posuk: number) => {
-    if (!await dialog.isVisible()) await t.getByRole('button', { name: /Hebrew tiles/ }).click();
-    await expect(nums.or(picker.getByLabel('Perek 1', { exact: true })).or(picker.getByRole('button', { name: 'בראשית' })).first()).toBeVisible({ timeout: 30000 });
-    if (await picker.getByRole('button', { name: 'בראשית' }).isVisible().catch(() => false) && !await nums.isVisible().catch(() => false)) {
-      await picker.getByRole('button', { name: 'בראשית' }).click({ timeout: 30000 });
-      await picker.getByLabel('Perek 1', { exact: true }).click();
-    }
-    await nums.getByLabel('Posuk ' + posuk, { exact: true }).click({ timeout: 30000 });
-    await expect(meanings.getByRole('button', { name: /Match the meanings/ })).toBeEnabled({ timeout: 30000 });
-  };
+  const W = tilesWindow(t), { dialog } = W;
+  const pick = async (posuk: number) => { await W.open(); await W.perek(1); await W.tap(posuk); await W.activity('meaning'); };
   const tilesOn = (p: Page, n: number) => expect.poll(async () => (await acts(p)).filter(x => x !== 'none').length, { timeout: 45000 }).toBe(n);
-  const sendOne = async (posuk: number) => { await pick(posuk); await meanings.getByRole('button', { name: /Match the meanings/ }).click(); await expect(dialog).toBeHidden({ timeout: 30000 }); for (const p of [A, B]) await tilesOn(p, 1); };
+  const sendOne = async (posuk: number) => { await pick(posuk); await W.to('students'); await W.next.click(); await expect(dialog).toBeHidden({ timeout: 30000 }); for (const p of [A, B]) await tilesOn(p, 1); };
   const sendList = async () => {
-    await pick(1); await meanings.getByRole('button', { name: /Add to list/ }).click();
-    await pick(5); await meanings.getByRole('button', { name: /Match the meanings/ }).click();
-    await picker.getByRole('button', { name: /Send to every student/ }).click(); await expect(dialog).toBeHidden({ timeout: 30000 });
+    for (const n of [1, 5]) { await pick(n); await W.to('list'); await W.next.click(); }
+    await W.list(); await W.next.click(); await expect(dialog).toBeHidden({ timeout: 30000 });
     for (const p of [A, B]) await tilesOn(p, 2);
   };
   const blank = async () => { await t.getByRole('button', { name: /Blank boards/ }).click(); for (const p of [A, B]) await tilesOn(p, 0); };

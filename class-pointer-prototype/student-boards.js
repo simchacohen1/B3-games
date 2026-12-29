@@ -1725,7 +1725,7 @@
     const own=el('div','boards-tiles-own');own.append(field('Number of word boxes',boxes),field('Box names',labels),field('Instructions',instruction));
     paste.append(field('Hebrew words',text),modeRow,own,note,row);
     const head=el('div','boards-tiles-head'),x=button('✕','Close without sending',()=>cancel.click(),'boards-tiles-close');
-    const art=window.ClassPointerSourcePicker?.icon;if(art)head.append(art('tiles'));
+    const art=window.ClassPointerSourcePicker?.icon;if(art){const from=el('span','ht-from');from.append(el('b',null,'SOLS Tools'),' / Whiteboard');head.append(from,art('tiles'))}
     head.append(el('h3',null,'Hebrew Tiles'));
     if(!Posuk){head.append(x);panel.classList.add('pasting');panel.append(head,paste)}
     else{
@@ -1739,12 +1739,12 @@
       };
       const tryIt=list=>openDemo(list.map(made=>({made}))),live=list=>workOnMine(list.map(made=>localPage({made},null)),list.map(made=>made.answers));
       const show=name=>{
-        const typing=name==='paste';pick.hidden=typing;paste.hidden=!typing;slot.hidden=typing;panel.classList.toggle('pasting',typing);
+        const typing=name==='paste';pick.hidden=typing;paste.hidden=!typing;slot.style.visibility=typing?'hidden':'';panel.classList.toggle('pasting',typing);
         if(typing)text.focus();else void picker?.show(name);
       };
       const picker=window.ClassPointerSourcePicker?.mount({root:pick,head:slot,panel,el,button,parts:loadPosukParts,chooser:activityChooser(sent,{quiet:true,add:list=>picker.add(list),demo:tryIt,live}),demo:openDemo,style:openStyle,styledMade,toTeacher:wordsToTeacher,toStudents:wordsToStudents,studentsReady,paste:()=>show('paste')})||null;
       head.append(slot,x);
-      if(picker){const back=el('div','boards-modes');back.append(button('◀ Pick pesukim','Choose from a list, nothing to type',()=>show('pasuk')));paste.prepend(back)}
+      if(picker){const back=el('div');back.append(button('◀ Pick pesukim','Choose from a list, nothing to type',()=>show('pasuk')));paste.prepend(back)}
       const ownChooser=activityChooser(sent,{ready:studentsReady,demo:tryIt,live}),ownWords=()=>{
         if(!parts.checked){ownChooser.use(text.value.replace(/\|/g,''));return}
         const r=build();ownChooser.use('',r.error?[]:r.activity.tiles.map(t=>t.text));
@@ -1815,11 +1815,15 @@
       line.append(...extra);card.append(go,line);
       cards.append(card);return{kind,name,go,small,check,extra};
     });
+    // The three-step window shows the very boards that will be sent, so they are made once and kept until something about them changes.
+    const made1={};
+    const kept=kind=>{const rows=rowsOf(kind),key=JSON.stringify([rows.map(r=>[r.word,r.label,r.p]),about,together,look||null]);if(made1[kind]?.key!==key)made1[kind]={key,got:plan(kind,rows)};return made1[kind].got};
     function finish(kind,rows,to){
-      const got=plan(kind,rows);
+      const got=more.quiet?kept(kind):plan(kind,rows);
       if(got.error){note.textContent=got.error;return Promise.resolve(got.error)}
       const name=kinds.find(k=>k.kind===kind).name;
-      const done=(to||(listing?more.add:send))(got.boards.map(({passages:ps,piece,...made})=>{
+      const done=(to||(listing?more.add:send))(got.boards.map(({passages:ps,piece,...one})=>{
+        const made={...one,activity:{...one.activity}};
         // The place in the sefer goes on the board too, so a list of boards is easy to follow.
         const title=titleOf(ps)+(piece?' ('+piece[0]+'/'+piece[1]+')':'');
         if(title)made.activity.instruction=(title+' · '+made.activity.instruction).slice(0,Tiles.LIMITS.instruction);
@@ -1870,9 +1874,9 @@
     return{root,setStyle(style){look=style;refresh()},onReady(fn){told=fn},
       // For the three-step window: how many words and boards, Check words, and handing the boards on (where: 'send', 'live', 'demo' or 'add').
       info(kind){
-        if(!find)return{waiting:true,ok:false,boards:0,left:'',text:failed?'Could not load our words':'Loading…'};
-        const rows=rowsOf(kind),known=rows.filter(r=>r.label.trim()).length,got=known>1?plan(kind,rows):null,n=got&&!got.error?got.boards.length:0;
-        return{waiting:false,ok:n>0,boards:n,left:n?skippedText(got.skipped):got?.error||'',text:known+' of '+rows.length+' words'+(n>1?' · '+n+' boards':n?'':' · fill in more with Check words')};
+        if(!find)return{waiting:true,ok:false,boards:0,list:[],left:'',text:failed?'Could not load our words':'Loading…'};
+        const rows=rowsOf(kind),known=rows.filter(r=>r.label.trim()).length,got=known>1?kept(kind):null,n=got&&!got.error?got.boards.length:0;
+        return{waiting:false,ok:n>0,boards:n,list:n?got.boards.map(b=>look?{...b,...styledMade(b,look)}:b):[],left:n?skippedText(got.skipped):got?.error||'',text:known+' of '+rows.length+' words'+(n>1?' · '+n+' boards':n?'':'')};
       },
       check:edit,keepWords(){if(editing)fixed[editing.kind]=editing.typed().map(r=>r.label)},
       run:(kind,where)=>finish(kind,rowsOf(kind),where==='send'?send:more[where]),

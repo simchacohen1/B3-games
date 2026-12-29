@@ -31,6 +31,8 @@
     meaning:'<rect x="1" y="11" width="15" height="18" rx="3"/><rect x="24" y="11" width="15" height="18" rx="3"/><path d="M16 20h8M5 17h7M5 23h5M28 17h7M28 23h5"/>',
     mine:'<rect x="4" y="6" width="32" height="22" rx="3"/><path d="M20 28v7M12 35h16"/>',
     students:'<circle cx="14" cy="14" r="5"/><circle cx="27" cy="14" r="5"/><path d="M4 32c0-6 4-9 10-9s10 3 10 9M27 23c6 0 9 3 9 9"/>',
+    book:'<path d="M20 10c-4-4-10-4-16-3v24c6-1 12-1 16 3 4-4 10-4 16-3V7c-6-1-12-1-16 3zM20 10v24"/>',
+    eye:'<path d="M3 20c5-8 11-11 17-11s12 3 17 11c-5 8-11 11-17 11S8 28 3 20z"/><circle cx="20" cy="20" r="5"/>',
     list:'<path d="M20 5l16 9-16 9-16-9zM4 21l16 9 16-9M4 28l16 9 16-9"/>'
   };
   function icon(name){
@@ -43,7 +45,8 @@
   // The Board List stays while this page is open, also when the window is closed. It is only on the teacher's page.
   const shelf=[];
 
-  // Three screens, one after the other: pesukim → activity → where it goes. Nothing is made or sent before the last button.
+  // Three steps: pesukim → activity → where it goes. The choices are on the left; on the right is always what they make: the whole
+  // pesukim, and the very tiles that will be sent. Nothing is sent before the last button.
   // o: {root, el, button, parts() -> the pesukim, chooser (activityChooser), toTeacher(make), toStudents(make), demo(boards), studentsReady(),
   //     paste() opens Paste or type, head: where the Board List button goes, panel: the window}
   // style(options) opens the 🎨 Style view, styledMade(made,style) gives an activity a look.
@@ -51,12 +54,13 @@
   function mount(o){
     const {el,button}=o,say=text=>{note.textContent=text||''};
     const st={kind:'pasuk',book:null,perek:0,nums:[],texts:{},total:0,ranging:false,from:0,part:null,partFrom:-1,together:true,list:shelf,style:{},
-      view:'pesukim',level:'books',act:'text',dest:'mine'};
+      view:'pesukim',level:'books',act:'text',dest:'mine',board:0};
     let hebNum=String,turn=0,sending=false;
-    const track=el('ol','ht-steps'),head=el('div','ht-title'),body=el('div','ht-body'),note=el('p','boards-tiles-note ht-note'),foot=el('div','ht-foot');
+    const track=el('ol','ht-steps'),main=el('div','ht-main'),body=el('section','ht-left'),side=el('section','ht-right'),sum=el('div','ht-sum'),note=el('p','boards-tiles-note ht-note'),foot=el('div','ht-foot');
+    const actions=el('div','ht-actions');sum.setAttribute('role','status');foot.append(sum,note,actions);
     const shelfBtn=button('','Open the boards you prepared',()=>go('list'),'ht-shelf');
     track.setAttribute('aria-label','Steps');note.setAttribute('role','status');
-    o.root.append(track,head,body,note,foot);o.head.append(shelfBtn);
+    side.setAttribute('aria-label','Live preview');main.append(body,side);o.root.append(track,main,foot);o.head.append(shelfBtn);
     const remember=()=>{try{localStorage.setItem(STORE,JSON.stringify({kind:st.kind,book:st.book?.id||'',perek:st.perek}))}catch(_){}};
     const recall=()=>{try{return JSON.parse(localStorage.getItem(STORE)||'{}')||{}}catch(_){return{}}};
     const pick=()=>({kind:st.kind,book:st.book.id,bookHebrew:st.book.hebrew,perek:st.perek,nums:st.nums,texts:st.texts,part:st.nums.length===1?st.part:null});
@@ -86,22 +90,24 @@
     // ---------- The frame: steps on top, one heading, one large button ----------
     const at=()=>({pesukim:0,activity:1,words:1,destination:2})[st.view];
     const ready=()=>st.act==='text'?st.nums.length>0:st.nums.length>0&&o.chooser.info(st.act).ok;
-    function go(view){st.view=view;say('');draw();head.querySelector('h2')?.focus()}
+    function go(view){st.view=view;say('');draw();body.querySelector('h2')?.focus()}
     function drawFrame(){
       const now=at();track.hidden=now===undefined;track.replaceChildren();
       STEPS.forEach((label,i)=>{
         const name=i===0&&st.kind==='mishnah'?'Mishnayos':label,li=el('li',i<now?'done':i===now?'now':''),b=button('','',()=>go(['pesukim','activity','destination'][i]));
-        b.append(el('b',null,String(i+1)),el('span',null,name));b.setAttribute('aria-label','Step '+(i+1)+': '+name);
+        b.append(el('b',null,i<now?'✓':String(i+1)),el('span',null,(i+1)+'. '+name));b.setAttribute('aria-label',(i+1)+'. '+name+(i<now?' (done)':''));
         b.disabled=i>=now;if(i===now)b.setAttribute('aria-current','step');li.append(b);track.append(li);
       });
-      o.panel.classList.toggle('broad',st.view==='pesukim'&&st.level==='books'&&st.kind==='mishnah'||st.view==='words');
+      // Nothing to preview yet while all the masechtos are shown, or on the Board List: the choices get the whole width.
+      const solo=st.view==='list'||st.view==='pesukim'&&st.level==='books'&&st.kind==='mishnah';main.classList.toggle('solo',solo);side.hidden=solo;
       const n=st.list.length;shelfBtn.hidden=!n||st.view==='list';shelfBtn.textContent='Board List · '+n;
+      sum.replaceChildren();if(st.view!=='list'&&st.nums.length)sum.append(icon('tiles'),el('strong',null,counted()+(now>0?' • '+ACTS[st.act]:' selected')));
     }
-    function title(text,...more){const h=el('h2',null,text);h.tabIndex=-1;head.replaceChildren(h,...more)}
+    function heading(text,art,...more){const row=el('div','ht-title'),h=el('h2',null,text);h.tabIndex=-1;if(art)row.append(icon(art));row.append(h,...more);return row}
     function footer(next,act,back,off){
-      foot.replaceChildren();
-      if(back)foot.append(button(back[0],'',back[1],'ht-back'));
-      const b=button(next,'',act,'ht-next');b.disabled=!!off;foot.append(b);
+      actions.replaceChildren();
+      if(back)actions.append(button('← '+back[0],'',back[1],'ht-back'));
+      const b=button(next,'',act,'ht-next');b.disabled=!!off;actions.append(b);
     }
     // One of several choices, as a large card. A real radio button, so the arrow keys work.
     function choice(group,value,{art,name,sub,picked,pick:chosen}){
@@ -135,13 +141,12 @@
     }
     const placeName=()=>!st.book?(st.kind==='mishnah'?'Choose a masechta':'Choose a sefer'):st.book.hebrew+(st.perek?' • פרק '+hebNum(st.perek):'');
     function drawPesukim(){
-      title(st.kind==='mishnah'?'Choose mishnayos':'Choose pesukim',sourceTabs());
-      const field=button('','Change the sefer or the perek',()=>{st.level=st.level==='nums'?'perakim':'nums';draw()},'ht-field'),name=el('bdi',null,placeName()),box=el('div','ht-pick');
+      const field=button('','Change the sefer or the perek',()=>{st.level=st.level==='nums'?'perakim':'nums';draw()},'ht-field'),name=el('bdi',null,placeName()),box=el('div','ht-pick'),bar=el('div','ht-picks');
       field.append(name,el('span','ht-arrow',''));field.setAttribute('aria-expanded',String(st.level!=='nums'));field.disabled=!st.book||!st.perek;
-      const sum=el('div','ht-sum');body.replaceChildren(field,box,sum);
-      const next=()=>footer('Next',()=>go('activity'),null,!st.nums.length);
-      sum.hidden=st.level!=='nums';next();
-      if(st.level==='books')void drawBooks(box);else if(st.level==='perakim')drawPerakim(box);else void drawNums(box,sum,next);
+      body.replaceChildren(heading(st.kind==='mishnah'?'Choose mishnayos':'Choose pesukim','book',sourceTabs()),field,box,bar);
+      const next=()=>{drawFrame();drawSide();footer('Next: Activity →',()=>go('activity'),null,!st.nums.length)};
+      bar.hidden=st.level!=='nums';next();
+      if(st.level==='books')void drawBooks(box);else if(st.level==='perakim')drawPerakim(box);else void drawNums(box,bar,next);
     }
     async function drawBooks(box){
       const mine=++turn,use=book=>{st.book=book;st.perek=0;st.texts={};st.total=0;clearPick();st.level='perakim';draw()};
@@ -168,7 +173,7 @@
         b.setAttribute('aria-label','Perek '+(i+1));b.setAttribute('aria-pressed',String(st.perek===i+1));return b;
       })));
     }
-    async function drawNums(box,sum,next){
+    async function drawNums(box,bar,next){
       const mine=++turn,book=st.book,perek=st.perek;
       if(!st.total){
         const texts=await load(box,async()=>{
@@ -178,8 +183,8 @@
           return sefer.perakim.find(p=>p.perek===perek).mishnayos.map(m=>m.text);
         },mine);
         if(!texts||mine!==turn)return;
-        texts.forEach((t,i)=>{st.texts[i+1]=t});st.total=texts.length;remember();
-        body.querySelector('.ht-field bdi').textContent=placeName();
+        texts.forEach((t,i)=>{st.texts[i+1]=t});st.total=texts.length;remember();body.querySelector('.ht-field bdi').textContent=placeName();
+        
       }
       const name=st.kind==='mishnah'?'Mishnah':'Posuk',hebrew=st.kind==='mishnah'?'משנה ':'פסוק ';
       box.replaceChildren(grid('nums',name,Array.from({length:st.total},(_,i)=>{
@@ -195,10 +200,10 @@
       function mark(){
         for(const b of box.querySelectorAll('[data-n]')){const n=Number(b.dataset.n);b.setAttribute('aria-pressed',String(st.nums.includes(n)));b.classList.toggle('range-start',st.ranging&&st.from===n)}
         const n=st.nums.length,count=el('strong','boards-src-count',st.ranging?(st.from?'Now tap the last one':'Tap the first one'):n?counted()+' selected':'Tap the '+many()+' you want');count.setAttribute('role','status');
-        const range=button('Pick a range','Tap the first and the last, and everything between is picked',()=>{st.ranging=!st.ranging;st.from=0;mark();sum.querySelector('button')?.focus()},'ht-small');range.setAttribute('aria-pressed',String(st.ranging));
+        const range=button('Pick a range','Tap the first and the last, and everything between is picked',()=>{st.ranging=!st.ranging;st.from=0;mark();bar.querySelector('button')?.focus()},'ht-small');range.setAttribute('aria-pressed',String(st.ranging));
         const all=button('All','Pick the whole perek',()=>{clearPick();st.nums=Array.from({length:st.total},(_,i)=>i+1);mark()},'ht-small');
         const clear=button('Clear','Take away everything that is picked',()=>{clearPick();mark()},'ht-small');clear.disabled=!n;
-        sum.replaceChildren(icon('list'),count,range,all,clear);next();
+        bar.replaceChildren(count,range,all,clear);next();
       }
       mark();
     }
@@ -211,62 +216,128 @@
       const from=pick(),list=S.passagesOf(from,hebNum),nums=list.map(p=>p.place.pasuk);
       o.chooser.usePassages(list,{together:st.together,title:ps=>S.refOf(from,hebNum,ps.map(p=>nums[p])),name:ps=>'פסוק '+ps.map(p=>hebNum(nums[p])).join(', ')});
     }
+    // The boards that would be made now, in order: [{label, passages:[{mark,text,part}], activity}] (activity: null for Show Text).
+    function boardsNow(){
+      const nums=st.nums,name=list=>(list.length===1?(st.kind==='mishnah'?'Mishnah ':'Pasuk '):(st.kind==='mishnah'?'Mishnayos ':'Pesukim '))+S.runs(list).map(([a,b])=>hebNum(a)+(b>a?'–'+hebNum(b):'')).join(', ');
+      const words=list=>list.map(n=>({mark:list.length>1?hebNum(n):'',text:st.texts[n],part:nums.length===1?st.part:null}));
+      if(at()&&st.act!=='text'){
+        const got=o.chooser.info(st.act);
+        if(got.list.length)return got.list.map(b=>({label:name(b.passages.map(p=>nums[p]))+(b.piece?' ('+b.piece[0]+'/'+b.piece[1]+')':''),passages:b.activity.source||words(b.passages.map(p=>nums[p])),activity:b.activity}));
+      }
+      return(at()&&!st.together&&nums.length>1?nums.map(n=>[n]):[nums]).map(list=>({label:name(list),passages:words(list),activity:null}));
+    }
     function drawActivity(){
       if(!st.nums.length){go('pesukim');return}
-      title('Choose activity');tell();
-      if(st.kind!=='pasuk')st.act='text';
-      const card=(act,sub)=>choice('activity',act,{art:act,name:ACTS[act],sub,picked:st.act===act,pick:()=>{st.act=act}});
-      const cards=[card('text','The words, to read and mark')];
-      if(st.kind==='pasuk')for(const act of ['meaning','shoresh'])cards.push(card(act,o.chooser.info(act).text));
-      const tools=el('div','ht-tools');
+      tell();if(st.kind!=='pasuk')st.act='text';
+      const field=button('','Change the sefer or the perek',()=>{st.level='perakim';go('pesukim')},'ht-field');field.append(el('bdi',null,placeName()),el('span','ht-arrow',''));
+      const picks=el('div','ht-chips'),most=6;picks.setAttribute('role','group');picks.setAttribute('aria-label','Selected '+many());
+      for(const n of st.nums.slice(0,st.nums.length>most+1?most:st.nums.length)){
+        const x=button('','Take this one off',()=>{st.nums=st.nums.filter(k=>k!==n);st.part=null;st.partFrom=-1;st.board=0;if(st.nums.length)draw();else go('pesukim')},'ht-chip');
+        x.append(el('bdi',null,hebNum(n)),el('span',null,'✕'));x.setAttribute('aria-label','Take off '+hebNum(n));picks.append(x);
+      }
+      if(st.nums.length>most+1)picks.append(el('span','ht-more','+'+(st.nums.length-most)+' more'));
+      picks.append(button('✎ Edit selection','Back to the '+many(),()=>{st.level='nums';go('pesukim')},'ht-small'));
+      const card=(act,sub)=>choice('activity',act,{art:act,name:ACTS[act],sub,picked:st.act===act,pick:()=>{st.act=act;st.board=0}});
+      const cards=[card('text','Display the selected '+many()+' as text on the board.')];
+      if(st.kind==='pasuk')cards.push(card('meaning','Students match Hebrew words to their English meaning.'),card('shoresh','Identify the shoresh (root) of the words.'));
+      const tools=el('div','ht-tools'),styled=Object.keys(st.style).length>0;
       if(st.nums.length>1){
         const how=el('select');how.setAttribute('aria-label','How many boards');
         for(const [value,label] of [['together','All on one board'],['each','One board per '+one()]]){const x=el('option',null,label);x.value=value;how.append(x)}
-        how.value=st.together?'together':'each';how.addEventListener('change',()=>{st.together=how.value==='together';draw();body.querySelector('select')?.focus()});tools.append(how);
+        how.value=st.together?'together':'each';how.addEventListener('change',()=>{st.together=how.value==='together';st.board=0;draw();body.querySelector('select')?.focus()});tools.append(how);
       }
-      const info=st.act==='text'?null:o.chooser.info(st.act);
-      if(info){const b=button('✎ Check words','See every word first, fill in what is missing or change it',()=>{o.chooser.check(st.act);go('words')},'ht-small');b.disabled=info.waiting;tools.append(b)}
-      if(info?.ok)tools.append(button('👁 Try it','Do it yourself first, on your own practice board. No student sees it',()=>void run('demo'),'ht-small'));
-      body.replaceChildren(radios('Activity',cards),...(tools.childNodes.length?[tools]:[]),preview());
-      if(info?.left)say(info.left);
-      footer('Next',()=>go('destination'),['Back',()=>go('pesukim')],!ready());
+      tools.append(button('🎨 Style'+(styled?' ✓':''),'Font, size, color and place of the words, before you send them',styleNow,'ht-small boards-style-open'+(styled?' changed':'')));
+      const top=el('div','ht-title small'),h=el('h3',null,'Selected '+many());top.append(icon('book'),h);
+      body.replaceChildren(top,field,picks,el('hr'),heading('Choose activity','list'),radios('Activity',cards),tools);drawSide();
+      const info=st.act==='text'?null:o.chooser.info(st.act);if(info?.left)say(info.left);
+      footer('Next: Destination →',()=>go('destination'),['Back',()=>go('pesukim')],!ready());
     }
-    // The real words, whole. With one pasuk they are buttons: tap the first and the last word to use only a phrase.
-    function preview(){
-      const box=el('section','ht-preview'),bar=el('div','ht-preview-bar'),n=st.nums.length,text=el('div','boards-src-text');
-      const styled=Object.keys(st.style).length>0,name=el('span',null,'Preview '),where=el('bdi',null,S.refOf(pick(),hebNum,st.nums));name.append(where);box.setAttribute('aria-label','Preview');
-      bar.append(name);text.lang='he';text.dir='rtl';text.setAttribute('role','group');text.setAttribute('aria-label','The words');
-      if(n===1){
-        const list=S.words(st.texts[st.nums[0]]),ends=st.part?[Math.min(...st.part),Math.max(...st.part)]:[0,list.length-1];
+
+    // ---------- The live preview: the whole pesukim, and under them the very tiles of the board ----------
+    let shownNow=null;
+    function drawSide(){
+      if(side.hidden)return;
+      if(!st.nums.length){shownNow=null;side.replaceChildren(top(),el('p','ht-empty',st.kind==='mishnah'?'The mishnayos you pick show here.':'The pesukim you pick show here.'));return}
+      const boards=boardsNow();st.board=Math.min(st.board,boards.length-1);const b=boards[st.board],parts=[top()];
+      if(boards.length>1){
+        const tabs=el('div','ht-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Boards');
+        boards.forEach((x,i)=>{const t=button('','See this board',()=>{st.board=i;drawSide();side.querySelectorAll('.ht-tabs button')[i]?.focus()});t.append(el('bdi',null,x.label));t.setAttribute('aria-pressed',String(i===st.board));tabs.append(t)});parts.push(tabs);
+      }
+      const text=words(b);parts.push(text);
+      if(at()&&st.act!=='text')parts.push(...tiles(b));
+      side.replaceChildren(...parts);shownNow={text,grid:side.querySelector('.ht-tiles')};fitSide();
+    }
+    const top=()=>{const row=el('div','ht-title'),h=el('h3',null,'Live preview'),n=st.nums.length;row.append(icon('eye'),h);if(n)row.append(el('bdi','ht-where',S.refOf(pick(),hebNum,st.nums)));return row};
+    // With one pasuk the words are buttons: tap the first and the last word to use only a phrase.
+    function words(b){
+      const text=el('div','boards-src-text'),look=at()&&st.act==='text'?st.style:{};text.lang='he';text.dir='rtl';text.tabIndex=0;text.setAttribute('role','group');text.setAttribute('aria-label','The words');dress(text,look);
+      if(st.nums.length===1&&st.view!=='destination'){
+        const list=S.words(st.texts[st.nums[0]]),ends=st.part?[Math.min(...st.part),Math.max(...st.part)]:[0,list.length-1];text.tabIndex=-1;
         list.forEach((w,i)=>{
-          const b=button(w,'Tap the first and the last word of a phrase to use only that part',()=>{
+          const x=button(w,'Tap the first and the last word of a phrase to use only that part',()=>{
             if(st.partFrom<0){st.partFrom=i;st.part=[i,i]}else{st.part=[st.partFrom,i];st.partFrom=-1}
-            draw();body.querySelectorAll('.boards-src-word')[i]?.focus();
+            st.board=0;draw();side.querySelectorAll('.boards-src-word')[i]?.focus();
           },'boards-src-word');
-          b.setAttribute('aria-pressed',String(i>=ends[0]&&i<=ends[1]));text.append(b);
+          x.setAttribute('aria-pressed',String(i>=ends[0]&&i<=ends[1]));text.append(x,w.endsWith('\u05be')?'':' ');
         });
-        if(st.part)bar.append(button('Whole '+one(),'Use every word again',()=>{st.part=null;st.partFrom=-1;draw()},'ht-small'));
-      }else for(const k of st.nums){const line=el('p');line.append(el('b',null,hebNum(k)+' '),st.texts[k]);text.append(line)}
-      bar.append(button('🎨 Style'+(styled?' ✓':''),'Font, size, color and place of the words, before you send them',styleNow,'ht-small boards-style-open'+(styled?' changed':'')));
-      box.append(bar,text);
-      if(n===1)box.append(el('p','ht-hint',st.partFrom>=0?'Now tap the last word of the phrase.':'For only a phrase, tap its first word and then its last word.'));
-      return box;
+        const box=el('div','ht-phrase'),row=el('div','ht-hint',st.partFrom>=0?'Now tap the last word of the phrase.':'For only a phrase, tap its first word and then its last word.');
+        if(st.part)row.append(button('Whole '+one(),'Use every word again',()=>{st.part=null;st.partFrom=-1;st.board=0;draw()},'ht-small'));
+        box.append(text,row);return box;
+      }
+      for(const p of b.passages){
+        const line=el('p');if(p.mark)line.append(el('b',null,p.mark+' '));
+        if(!p.part)line.append(p.text);
+        else{const [from,to]=[Math.min(...p.part),Math.max(...p.part)],list=S.words(p.text);list.forEach((w,i)=>{const x=el(i>=from&&i<=to?'mark':'span',null,w);line.append(x,w.endsWith('\u05be')?'':' ')})}
+        text.append(line);
+      }
+      return text;
     }
+    function dress(node,look){
+      const stack=look?.font&&window.ClassPointerCore?.fontStack?.(look.font);if(stack)node.style.fontFamily=stack;
+      if(look?.color)node.style.color=look.color;if(look?.bold)node.style.fontWeight='700';
+    }
+    function tiles(b){
+      const info=o.chooser.info(st.act),row=el('div','ht-title ht-tiles-top'),check=button('✎ Check words','See every word, fill in what is missing, change it or leave it out',()=>{o.chooser.check(st.act);go('words')},'ht-small');
+      check.disabled=!!info.waiting;row.append(icon('tiles'),el('h3',null,'Tiles in this activity'),el('span','ht-count',info.text.replace(/ · \d+ boards$/,'')));
+      if(st.view==='activity'){row.append(check);if(info.ok)row.append(button('👁 Try it','Do it yourself first, on your own practice board. No student sees it',()=>void run('demo'),'ht-small'))}
+      row.append(el('span','ht-only','Preview only'));
+      const grid=el('div','ht-tiles');grid.setAttribute('role','group');grid.setAttribute('aria-label','Tiles in this activity');grid.tabIndex=0;
+      if(!b.activity){grid.append(el('p','ht-empty',info.waiting?info.text:'At least two words are needed. Fill in more with Check words, or pick another '+one()+'.'));return[row,grid]}
+      const n=b.activity.tiles.length;grid.dataset.cols=n<=4?4:n<=10?5:n<=12?6:7;
+      const heb=el('ul','ht-row he'),eng=el('ul','ht-row '+st.act);heb.setAttribute('aria-label','Words');eng.setAttribute('aria-label','Boxes');
+      for(const t of b.activity.tiles){const x=el('li',null,t.text);x.lang='he';x.dir='rtl';dress(x,b.activity.style);heb.append(x)}
+      for(const t of b.activity.boxes){const x=el('li',null,t.label);x.dir='auto';eng.append(x)}
+      grid.append(heb,eng);return[row,grid];
+    }
+    // As large as there is room for: the whole text and all the tiles are seen together. Only when even small letters do not fit does a box scroll.
+    function fitSide(){
+      if(!shownNow?.text.isConnected)return;
+      const {text,grid}=shownNow,inner=text.classList.contains('boards-src-text')?text:text.firstChild,fits=node=>!node||node.scrollHeight<=node.clientHeight+1&&node.scrollWidth<=node.clientWidth+1;
+      // Beside tiles the text has up to half of the room, and both get smaller together.
+      side.classList.toggle('both',!!grid);const n=Number(grid?.dataset.cols);
+      for(const [size,more] of [[40,0],[36,0],[33,0],[30,0],[28,0],[26,0],[24,0],[24,1],[22,1],[22,2],[20,2],[20,3]]){
+        inner.style.fontSize=size+'px';grid?.style.setProperty('--letters',size+'px');grid?.style.setProperty('--cols',n+more);
+        if(fits(inner)&&fits(grid))break;
+      }
+    }
+    new ResizeObserver(()=>fitSide()).observe(side);document.fonts?.ready?.then(fitSide);
     function drawWords(){
-      title('Check words');body.replaceChildren(o.chooser.root);
-      footer('Use these words',()=>{o.chooser.keepWords();go('activity')},['Back',()=>go('activity')]);
+      const row=el('div','ht-title'),h=el('h3',null,'Check words');row.append(icon(st.act),h,el('bdi','ht-where',S.refOf(pick(),hebNum,st.nums)));
+      shownNow=null;side.replaceChildren(row,o.chooser.root);for(const x of body.querySelectorAll('button,select,input'))x.disabled=true;
+      footer('Use these words',()=>{o.chooser.keepWords();st.board=0;go('activity')},['Back',()=>go('activity')]);
     }
 
     // ---------- 3. Where should it go? ----------
     function drawDestination(){
       if(!ready()){go('activity');return}
-      title('Where should it go?');
       const open=o.studentsReady(),card=(dest,name,sub)=>choice('where',dest,{art:dest,name,sub,picked:st.dest===dest,pick:()=>{st.dest=dest}});
-      const info=st.act==='text'?null:o.chooser.info(st.act),n=info?info.boards:current().length,sum=el('div','ht-sum');
-      sum.append(icon(st.act),el('strong',null,counted()+' • '+ACTS[st.act]+(n>1?' • '+n+' boards':'')));
-      const hint=el('p','ht-hint',{mine:open?'The student whiteboards close while you use yours. Students see yours only when you press Show to students.':'Only you see it, until you press Show to students.',
-        students:open?'Every student gets a fresh copy now.':'Asks you first. Then a whiteboard opens on every student’s screen.',list:'Nothing opens now. The list stays until you close or reload this page.'}[st.dest]);
-      body.replaceChildren(radios('Where should it go?',[card('mine','My Whiteboard','Private teacher demonstration'),card('students','Student Whiteboards','One copy for each boy'),card('list','Add to Board List','Prepare for later')]),hint,sum);
+      const n=boardsNow().length;
+      body.replaceChildren(heading('Where should it go?','mine'),radios('Where should it go?',[
+        card('mine','My Whiteboard',open?'Private teacher demonstration. The student whiteboards close while you use yours.':'Private teacher demonstration. Students see it only when you press Show to students.'),
+        card('students','Student Whiteboards',open?'One copy for each boy, sent now.':'One copy for each boy. It asks you first, then opens a whiteboard on every student’s screen.'),
+        card('list','Add to Board List','Prepare for later. Nothing opens now; the list stays until you close or reload this page.')]));
+      if(n>1)sum.lastChild.textContent+=' • '+n+' boards';
+      drawSide();
       footer({mine:'Open My Whiteboard',students:'Send to Students'+(open?'':'…'),list:'Add to Board List'}[st.dest],finish,['Back',()=>go('activity')]);
     }
     async function finish(){
@@ -284,14 +355,13 @@
     // On the Board List every board is one of its own.
     function add(list){
       if(st.list.length+list.length>20){say('That is more than 20 boards. Send the ones on your list first.');return}
-      st.list.push(...list);clearPick();go('pesukim');say('Added to your Board List. Pick the next one, or open the list.');
+      st.list.push(...list);clearPick();st.board=0;st.level='nums';go('pesukim');say('Added to your Board List. Pick the next one, or open the list.');
     }
     const addActivity=list=>add(list.map(made=>({title:(ACTS[st.act]||made.name)+' · '+made.title,made})));
 
     // ---------- The Board List ----------
     function drawList(){
       if(!st.list.length){go('pesukim');return}
-      title('Board List');
       const rows=el('ol','ht-list');rows.setAttribute('aria-label','Boards, in this order');
       st.list.forEach((b,i)=>{
         const chip=el('li','boards-src-chip'),name=el('bdi',null,(i+1)+'. '+b.title);
@@ -305,7 +375,7 @@
       row.append(acts?button('👁 Try these boards','Do them yourself first, on your own practice board. No student sees it',()=>void send(async make=>{const got=make(16/9);if(!got)return'That is too much for one list. Take a board off.';o.demo(got.pages.map(p=>p.made?{made:p.made}:{marks:marksOf(p)}));return''},st.list),'ht-small')
         :button('On my whiteboard','Add them to your own whiteboard as new pages. Nothing already there changes, and students see it only when you show it',()=>void send(o.toTeacher,st.list,true),'ht-small'),
         button('Clear the list','Take every board off the list',()=>{st.list.length=0;draw()},'ht-small'));
-      body.replaceChildren(rows,row);
+      body.replaceChildren(heading('Board List','list'),rows,row);
       footer('Send to Students'+(open?'':'…'),()=>void send(o.toStudents,st.list,true),['Add more',()=>go('pesukim')]);
     }
     // used: the list is empty again after its boards were sent.
