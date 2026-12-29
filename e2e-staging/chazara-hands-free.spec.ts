@@ -243,8 +243,15 @@ test('next session starts right after it (also after a reload); Pause stops the 
   await boyPage.locator('#finishBtn').click();
   await expect(boyPage.locator('#after')).toBeVisible({ timeout: 30000 });
   await expect(boyPage.locator('#finishCard')).toBeVisible();
+  const paidBeforeSkip = await payments();
+  expect(Object.keys(paidBeforeSkip).some(id => id.includes('_' + handsFreeSessionId + '_')), 'the first session\'s 3 points are there before Skip').toBeTruthy();
   await boyPage.locator('#finishSkip').click();
   await expect(boyPage.locator('#finishSavedText')).toContainText('Skipped. Your place stays at');
+  await boyPage.waitForTimeout(3000);
+  const amounts = (p: Record<string, any>) => Object.fromEntries(Object.entries(p).map(([id, r]) => [id, r && r.amount]));
+  const paidAfterSkip = amounts(await payments());
+  for (const [id, amt] of Object.entries(amounts(paidBeforeSkip))) expect(paidAfterSkip[id], `Skip keeps payment ${id} and its amount`).toBe(amt);
+  test.info().annotations.push({ type: 'skip keeps points', description: `${Object.keys(paidBeforeSkip).length} payment(s) before Skip, all still there with the same amount after` });
   await shot(boyPage, 'boy-skip-place-stays');
   const c = await readCycle(boyPage);
   expect([c.next, c.round, total(c)]).toEqual([K(4), 1, 0]);
