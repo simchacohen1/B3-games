@@ -88,7 +88,8 @@ test('accepted homework: one clear Done, no redundant part Mark done, real pages
     // ---- boy 1 sends 5 of the 7 pages ----
     await signInStudent(s, { name: boy1.name, passcode: boy1.passcode, classId }, HW_SITE);
     const card = (aid: string) => s.locator('[data-assignment-card="' + aid + '"]');
-    const openBoy = async (aid: string) => { await s.goto(HW_SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
+    const openBoy = async (aid: string, finished = false) => { await s.goto(HW_SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
+      if (finished) await s.getByRole('button', { name: /Finished/ }).click({ timeout: 45000 }); // done homework sits under Finished
       await expect(card(aid)).toBeVisible({ timeout: 45000 }); const d = card(aid); if ((await d.getAttribute('open')) === null) await d.locator('summary').first().click(); };
     await openBoy(one);
     const box = card(one).locator('[data-workbook-box]');
@@ -126,7 +127,7 @@ test('accepted homework: one clear Done, no redundant part Mark done, real pages
     expect(Object.keys(rec.itemsDone || {})).toEqual([]);
 
     // ---- the boy sees Done ----
-    await openBoy(one);
+    await openBoy(one, true);
     await expect(card(one).locator('.hwi-count')).toHaveText('✅ Done — your teacher accepted the whole assignment.', { timeout: 30000 });
     await expect(card(one)).not.toContainText('Done: 0 of 1');
     await shot(s, '04-boy-sees-done');
