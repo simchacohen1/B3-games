@@ -1,0 +1,153 @@
+import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+
+// #347 (29 Dec 2026 classroom report): after the teacher's whole-assignment Mark done, the single Workbook part still said
+// "Not done yet" with its own Mark done. On the REAL staging homework server (no mocks), with the run's own fictional class:
+//  - one-part workbook homework, pages 1-7; boy 1 sends 5 pages. Before Mark done there is one Mark done only. After it: one
+//    clear Done, no Parts area, the 5 sent and 2 missing pages still shown, nothing ticked for him; his page says Done.
+//    Undo Mark done brings back exactly where he was (5 of 7, part not done).
+//  - two-part homework; boy 2 did one part. After Mark done both parts stay, without buttons, showing what he really did.
+//    Undo brings each part's own button back.
+// Both homeworks are deleted permanently at the end, also when the test fails.
+//   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-accepted-parts.spec.ts" -f students=5
+const SITE = String(process.env.FTT_HWACCEPT_PREVIEW || '').replace(/\/$/, '');
+if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWACCEPT_PREVIEW must be a fun-torah-tools-staging address.');
+const BOYS_FILE = process.env.FTT_HWACCEPT_BOYS || '';
+const SHOTS = process.env.FTT_HWACCEPT_SHOTS || path.join('staging-results', 'hwaccept-shots');
+const credentials = loadCredentials();
+const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF' && /^teacher\.alef@/.test(a.email));
+const boys: { classId: string; boys: { id: string; name: string; passcode: string }[] } | null =
+  BOYS_FILE && fs.existsSync(BOYS_FILE) ? JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8')) : null;
+const BOOK = 'B3 Chayei Sarah Workbook 1';
+
+test.skip(!SITE || !teacherAccount || !boys || boys.boys.length < 2, 'NOT VERIFIED: needs FTT_HWACCEPT_PREVIEW, fresh boys (students=5) and the fictional teacher');
+test.setTimeout(360000);
+
+const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
+async function photo(page: Page, label: string) {
+  const b64 = await page.evaluate(l => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; const x = c.getContext('2d')!;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 800); x.fillStyle = '#1a2744'; x.font = 'bold 60px sans-serif'; x.fillText(l, 40, 110);
+    x.font = '28px sans-serif'; for (let i = 0; i < 10; i++) x.fillText('Line ' + (i + 1) + ': fictional answer', 40, 200 + i * 55);
+    return c.toDataURL('image/jpeg', 0.85).split(',')[1]; }, label);
+  return { name: label.replace(/\s/g, '-') + '.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') };
+}
+
+test('accepted homework: one clear Done, no redundant part Mark done, real pages kept, Undo restores', async ({ browser }) => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const classId = boys!.classId, boy1 = boys!.boys[0], boy2 = boys!.boys[1];
+  const tCtx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), sCtx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const t = await tCtx.newPage(), s = await sCtx.newPage();
+  const tw = await watchPage(t), sw = await watchPage(s);
+  const ids: string[] = [];
+  const api = (body: any) => t.evaluate(async b => (window as any).HomeworkCommon.call(b, await (window as any).firebase.auth().currentUser.getIdToken()), { classId, ...body });
+  const openTeacher = async () => { await t.goto(SITE + '/assignment-center/teacher.html?class=' + classId, { waitUntil: 'domcontentloaded' });
+    await expect(t.locator('#app')).toBeVisible({ timeout: 45000 }); await expect(t.locator('#homeClass')).not.toBeEmpty({ timeout: 30000 }); };
+  const tile = (aid: string, sid: string) => t.locator('[data-assignment-id="' + aid + '"] .track-tile[data-boy="' + sid + '"]'), panel = t.locator('#boyPanel');
+  const openPanel = async (aid: string, sid: string) => { await openTeacher(); await t.locator('#openAssignments').click(); await tile(aid, sid).click(); await expect(panel).toBeVisible({ timeout: 30000 }); };
+  const partButtons = () => panel.locator('.track-item button');
+  const record = async (aid: string, sid: string) => (await api({ action: 'teacherList' })).assignments.find((a: any) => a.id === aid).students[sid];
+  const create = async (title: string, items: any[]) => {
+    const made = await api({ action: 'create', type: items[0].type, title, details: '', items });
+    const aid = made.id; ids.push(aid);
+    await api({ action: 'publish', assignmentId: aid });
+    return aid;
+  };
+  try {
+    await signInAdult(t, teacherAccount!, SITE);
+    await openTeacher();
+    const one = await create('Fictional one-part workbook', [{ type: 'workbook', details: { workbook: BOOK, pages: [1, 2, 3, 4, 5, 6, 7] } }]);
+    const two = await create('Fictional two-part homework', [{ type: 'workbook', details: { workbook: BOOK, pages: [8, 9] } }, { type: 'other', details: { text: 'Read the story' } }]);
+    await t.evaluate(async ({ cls, until }) => { await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil/homework').set(until); },
+      { cls: classId, until: Date.now() + 60 * 60 * 1000 });
+
+    // ---- boy 1 sends 5 of the 7 pages ----
+    await signInStudent(s, { name: boy1.name, passcode: boy1.passcode, classId }, SITE);
+    const card = (aid: string) => s.locator('[data-assignment-card="' + aid + '"]');
+    const openBoy = async (aid: string) => { await s.goto(SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
+      await expect(card(aid)).toBeVisible({ timeout: 45000 }); const d = card(aid); if ((await d.getAttribute('open')) === null) await d.locator('summary').first().click(); };
+    await openBoy(one);
+    const box = card(one).locator('[data-workbook-box]');
+    await expect(box.locator('[data-page]')).toHaveCount(7);
+    await box.locator('[data-page="1"] [data-page-input]').setInputFiles(await Promise.all([1, 2, 3, 4, 5].map(n => photo(s, 'Page ' + n))));
+    await expect(box.locator('.is-ready')).toHaveCount(5, { timeout: 30000 });
+    await box.getByRole('button', { name: 'Send 5 pages to my teacher' }).click();
+    await expect(box).toContainText('5 of 7 pages sent', { timeout: 60000 });
+    await shot(s, '01-boy-sent-5-of-7');
+
+    // ---- teacher, before Mark done: only the whole-assignment Mark done ----
+    await openPanel(one, boy1.id);
+    const view = panel.locator('[data-workbook-view]');
+    await expect(view.locator('.is-sent img')).toHaveCount(5, { timeout: 30000 });
+    await expect(view.locator('.is-missing')).toHaveCount(2);
+    await expect(panel.getByRole('button', { name: /^Mark done for/ })).toHaveCount(1);
+    await expect(partButtons()).toHaveCount(0);
+    await expect(panel.locator('.track-item')).toContainText('Not done yet');
+    await shot(t, '02-teacher-before-mark-done-one-button');
+
+    // ---- Mark done: one clear Done, real pages kept, nothing ticked ----
+    await panel.getByRole('button', { name: /^Mark done for/ }).click();
+    await expect(tile(one, boy1.id)).toHaveClass(/k-done/, { timeout: 30000 });
+    await tile(one, boy1.id).click();
+    await expect(panel.getByRole('button', { name: 'Undo Mark done' })).toBeVisible({ timeout: 30000 });
+    await expect(panel).toContainText('You marked this done');
+    await expect(panel).not.toContainText('Not done yet');
+    await expect(panel.locator('h3', { hasText: 'Parts' })).toHaveCount(0);
+    await expect(partButtons()).toHaveCount(0);
+    await expect(view.locator('.is-sent img')).toHaveCount(5, { timeout: 30000 });
+    await expect(view.locator('.is-missing')).toHaveCount(2);
+    await shot(t, '03-teacher-after-mark-done-one-clear-status');
+    let rec = await record(one, boy1.id);
+    expect(rec.status).toBe('approved');
+    expect(Object.keys(rec.itemsDone || {})).toEqual([]);
+
+    // ---- the boy sees Done ----
+    await openBoy(one);
+    await expect(card(one).locator('.hwi-count')).toHaveText('✅ Done — your teacher accepted the whole assignment.', { timeout: 30000 });
+    await expect(card(one)).not.toContainText('Done: 0 of 1');
+    await shot(s, '04-boy-sees-done');
+
+    // ---- Undo Mark done: back to where he was ----
+    await openPanel(one, boy1.id);
+    await panel.getByRole('button', { name: 'Undo Mark done' }).click();
+    await expect(panel.getByRole('button', { name: /^Mark done for/ })).toBeVisible({ timeout: 30000 });
+    await expect(panel.locator('.track-item')).toContainText('Not done yet');
+    await expect(partButtons()).toHaveCount(0);
+    await expect(view.locator('.is-sent img')).toHaveCount(5, { timeout: 30000 });
+    await expect(view.locator('.is-missing')).toHaveCount(2);
+    await expect(tile(one, boy1.id)).not.toHaveClass(/k-done/);
+    await shot(t, '05-teacher-after-undo-real-status');
+    rec = await record(one, boy1.id);
+    expect(rec.status).not.toBe('approved');
+    expect(Object.keys(rec.itemsDone || {})).toEqual([]);
+
+    // ---- two-part homework: boy 2 did one part ----
+    const def = (await api({ action: 'teacherList' })).assignments.find((a: any) => a.id === two);
+    const otherId = def.items.find((i: any) => i.type === 'other').id;
+    await openPanel(two, boy2.id);
+    await expect(partButtons()).toHaveCount(2);
+    await panel.locator('.track-item', { hasText: 'Read the story' }).getByRole('button', { name: /^Mark done:/ }).click();
+    await expect(panel.locator('.track-item.done')).toHaveCount(1, { timeout: 30000 });
+    await panel.getByRole('button', { name: /^Mark done for/ }).click();
+    await expect(tile(two, boy2.id)).toHaveClass(/k-done/, { timeout: 30000 });
+    await tile(two, boy2.id).click();
+    await expect(panel.locator('h3', { hasText: 'Parts' })).toHaveCount(1, { timeout: 30000 });
+    await expect(panel.locator('.track-item')).toHaveCount(2);
+    await expect(partButtons()).toHaveCount(0);
+    await expect(panel.locator('.track-item', { hasText: 'Read the story' })).toContainText('Done');
+    await expect(panel.locator('.track-item', { hasText: 'Workbook' })).toContainText('covered by the whole assignment');
+    await expect(panel).not.toContainText('Not done yet');
+    await shot(t, '06-teacher-two-parts-accepted');
+    rec = await record(two, boy2.id);
+    expect(Object.keys(rec.itemsDone || {})).toEqual([otherId]);
+    await panel.getByRole('button', { name: 'Undo Mark done' }).click();
+    await expect(partButtons()).toHaveCount(2, { timeout: 30000 });
+    await expect(panel.locator('.track-item', { hasText: 'Workbook' })).toContainText('Not done yet');
+    await shot(t, '07-teacher-two-parts-after-undo');
+    expect(tw.productionRequests).toEqual([]); expect(sw.productionRequests).toEqual([]);
+  } finally {
+    for (const aid of ids) await api({ action: 'deletePermanently', assignmentId: aid, confirm: true }).catch(() => {});
+    await tCtx.close(); await sCtx.close();
+  }
+});
