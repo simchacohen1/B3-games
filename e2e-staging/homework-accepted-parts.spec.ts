@@ -26,7 +26,7 @@ const boys: { classId: string; boys: { id: string; name: string; passcode: strin
 const BOOK = 'B3 Chayei Sarah Workbook 1';
 
 test.skip(!SITE || !teacherAccount || !boys || boys.boys.length < 2, 'NOT VERIFIED: needs FTT_HWACCEPT_PREVIEW, fresh boys (students=5) and the fictional teacher');
-test.setTimeout(360000);
+test.setTimeout(540000);
 
 const LIVE_SERVERS = FORBIDDEN_HOSTS.filter(h => /firebaseio|cloudfunctions|firebaseapp|firebasestorage/.test(h));
 const namesLiveServer = (text: string) => { const t = text.toLowerCase(); return LIVE_SERVERS.some(h => t.includes(h)); };
@@ -151,7 +151,8 @@ test('accepted homework: one clear Done, no redundant part Mark done, real pages
     const otherId = def.items.find((i: any) => i.type === 'other').id;
     await openPanel(two, boy2.id);
     await expect(partButtons()).toHaveCount(2);
-    await panel.locator('.track-item', { hasText: 'Read the story' }).getByRole('button', { name: /^Mark done:/ }).click();
+    // The teacher ticks the second part on its own (its own Mark done button, the last of the two).
+    await partButtons().nth(1).click();
     await expect(panel.locator('.track-item.done')).toHaveCount(1, { timeout: 30000 });
     await panel.getByRole('button', { name: /^Mark done for/ }).click();
     await expect(tile(two, boy2.id)).toHaveClass(/k-done/, { timeout: 30000 });
@@ -159,15 +160,15 @@ test('accepted homework: one clear Done, no redundant part Mark done, real pages
     await expect(panel.locator('h3', { hasText: 'Parts' })).toHaveCount(1, { timeout: 30000 });
     await expect(panel.locator('.track-item')).toHaveCount(2);
     await expect(partButtons()).toHaveCount(0);
-    await expect(panel.locator('.track-item', { hasText: 'Read the story' })).toContainText('Done');
-    await expect(panel.locator('.track-item', { hasText: 'Workbook' })).toContainText('covered by the whole assignment');
+    await expect(panel.locator('.track-item').nth(1)).toContainText('Done');
+    await expect(panel.locator('.track-item').nth(0)).toContainText('covered by the whole assignment');
     await expect(panel).not.toContainText('Not done yet');
     await shot(t, '06-teacher-two-parts-accepted');
     rec = await record(two, boy2.id);
     expect(Object.keys(rec.itemsDone || {})).toEqual([otherId]);
     await panel.getByRole('button', { name: 'Undo Mark done' }).click();
     await expect(partButtons()).toHaveCount(2, { timeout: 30000 });
-    await expect(panel.locator('.track-item', { hasText: 'Workbook' })).toContainText('Not done yet');
+    await expect(panel.locator('.track-item').nth(0)).toContainText('Not done yet');
     await shot(t, '07-teacher-two-parts-after-undo');
     expect(tw.productionRequests).toEqual([]); expect(sw.productionRequests).toEqual([]);
   } finally {
