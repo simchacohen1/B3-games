@@ -169,6 +169,8 @@ test('REGRESSION #1587: the buttons keep clear of the boy\'s permanent line, whi
   }
   assert.equal(floorFor(null, 768, 264), 768, 'no line (a teacher): nothing changes');
   assert.match(src, /function isFree\(x, y, w, h\) \{\n    if \(touches\(noticeBox\(\), x, y, w, h\)\) return false;/);
+});
+
 // 28 Dec 2026: on a phone the two buttons sat on a game's own Left / Jump / Right buttons and on a worksheet's last line.
 test('a page that is one big activity keeps a place for the buttons in its own bar', () => {
   const sizes = [{ w: 264, h: 26 }, { w: 66, h: 30, compact: true }, { w: 120, h: 26 }, { w: 30, h: 30, compact: true }];
