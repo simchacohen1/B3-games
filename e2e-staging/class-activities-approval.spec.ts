@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 import { openUpload } from './class-activities-ui';
+import { branchBuild } from './branch-build';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Class Activities, Teacher approval (issue #1630) on a staging preview, with the real sign-ins, database and rules. Fictional people only.
@@ -46,7 +47,8 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(4 * 60 * 1000);
 test.skip(!SITE || !CLASS || !a1 || !a2 || !other || !adult('TEST-ALEF') || !adult('TEST-BEIS'), 'NOT VERIFIED: run on GitHub with students=3');
 
-test.beforeAll(async ({ browser }) => {
+test.beforeAll(async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE); // no free preview place: this branch's own pages on the main staging address
   [teacher, stranger, boy1, boy2, outsider] = await Promise.all([1, 2, 3, 4, 5].map(() => newPage(browser)));
   await signInAdult(teacher, adult('TEST-ALEF')!, SITE); await signInAdult(stranger, adult('TEST-BEIS')!, SITE);
   await Promise.all([signIn(boy1, a1!, 'Temp Test ' + CLASS.slice(5)), signIn(boy2, a2!, 'Temp Test ' + CLASS.slice(5)), signIn(outsider, other!, 'Test Class Beis')]);
