@@ -532,7 +532,7 @@ body:has(#boardsView:not([hidden])) .cp-live-tiles{display:none}
 .ht-row{flex:0 1 auto;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:9px;margin:0;padding:0;list-style:none}.ht-row.he{direction:rtl}.ht-row.shoresh{direction:rtl}
 .ht-row li{display:grid;place-items:center;box-sizing:border-box;min-height:calc(var(--letters,30px)*1.6);padding:3px 5px;border:2px solid #45aeb0;border-radius:11px;background:#fff;color:var(--navy);text-align:center;font-weight:750;line-height:1.15;font-size:clamp(14px,calc(var(--letters,30px)*.62),21px)}
 .ht-row.he li{border-color:#5a78d8;font:400 var(--letters,30px)/1.3 "David Libre","Frank Ruehl CLM","Times New Roman",serif}.ht-row.shoresh li{font-size:clamp(17px,calc(var(--letters,30px)*.8),26px)}
-.ht-tiles.flow{gap:9px}.flow .ht-row{display:flex;flex-wrap:wrap;gap:6px}.flow .ht-row li{flex:1 0 auto;max-width:100%;min-height:0;padding:3px 8px;white-space:nowrap}
+.ht-tiles.flow{gap:9px}.flow .ht-row{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.flow .ht-row li{flex:0 0 auto;max-width:100%;min-height:0;padding:3px 8px;white-space:nowrap}
 .ht-empty{margin:auto;padding:16px;color:#46527a;font-size:18px;font-weight:650;text-align:center}
 .ht-foot{flex:none;display:flex;align-items:center;gap:14px;min-height:54px;padding:0 6px}
 .ht-sum{flex:none;display:flex;align-items:center;gap:12px;font-size:20px}.ht-sum strong{font-weight:850}.ht-sum .ht-icon{width:34px;height:34px;color:#e59a14}

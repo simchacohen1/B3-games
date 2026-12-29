@@ -178,8 +178,11 @@ test('several pesukim with their whole text, and an activity that works on My Wh
   const tools = t.locator('.cp-live-tiles'), check = tools.getByRole('button', { name: /Check answers/ }); await expect(check).toBeDisabled();
   const onMine = (x: number, y: number) => t.evaluate(([x, y]) => { const w = window as any, id = w.ClassPointerPdf.liveActivity().id, [a, b] = w.ClassPointerBridge.highlights().find((s: any) => s.id === id).points, r = document.querySelector('#pdfContent')!.getBoundingClientRect(); return { x: r.left + (a.x + (b.x - a.x) * x) * r.width, y: r.top + (a.y + (b.y - a.y) * y) * r.height }; }, [x, y]);
   const moveMine = async (id: string, box: string, hold?: () => Promise<void>) => {
-    const s = await live(), from = s.tiles.find((x: Tile) => x.id === id), to = await boxSpot(t, s.act, box), a = await onMine(from.x, from.y), b = await onMine(to.x, to.y - .02);
-    await t.mouse.move(a.x, a.y); await t.mouse.down(); await t.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 }); if (hold) await hold(); await t.mouse.move(b.x, b.y, { steps: 4 }); await t.mouse.up();
+    const s = await live(), from = s.tiles.find((x: Tile) => x.id === id), to = await boxSpot(t, s.act, box);
+    // As a person does: point at the word, and press when the hand shows. A board that takes longer than 3 seconds for that is too slow.
+    await expect.poll(async () => { const at = await onMine(from.x, from.y); await t.mouse.move(at.x + 1, at.y); await t.mouse.move(at.x, at.y); return t.evaluate(() => (document.querySelector('#pdfContent') as HTMLElement).style.cursor); }, { timeout: 3000, intervals: [50, 100, 200], message: 'the hand shows on the word' }).toBe('grab');
+    const a = await onMine(from.x, from.y), b = await onMine(to.x, to.y - .02);
+    await t.mouse.down(); await t.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 }); if (hold) await hold(); await t.mouse.move(b.x, b.y, { steps: 4 }); await t.mouse.up();
     await expect.poll(async () => (await live()).tiles.find((x: Tile) => x.id === id).box, { timeout: 10000 }).toBe(box);
   };
   const right = (s: any, box: string) => (s.answers[box] as string[]).find(id => !s.tiles.find((x: Tile) => x.id === id).box)!;
@@ -205,8 +208,9 @@ test('several pesukim with their whole text, and an activity that works on My Wh
   // One wrong pair, checked in front of the class.
   s = await live(); const two = boxes.filter(b => !(s.answers[b] as string[]).includes(s.tiles.find((x: Tile) => x.box === boxes[0]).id)).slice(0, 1)[0];
   const first = s.tiles.find((x: Tile) => x.box === boxes[0]).id, second = s.tiles.find((x: Tile) => x.box === two).id;
-  const up = await onMine(.5, .9), at = s.tiles.find((x: Tile) => x.id === first), grab = await onMine(at.x, at.y), free = await onMine(.5, .42);
-  expect(s.tiles.some((x: Tile) => Math.abs(x.x - .5) < .1 && Math.abs(x.y - .42) < .1), 'the middle of the board is empty').toBe(false);
+  const up = await onMine(.5, .9), at = s.tiles.find((x: Tile) => x.id === first), grab = await onMine(at.x, at.y), free = await onMine(.5, .3);
+  expect(s.tiles.some((x: Tile) => Math.abs(x.x - .5) < .1 && Math.abs(x.y - .3) < .1), 'no word lies above the boxes').toBe(false);
+  expect(await t.evaluate(act => (window as any).ClassPointerTiles.boxLayout(act).some((b: any) => Math.abs(b.x - .5) <= b.w / 2 && Math.abs(b.y - .3) <= b.h / 2), s.act), 'there is no box there').toBe(false);
   await t.mouse.move(grab.x, grab.y); await t.mouse.down(); await t.mouse.move(up.x, up.y, { steps: 3 }); await t.mouse.move(free.x, free.y, { steps: 3 }); await t.mouse.up();
   await expect.poll(async () => (await live()).tiles.find((x: Tile) => x.id === first).box).toBe('');
   await moveMine(second, boxes[0]); await moveMine(first, two);

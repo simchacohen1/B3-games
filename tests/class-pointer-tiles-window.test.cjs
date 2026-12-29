@@ -37,5 +37,5 @@ test('a whole pasuk of tiles: when equal columns do not fit, each tile is as wid
   assert.match(fit,/scrollHeight<=node\.clientHeight&&/,'no pixel of slack: one pixel already shows a scroll bar');
   assert.ok(fit.indexOf('[26,24,22,20,18].some(size=>set(size,0,true))')<fit.indexOf('set(20,0,true);'));
   const css=read('teacher-dashboard.css');
-  assert.match(css,/\.flow \.ht-row\{display:flex;flex-wrap:wrap/);assert.match(css,/\.flow \.ht-row li\{flex:1 0 auto;[^}]*white-space:nowrap/);
+  assert.match(css,/\.flow \.ht-row\{display:flex;flex-wrap:wrap/);assert.match(css,/\.flow \.ht-row li\{flex:0 0 auto;[^}]*white-space:nowrap/,'a last word alone does not stretch over the whole row');
 });
