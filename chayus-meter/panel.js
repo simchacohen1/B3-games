@@ -65,6 +65,9 @@
 .chayus-celebrate[hidden]{display:none}
 .chayus-celebrate small{display:block;font-size:15px;font-weight:800;margin-top:4px}
 .chayus-spark{position:absolute;top:50%;left:50%;width:10px;height:10px;border-radius:50%;background:#ff8a3d;opacity:0;animation:chayusSpark 1.6s ease-out forwards}
+/* The teacher turned "Show boys their Chayus level" off for this class (level-setting.js). Save notices stay. */
+html:is(.chayus-levels-off,.chayus-levels-wait) :is(.chayus-level-head,.chayus-level-bar,.chayus-level-next,.chayus-celebrate,.chayus-level-copy){display:none}
+html:is(.chayus-levels-off,.chayus-levels-wait) .chayus-level{margin:0;padding:0;border:0;background:none}
 @keyframes chayusCelebrate{0%{transform:scale(.8);opacity:0}60%{transform:scale(1.04);opacity:1}100%{transform:scale(1)}}
 @keyframes chayusSpark{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
 @keyframes chayusFlicker{0%,100%{transform:scale(1,1) rotate(-1.5deg)}35%{transform:scale(.96,1.06) rotate(1.5deg)}70%{transform:scale(1.04,.97) rotate(-.5deg)}}
@@ -108,7 +111,7 @@
   <p id="chayusSaveWarn" class="chayus-save-warn" role="alert" hidden></p>
 </div>
 <div id="chayusControls" class="chayus-controls"></div>
-<p class="chayus-privacy">Microphone access starts only when you choose it, and your browser asks permission each time. Sound is analyzed on this computer only. It is never recorded, saved, or sent anywhere. While your meter is on, your teacher can see on the Davening page whether it is on and whether it hears your voice right now (a status only, never the sound). The number of minutes your voice was heard today is saved, to give you your Chayus points (1 point for each level, up to 10 a day). Your time counts only while your voice is heard, one second for each second, whether your voice is soft or loud, and the meter adjusts to your own microphone and room. Class audio from your speakers, other noise and music do not count, and muting the class audio gives no extra time. It does not judge kavana, words, pronunciation, or davening quality.</p>`;
+<p class="chayus-privacy">Microphone access starts only when you choose it, and your browser asks permission each time. Sound is analyzed on this computer only. It is never recorded, saved, or sent anywhere. While your meter is on, your teacher can see on the Davening page whether it is on and whether it hears your voice right now (a status only, never the sound). The number of minutes your voice was heard today is saved<span class="chayus-level-copy">, to give you your Chayus points (1 point for each level, up to 10 a day)</span>. Your time counts only while your voice is heard, one second for each second, whether your voice is soft or loud, and the meter adjusts to your own microphone and room. Class audio from your speakers, other noise and music do not count, and muting the class audio gives no extra time. It does not judge kavana, words, pronunciation, or davening quality.</p>`;
   document.head.append(style);
   // On the Davening pages the meter sits inside the player's own card (#chayusMount): one screen.
   const mount = document.getElementById('chayusMount');
@@ -157,7 +160,7 @@
   }
   function celebrate(level) {
     const row = window.ChayusMeter.LEVELS[level - 1];
-    if (!row) return;
+    if (!row || document.documentElement.classList.contains('chayus-levels-off')) return;
     celebrateBox.replaceChildren();
     const title = document.createElement('div'); title.textContent = '🎉 Level ' + level + ': ' + row.name + '!';
     const small = document.createElement('small'); small.textContent = row.cheer + (level === window.ChayusMeter.LEVELS.length ? '' : ' Keep going!');
