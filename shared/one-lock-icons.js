@@ -16,7 +16,7 @@
     'dreidel-gelt': ['🪙', 'Gelt Grab'], 'dreidel-letter': ['🔤', 'Letter Hunt'], 'dreidel-distance': ['📏', 'Dreidel Distance'],
     'dreidel-championship': ['🏆', 'Dreidel Championship']
   };
-  var FIXED = { 'word-bank': ['🔤', 'Word Bank'], 'homework': ['📚', 'Homework'] };
+  var FIXED = { 'word-bank': ['🔤', 'Word Bank'], 'homework': ['📚', 'Homework'], 'my-files': ['📂', 'My Files'] };
   function registry() { return root.B3HomeToolRegistry || null; }
   function homeTile(id) {
     var r = registry(), hit = null;

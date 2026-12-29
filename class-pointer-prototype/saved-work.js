@@ -251,8 +251,13 @@
   document.head.append(style);
 
   // The My files page is a new tab with no lesson in it: tell it which class the lesson is in, so its lock check asks that class.
-  function myFilesUrl(){
-    const url=new URL('my-files.html',scriptUrl),live=String(window.ClassPointerLiveClass||'');
+  function myFilesUrl(){return pageUrl('my-files.html')}
+  // One worksheet the teacher sent opens on its own page (worksheet.html), which has no list of saved files: it works while My files is locked.
+  function worksheetUrl(id){return pageUrl('worksheet.html',id)}
+  const myFilesLocked=()=>window.B3StudentLock?.isLocked?.('my-files')===true;
+  function pageUrl(page,sheet){
+    const url=new URL(page,scriptUrl),live=String(window.ClassPointerLiveClass||'');
+    if(sheet)url.searchParams.set('sheet',sheet);
     if(/^[A-Za-z0-9_-]{1,100}$/.test(live))url.searchParams.set('liveClass',live);
     return url.href;
   }
@@ -636,21 +641,22 @@
           for(const sheet of waiting){
             const row=h('div','ftt-saved-row'),icon=h('span','ftt-saved-thumb','📋');icon.setAttribute('aria-hidden','true');
             const name=h('span','ftt-saved-name',sheet.name);name.append(h('small',null,'Worksheet from your teacher · New'));
-            row.append(icon,name,button('Open in My files',()=>window.open(myFilesUrl(),'_blank'),'main'));sheetBox.append(row);
+            row.append(icon,name,button('Open worksheet',()=>window.open(worksheetUrl(sheet.id),'_blank'),'main'));sheetBox.append(row);
           }
           if(fresh.length)setTimeout(()=>ui.say('New from your teacher: '+(fresh.length===1?(fresh[0].name):fresh.length+' new files')),0);
         }
         const saved=files.filter(file=>file.kind==='whiteboard');
         if(teacherPage){cached=saved;showCards();ui.say('');return}
         fileList(list,saved,state,file=>file.worksheet
-          ?[button('Continue in My files',()=>window.open(myFilesUrl(),'_blank'),'main'),...manageButtons(file,ui,showFiles)]
+          ?[...(sheets.some(sheet=>sheet.id===file.sheetId)?[button('Continue worksheet',()=>window.open(worksheetUrl(file.sheetId),'_blank'),'main')]
+            :myFilesLocked()?[]:[button('Continue in My files',()=>window.open(myFilesUrl(),'_blank'),'main')]),...manageButtons(file,ui,showFiles)]
           :[button('Open',()=>openBoard(file,ui),'main'),...manageButtons(file,ui,showFiles)]);
         ui.say('');
       }catch(error){list.replaceChildren();ui.fail(error)}
     };
     if(!teacherPage){
       ui.body.append(h('p','ftt-saved-note','Your saved whiteboards. Only you can see them.'),sheetBox,list,
-        button('📂 See all my files and PDFs',()=>window.open(myFilesUrl(),'_blank')));
+        ...(myFilesLocked()?[]:[button('📂 See all my files and PDFs',()=>window.open(myFilesUrl(),'_blank'))]));
       snapshot().then(snap=>{if(popSig===null)popSig=snap.sig},()=>{});   // what is here when the pop-up opens
       const stop=watch(snap=>{if(popSig===null||snap.sig===popSig){if(popSig===null)popSig=snap.sig;return}popSig=snap.sig;return showFiles(true)});
       const again=()=>showFiles(true);window.addEventListener?.('ftt-myfiles-changed',again);

@@ -53,6 +53,7 @@ const PAGES = {
   'class-pointer-prototype/dashboard.html': ['Class Pointer', 'pointer' + T],
   'class-pointer-prototype/index.html': ['Pointer Home', 'pointer'],
   'class-pointer-prototype/my-files.html': ['My Files', 'pointer'],
+  'class-pointer-prototype/worksheet.html': ['My Worksheets', 'pointer'],
   'class-pointer-prototype/student-share-window.html': ['Screen Share', 'share'],
   'class-pointer-prototype/student-view.html': ['Presentation', 'pointer'],
   'follow-teacher/teacher.html': ['Follow Teacher', 'follow' + T],

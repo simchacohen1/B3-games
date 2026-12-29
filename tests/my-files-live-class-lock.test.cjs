@@ -11,14 +11,16 @@ test('the pages that open My files pass the live class in the address (a class i
   assert.match(saved,/function myFilesUrl\(\)/);
   assert.match(saved,/searchParams\.set\('liveClass',live\)/);
   assert.equal((saved.match(/window\.open\(new URL\('my-files\.html'/g)||[]).length,0,'no opener may skip the live class');
-  assert.equal((saved.match(/window\.open\(myFilesUrl\(\),'_blank'\)/g)||[]).length,3);
+  assert.equal((saved.match(/window\.open\(myFilesUrl\(\),'_blank'\)/g)||[]).length,2);
+  assert.equal((saved.match(/window\.open\(worksheetUrl\(/g)||[]).length,2);
+  assert.equal((saved.match(/myFilesLocked\(\)\?\[\]:\[button/g)||[]).length,2,'no button to My files while it is locked');
   assert.ok(!/studentId/.test(saved.slice(saved.indexOf('function myFilesUrl'),saved.indexOf('function openDialog'))));
 });
 
 test('student-lock.js uses the class from the address on class-pointer pages only, and only a plain class id',()=>{
   assert.match(lock,/function openerClass\(\)/);
   assert.match(lock,/String\(window\.ClassPointerLiveClass \|\| openerClass\(\)\)/);
-  assert.match(lock,/if \(feature !== 'class-pointer'\) return ''/);
+  assert.match(lock,/if \(feature !== 'class-pointer' && feature !== 'my-files'\) return ''/);
   assert.match(lock,/\[A-Za-z0-9_-\]\{1,100\}/);
 });
 

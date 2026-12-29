@@ -494,7 +494,7 @@ document.addEventListener("DOMContentLoaded",function(){
   <div id="homeAuthLoading" role="status" aria-live="polite"><span class="b3-spinner" aria-hidden="true"></span> Loading…</div>
 
   <div id="studentBar" class="student-bar hidden">
-    <div><strong id="studentNameLabel"></strong><br><span id="studentClassLabel"></span><br><a id="studentSavedFilesLink" class="student-saved-files hidden" href="class-pointer-prototype/my-files.html" aria-label="Open your saved whiteboards and PDFs">📂 My files</a></div>
+    <div><strong id="studentNameLabel"></strong><br><span id="studentClassLabel"></span><br><a id="studentSavedFilesLink" class="student-saved-files hidden" href="class-pointer-prototype/my-files.html" aria-label="Open your saved whiteboards and PDFs">📂 My files</a> <a id="studentWorksheetsLink" class="student-saved-files hidden" href="class-pointer-prototype/worksheet.html" aria-label="Open the worksheets your teacher sent">📋 My worksheets</a></div>
     <button id="switchStudentBtn" type="button">Switch student</button>
     <a id="classPointerStudentLink" href="class-pointer-prototype/dashboard.html" class="hidden" style="display:none!important" aria-hidden="true" tabindex="-1">👆 Class Pointer</a>
   </div>
@@ -1614,11 +1614,17 @@ document.addEventListener("DOMContentLoaded",function(){
 
   // ---- Guest Mode: a preview of the site, never a login. See guest-mode.js. ----
   function isGuest(){return Boolean(window.B3Guest&&window.B3Guest.isGuest());}
+  let savedFilesLockWatched=false;
   function renderStudentSavedFilesLink(){
     const link=el("studentSavedFilesLink");
     if(!link)return;
     const signedInStudent=!isAuthorizedTeacher&&!isGuest()&&!isStudentPreview&&Boolean(myStudentId&&myClassId);
-    link.classList.toggle("hidden",!signedInStudent);
+    // My files has its own lock: no button while it is closed. The worksheets the teacher sent keep their own button then.
+    const lock=window.B3StudentLock,oneLockNow=lock?.oneLock?.();
+    const closed=oneLockNow&&window.B3OneLockClient?!window.B3OneLockClient.isOpen(oneLockNow,"my-files"):lock?.isLocked?.("my-files")===true;
+    link.classList.toggle("hidden",!signedInStudent||closed);
+    el("studentWorksheetsLink")?.classList.toggle("hidden",!signedInStudent||Boolean(oneLockNow&&!closed));
+    if(lock&&!savedFilesLockWatched&&typeof lock.onChange==="function"){savedFilesLockWatched=true;lock.onChange(()=>renderStudentSavedFilesLink());}
   }
   const GUEST_TOOL_INFO={
     "student-rewards/teacher.html":"Teachers award daily points and rewards to their students here.",
@@ -2119,7 +2125,7 @@ document.addEventListener("DOMContentLoaded",function(){
       schedRef.on("value",snap=>{myClassSchedule=snap.val();myClassScheduleLoaded=true;renderStudentAccess();},()=>{myClassSchedule=null;myClassScheduleLoaded=true;renderStudentAccess();});}
     // "Allow now" for this class, live (the rules let a boy read it for the class he is signed in to).
     myAllowUntil=null;
-    [["B3ArcadeOpen","arcade-open-policy.js?v=20261215-day1"],["B3LockAllowCore","lock-allow-core.js?v=20261215-day1"]].forEach(([name,src])=>{
+    [["B3ArcadeOpen","arcade-open-policy.js?v=20261228-myfiles1"],["B3LockAllowCore","lock-allow-core.js?v=20261215-day1"]].forEach(([name,src])=>{
       if(window[name])return;const sc=document.createElement("script");sc.src=src;sc.onload=()=>renderStudentAccess();document.head.appendChild(sc);});
     {const allowRef=db.ref("multiplayerCenter/workspaces/"+workspaceId+"/classes/"+myClassId+"/itemAccess/allowUntil");
       studentClassWatch=((prev)=>({off(){prev.off();allowRef.off();}}))(studentClassWatch);

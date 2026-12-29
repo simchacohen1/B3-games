@@ -44,7 +44,7 @@
   // that opens it adds ?liveClass=<class> (saved-work.js) and the lock check uses that class, as the lesson page does. Without it a
   // boy in several classes was covered by "Locked by your teacher" when ANY other class had Class Pointer locked.
   function openerClass() {
-    if (feature !== 'class-pointer') return '';
+    if (feature !== 'class-pointer' && feature !== 'my-files') return '';
     try { var id = new URLSearchParams(location.search).get('liveClass') || ''; return /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : ''; } catch (e) { return ''; }
   }
   // The class he is signed in to in this tab (the same one the page gate and the server go by).

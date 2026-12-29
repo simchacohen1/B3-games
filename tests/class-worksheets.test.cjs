@@ -137,13 +137,15 @@ test('the pages: teacher button, student list, one-click save with a Hebrew-date
   assert.match(read('class-pointer-prototype/my-files.html'),/annotation-toolbar\.js\?v=\d{8}-\w+/);
 });
 
-test('student activity pages load the worksheet-aware saved-work code; the small pop-up sends a worksheet to My files and deleting removes its pages',()=>{
+test('student activity pages load the worksheet-aware saved-work code; the small pop-up sends a worksheet to its own page and deleting removes its pages',()=>{
   const share=read('class-pointer-prototype/activity-share.js');
   assert.match(share,/saved-work-core\.js\?v=\d{8}-\w+/);assert.match(share,/saved-work\.js\?v=\d{8}-\w+/);
   const pages=['chazara/index.html','chavrusa/index.html','gematria/index.html','halacha/index.html','shorashim/index.html'];
   for(const page of pages)assert.match(read(page),/activity-share\.js\?v=\d{8}-\w+/,page);
   const saved=read('class-pointer-prototype/saved-work.js');
-  assert.match(saved,/file\.worksheet\n?\s*\?\[button\('Continue in My files'/);
+  assert.match(saved,/button\('Open worksheet',\(\)=>window\.open\(worksheetUrl\(sheet\.id\),'_blank'\),'main'\)/);
+  assert.match(saved,/file\.worksheet\r?\n?\s*\?\[\.\.\.\(sheets\.some\(sheet=>sheet\.id===file\.sheetId\)\?\[button\('Continue worksheet'/);
+  assert.match(saved,/:myFilesLocked\(\)\?\[\]:\[button\('Continue in My files'/,'a worksheet the teacher took back is only in My files');
   assert.match(saved,/if\(file\.worksheet\)\{[\s\S]*?startsWith\(file\.id\+'-p'\)[\s\S]*?\.delete\(\)/,'page pictures are removed with the worksheet');
 });
 

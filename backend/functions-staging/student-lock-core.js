@@ -53,6 +53,7 @@
     { id: 'game-show', label: 'Game Show', icon: '🎤', group: 'games' },
     { id: 'multiplayer-center', label: 'Arcade (all multiplayer games)', icon: '🎲', group: 'games' },
     { id: 'class-pointer', label: 'Class Pointer (lessons, whiteboards, screen sharing)', icon: '👆', group: 'class' },
+    { id: 'my-files', label: 'My Files (saved boards and PDFs)', icon: '📂', group: 'class' },
     { id: 'class-gallery', label: 'Class Gallery', icon: '🖼️', group: 'class' },
     { id: 'class-activities', label: 'Class Activities', icon: '🧩', group: 'class' },
     { id: 'daily-checklist', label: 'Daily Checklist', icon: '✅', group: 'class' },

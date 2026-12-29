@@ -17,7 +17,9 @@ const STUDENT_PAGES = {
   "shakla/index.html": "class-activities",
   "class-pointer-prototype/classroom.html": "class-pointer",
   "class-pointer-prototype/index.html": "class-pointer",
-  "class-pointer-prototype/my-files.html": "class-pointer",
+  "class-pointer-prototype/my-files.html": "my-files",
+  // Only the worksheets the teacher sent (no saved files), so it follows Class Pointer, not the My Files lock.
+  "class-pointer-prototype/worksheet.html": "class-pointer",
   "class-pointer-prototype/student-share-window.html": "class-pointer",
   "class-pointer-prototype/student-view.html": "class-pointer",
   "daily-checklist/index.html": "daily-checklist",
