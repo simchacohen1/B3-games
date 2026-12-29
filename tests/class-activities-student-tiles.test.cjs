@@ -33,6 +33,19 @@ test('the live and staging copies, and the vendor copies, are byte for byte the 
   assert.equal(read('backend/functions/mirror-frame/rrweb.umd.min.js'),read('class-pointer-prototype/vendor/rrweb.umd.min.js'));
   assert.equal(read('backend/functions/mirror-frame/live-mirror-frame.js'),read('class-pointer-prototype/live-mirror-frame.js'));
 });
+// Local change to the library (rrweb-PATCH.md): in a locked frame its helper box could not be read, and it was left on the boy's page (two empty boxes).
+test('the library takes its helper box away again when the activity frame is locked',()=>{
+  const lib=read('class-pointer-prototype/vendor/rrweb.umd.min.js');
+  const helpers=lib.match(/let f;try\{const a=f=document\.createElement\("iframe"\);[^{}]*\}catch\(a\)\{return f&&f\.remove\(\),t\}/g)||[];
+  assert.equal(helpers.length,2,'both copies of the helper');
+  for(const code of helpers){
+    const added=[],box={get contentWindow(){return new Proxy({},{get(){throw new Error('SecurityError')}})},remove(){added.splice(added.indexOf(box),1)}};
+    const document={createElement:()=>box,body:{appendChild:x=>added.push(x),removeChild:x=>added.splice(added.indexOf(x),1)}};
+    const own={};
+    assert.equal(new Function('document','s','t','e','Tt','Kt',code)(document,'Element',own,{prototype:own},{},{}),own,'falls back to the page\'s own');
+    assert.equal(added.length,0,'no box is left behind');
+  }
+});
 test('the frame uses exactly the same privacy settings as the boy\'s page',()=>{
   const a=read('class-pointer-prototype/live-mirror-student.js'),b=read('class-pointer-prototype/live-mirror-frame.js');
   for(const name of ['BLOCK','MASK_TEXT','SENSITIVE','MASK_ALL']){
