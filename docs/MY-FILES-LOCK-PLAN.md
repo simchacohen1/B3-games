@@ -55,7 +55,7 @@ No database or storage rule changes. The lock is on the pages, not on the stored
 - **Old locks (the owner's switch off):** My worksheets closes when Class Pointer closes.
 - **The board's own 📂 list** still shows a boy's saved whiteboards while the teacher's board is active, also with My Files closed.
 - My Files starts **closed** in every class until a teacher opens it.
-- A class that has the whole **Tools** group open gets My Files open with it, like any other tool.
+- A class that has the whole **Learning** group open (called "tools" in the code) gets My Files open with it, like any other tool.
 - The site and the functions update separately after a merge. If the site is first, My Files stays closed for those few minutes. Merge outside school hours.
 
 ## Steps

@@ -194,9 +194,10 @@ test('closed: the direct address shows nothing of his, also with a made-up class
   await expect(page.locator('body')).not.toContainText('My own board');
   await expect(page.locator('body')).not.toContainText('My own PDF');
   await expect(page.locator('body')).not.toContainText('Other class sheet');
-  // No way from here to the library, a new PDF or a free whiteboard.
+  // No way from here to the library, a new PDF or a free whiteboard. (Opened by itself: after My Files, Back is a link to that closed page.)
+  const fresh = await page.context().newPage(); await open(fresh, w, 'worksheet.html'); await expect(rows(fresh)).toHaveCount(2, { timeout: 30_000 });
   await expect(page.locator('main button')).toHaveText(['Open', 'Open']);
-  await expect(page.locator('input[type=file], a[href*="my-files"], a[href*="classroom"], a[href*="whiteboard"]')).toHaveCount(0);
+  await expect(fresh.locator('input[type=file], a[href*="my-files"], a[href*="classroom"], a[href*="whiteboard"]')).toHaveCount(0);
   expect(await overlapsAtEverySize(page)).toEqual([]);
   await shot(page, '2-my-worksheets');
 });
@@ -286,7 +287,8 @@ test('the teacher takes the worksheet back while it is open: saved, closed, and 
   w.files.delete('classWorksheets/testing/sheeta.pdf');
   await cameBack(page);
   await expect(page.locator('#viewer')).toBeHidden({ timeout: 40_000 });
-  await expect(page.locator('body')).not.toContainText('Chumash sheet');
+  await expect(page.locator('#filesList')).not.toContainText('Chumash sheet');
+  await expect(page.locator('#filesStatus')).toContainText('took it back');
   await expect(rows(page)).toHaveCount(1);
   expect(JSON.stringify(w.filled())).toContain('before taken back');
 });
