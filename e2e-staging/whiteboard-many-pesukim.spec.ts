@@ -135,7 +135,14 @@ test('several pesukim with their whole text, and an activity that works on My Wh
   expect(await editor.locator('.boards-tiles-word input').evaluateAll(list => list.filter(e => { const i = e as HTMLInputElement, s = getComputedStyle(i), c = document.createElement('canvas').getContext('2d')!; c.font = s.font; return !i.value && i.clientWidth && c.measureText(i.placeholder).width > i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1; }).length), 'no hint is cut off').toBe(0);
   expect(await fitsScreen()).toBe(true); await shot(t, 'teacher-check-words-says-why');
   const all = editor.getByRole('button', { name: /Show all \d+ words/ }); if (await all.count()) { await all.click(); await shot(t, 'teacher-check-words-all'); expect(await fitsScreen()).toBe(true); }
+  // The last word of a pasuk is looked up like any other (28 Dec 2026: its end mark hid it), with two pesukim and with one.
+  const lastWord = () => editor.locator('.boards-tiles-word').last().evaluate(e => ({ word: (e.querySelector('span')?.textContent || '').normalize('NFD').replace(/[^א-ת:׃]/g, ''), label: (e.querySelector('input') as HTMLInputElement).value }));
+  expect(await lastWord(), 'two pesukim, the last word of pasuk 17').toEqual({ word: 'סביב', label: 'סבב' });
   await editor.getByRole('button', { name: /Back/ }).click();
+
+  await pesukim(17); await meaning.getByRole('button', { name: /Check words/ }).click(); await expect(editor).toBeVisible();
+  expect(await lastWord(), 'one pasuk, the last word of pasuk 17').toEqual({ word: 'סביב', label: 'around' });
+  await shot(t, 'teacher-one-pasuk-last-word-is-known'); await editor.getByRole('button', { name: /Back/ }).click(); await pesukim(16, 17);
 
   // ---- Together, privately: every word of both pesukim is on top of the board they are on ----
   const boardsOf = () => t.evaluate(() => (window as any).__shown as any[]);
@@ -145,6 +152,7 @@ test('several pesukim with their whole text, and an activity that works on My Wh
   const total = await pagesOf(); await t.waitForTimeout(800); await shot(t, 'teacher-try-it-two-pesukim');
   for (let i = 1; i < total; i++) { await practice.locator('.board-pages-step').last().click(); await t.waitForTimeout(600); await shot(t, 'teacher-try-it-board-' + (i + 1)); }
   const seen = (await boardsOf()).flatMap(a => a.source.map((s: any) => s.text)); for (const x of both) expect(seen, 'the whole pasuk is on a board').toContain(x);
+  expect((await boardsOf()).flatMap(a => a.tiles.map((x: any) => x.text.replace(/[^א-ת:׃]/g, ''))), 'the last word is on a tile').toContain('סביב');
   await noBoards('practice'); await practice.getByRole('button', { name: '✕' }).click();
 
   // ---- One board for each pasuk ----

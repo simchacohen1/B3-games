@@ -160,3 +160,36 @@ test('only a picture is on the whiteboard: no answers in the mark, the saved fil
   assert.ok(at('classroom-core.js')<at('board-live.js')&&at('board-tiles-core.js')<at('board-live.js')&&at('board-posuk-core.js')<at('board-live.js')&&at('board-live.js')<at('student-boards.js'));
   assert.ok(!read('class-pointer-prototype/activity-share.js').includes('board-live.js'),'the boys’ pages never load it');
 });
+
+// 28 Dec 2026: the end mark became a colon on the way to the word lists, so the last word of every picked pasuk was "not in our list".
+// Every pasuk of the Torah file goes through the picker's own code here, one at a time and many together.
+test('the last word of a picked pasuk is known like any other word, for one pasuk and for many',()=>{
+  const torah=JSON.parse(read('weekly-quiz/torah-pointed.json')).books.Genesis,END=String.fromCharCode(0x5c3);
+  const real=perek=>Object.fromEntries(torah[perek-1].map((t,i)=>[i+1,t.replace(/\s*\{.\}\s*$/,'').replace(new RegExp('[:'+END+']+$'),'')+END]));
+  let known=0;
+  for(const perek of [1,23]){
+    const texts=real(perek),all=Object.keys(texts).map(Number),from=nums=>S.passagesOf({kind:'pasuk',book:'Bereishis',bookHebrew:'בראשית',perek,nums,texts,part:null},n=>String(n));
+    for(const kind of ['meaning','shoresh']){
+      const many=P.passageRows(kind,from(all),find,T.sourceWords);
+      all.forEach((n,p)=>{
+        // What the word lists say about these words, with no picker in between.
+        const want=P.rows(kind,P.words(texts[n]),find,{book:'Bereishis',perek,pasuk:n}).map(r=>[r.word,r.label]);
+        const one=P.passageRows(kind,from([n]),find,T.sourceWords);
+        assert.deepEqual(one.map(r=>[r.word,r.label]),want,perek+':'+n+' '+kind+' alone');
+        assert.deepEqual(many.filter(r=>r.p===p).map(r=>[r.word,r.label]),want,perek+':'+n+' '+kind+' with the others');
+        assert.doesNotMatch(want.at(-1)[0],/[:\u05c3]/,'the mark is not on the tile');
+        if(want.at(-1)[1])known++;
+      });
+    }
+  }
+  assert.ok(known>=50,'many last words are in our lists: '+known);
+  const last=(perek,n,kind)=>P.passageRows(kind,S.passagesOf({kind:'pasuk',book:'Bereishis',bookHebrew:'בראשית',perek,nums:[n],texts:real(perek),part:null},String),find,T.sourceWords).at(-1).label;
+  assert.equal(last(1,1,'meaning'),'the land');assert.equal(last(1,1,'shoresh'),'ארץ');assert.equal(last(23,17,'meaning'),'around');assert.equal(last(23,17,'shoresh'),'סבב');
+});
+
+test('pasted text that ends with an ordinary colon: the same words, and the last one is on a tile',()=>{
+  const plain=PEREK[17].replace('׃',''),want=P.words(plain);
+  for(const end of ['',':','׃',' :',' ׃'])assert.deepEqual(P.words(plain+end),want,JSON.stringify(end));
+  const rows=P.passageRows('meaning',[{text:plain+':',mark:'',part:null,place:null}],find,T.sourceWords),{boards}=P.boardsFrom('meaning',[{text:plain+':'}],rows,{limits:T.LIMITS,fits:T.fitsBoard,rand:seed()});
+  assert.ok(boards.flatMap(b=>b.activity.tiles).some(t=>P.norm(t.text)===P.norm('סָבִיב')));
+});

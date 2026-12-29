@@ -22,8 +22,9 @@
   const POINTS='['+range(0x5b0,0x5c7)+']*',LETTER=new RegExp('['+range(0x5d0,0x5ea)+']');
 
   // The words of a posuk as tiles: a maqaf ends a word (and stays on it), the end-of-posuk mark goes (it would give away the last word).
+  // The mark may also be written as an ordinary colon (on the board, or in pasted text): the last word is still the same word.
   function words(text){
-    return String(text||'').replace(TROP,'').replace(new RegExp(MAQAF,'g'),MAQAF+' ').split(/\s+/).filter(w=>LETTER.test(w));
+    return String(text||'').replace(TROP,'').replace(new RegExp(MAQAF,'g'),MAQAF+' ').split(/\s+/).map(w=>w.replace(/:+$/,'')).filter(w=>LETTER.test(w));
   }
   // Two spellings of the same word compare equal: marks in one order, no trop, no dagesh, one kind of kamatz and cholam, and
   // a chataf like its full vowel (the lists write both אֲשֶׁר and אַשֶׁר). Not in a first הֲ: that one asks a question.
