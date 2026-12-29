@@ -110,7 +110,8 @@ test('several pesukim with their whole text, and an activity that works on My Wh
   };
   const spy = () => t.evaluate(() => { const w = window as any, P = w.ClassPointerPosuk, make = P.make; w.__made = []; w.ClassPointerPosuk.make = (...a: any[]) => { const m = make(...a); w.__made.push(m); return m; }; });
   await spy();
-  const lastMade = () => t.evaluate(() => (window as any).__made.at(-1)) as Promise<Made>;
+  // The page also makes boards just to count the words. The one that was really used carries its place in the sefer ("… · …").
+  const lastMade = () => t.evaluate(() => (window as any).__made.filter((m: any) => m.activity?.instruction.includes(' · ')).at(-1)) as Promise<Made>;
 
   // What a boy's page got about whiteboards, and what he sees.
   const watchBoy = (p: Page) => p.evaluate(() => { const X = (window as any).ClassPointerBoards; const w = window as any; w.__got = []; if (!X?.fromTeacher) return; const f = X.fromTeacher; X.fromTeacher = (m: any) => { w.__got.push(JSON.stringify(m)); return f(m); }; });

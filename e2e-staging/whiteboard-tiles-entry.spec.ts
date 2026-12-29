@@ -124,7 +124,8 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   };
   const spy = () => t.evaluate(() => { const w = window as any, P = w.ClassPointerPosuk, make = P.make; w.__made = []; w.ClassPointerPosuk.make = (...a: any[]) => { const m = make(...a); w.__made.push(m); return m; }; });
   await spy();
-  const lastMade = () => t.evaluate(() => (window as any).__made.at(-1)) as Promise<Made>;
+  // The page also makes boards just to count the words. The one that was really used carries its place in the sefer ("… · …").
+  const lastMade = () => t.evaluate(() => (window as any).__made.filter((m: any) => m.activity?.instruction.includes(' · ')).at(-1)) as Promise<Made>;
 
   // ---- The boys already have an activity, and each has started it ----
   await expect(entry, 'the Student Whiteboards page keeps its own button').toBeHidden();
