@@ -147,6 +147,17 @@ test('the line is always there, and nothing on a boy\'s page moves when the teac
       await p.setViewportSize({ width: w, height: h }); await p.goto(SITE + where, { waitUntil: 'load' }); await expect(p.locator('#cpMirrorNote')).toHaveText(LINE); await p.waitForTimeout(3000);
       const name = where.replace(/\?.*/, '').replace(/\W+/g, '-') + (p === A ? 'a' : 'b'); await shot(p, `size-${w}-${name}`); await lineIsClear(p, `${where} at ${w}x${h}`);
     }
+
+    // ---- Real browser full screen (the whole page, as Chavrusa, Davening and the Yiddish stories do it), while the teacher looks ----
+    await A.setViewportSize({ width: 1366, height: 768 }); await A.goto(`${SITE}/class-activities/view.html?id=${ids[0]}`, { waitUntil: 'load' });
+    await expect(inside(A).locator('#game')).toBeVisible({ timeout: 60000 }); await expect(A.locator('#cpMirrorNote')).toHaveText(LINE); await A.waitForTimeout(3000);
+    const strip = () => A.evaluate(() => { const r = document.getElementById('cpMirrorNote')!.getBoundingClientRect(), f = document.querySelector('iframe')!.getBoundingClientRect(); return { full: document.fullscreenElement === document.documentElement, inWindow: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, gapUnderGame: Math.round(r.top - f.bottom) }; });
+    await A.evaluate(() => document.documentElement.requestFullscreen()); await expect.poll(async () => (await strip()).full, { timeout: 10000, message: 'the page really is full screen' }).toBe(true);
+    await A.waitForTimeout(1000); await expect(A.locator('#cpMirrorNote')).toBeVisible(); const f1 = await strip(); console.log('STEADY fullscreen', JSON.stringify(f1));
+    expect(f1.inWindow, 'full screen: the whole line is in the window').toBe(true); expect(f1.gapUnderGame, 'full screen: the line is under the game, not on it').toBeGreaterThanOrEqual(0);
+    await lineIsClear(A, 'full screen'); await shot(A, 'boy-game-browser-full-screen');
+    await A.evaluate(() => document.exitFullscreen()); await expect.poll(async () => (await strip()).full, { timeout: 10000 }).toBe(false);
+    await A.waitForTimeout(1000); await lineIsClear(A, 'after full screen');
   } finally {
     for (const id of ids) await call({ action: 'delete', id }).catch(() => undefined);
   }
