@@ -67,7 +67,7 @@ test('1. the teacher uploads it, a boy sends two acts, and they are there after 
 });
 test('2. the teacher approves one and sends one back; the boy sees both answers', async () => {
   await list(teacher); await expect(teacher.locator('.item')).toHaveCount(2); await shot(teacher, 'teacher-waiting');
-  await teacher.locator('.item', { hasText: 'clean up' }).getByRole('button', { name: 'Approve' }).click();
+  await teacher.locator('.item', { hasText: 'clean up' }).getByRole('button', { name: '✓ Approve' }).click();
   await expect(teacher.locator('[data-tab=approved]')).toHaveText('Approved (1)', { timeout: 30000 });
   await open(boy1, '1 approved, 1 waiting, 0 sent back'); await shot(boy1, 'boy-one-approved');
   await teacher.getByRole('button', { name: 'Send back' }).click(); await teacher.locator('.back input').fill('With whom?'); await teacher.locator('.back').getByRole('button', { name: 'Send back' }).click();

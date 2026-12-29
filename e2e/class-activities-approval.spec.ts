@@ -66,7 +66,7 @@ test('a boy sends two acts, his teacher approves one, and he sees it; another cl
 
   await tA.goto(SITE + '/class-activities/approvals.html?class=cA');
   await expect(tA.locator('.item')).toHaveCount(2); await shot(tA, '02-teacher-waiting');
-  await tA.locator('.item', { hasText: 'clean up' }).getByRole('button', { name: 'Approve' }).click();
+  await tA.locator('.item', { hasText: 'clean up' }).getByRole('button', { name: '✓ Approve' }).click();
   await expect(tA.locator('[data-tab=approved]')).toHaveText('Approved (1)'); await expect(tA.locator('.item')).toHaveCount(1);
   await avi.reload();
   await expect(inside(avi).locator('#counts')).toHaveText('1 approved, 1 waiting, 0 sent back');
@@ -90,9 +90,9 @@ test('send back with a note, he corrects it, and the old words cannot be approve
   await inside(avi).getByRole('button', { name: 'Fix' }).click(); await submit(avi, 'I helped Zaidy');
   await t.reload(); await expect(t.locator('.item')).toContainText('He changed this one');
   await inside(avi).getByRole('button', { name: 'Fix' }).click(); await submit(avi, 'I helped Bubby'); // while the teacher still sees the words before
-  await t.getByRole('button', { name: 'Approve' }).click();
+  await t.getByRole('button', { name: '✓ Approve' }).click();
   await expect(t.locator('#status')).toContainText('changed this entry'); await expect(t.locator('.item')).toContainText('I helped Bubby');
-  await t.getByRole('button', { name: 'Approve' }).click(); await expect(t.locator('[data-tab=approved]')).toHaveText('Approved (1)');
+  await t.getByRole('button', { name: '✓ Approve' }).click(); await expect(t.locator('[data-tab=approved]')).toHaveText('Approved (1)');
   await t.locator('[data-tab=approved]').click(); await t.getByRole('button', { name: 'Undo' }).click(); await expect(t.locator('[data-tab=pending]')).toHaveText('Waiting (1)');
   await a.close(); await b.close();
 });
