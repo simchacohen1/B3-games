@@ -163,6 +163,8 @@ async function waitForBar(page: Page, selector: string) {
     if (await page.locator(selector).first().isVisible().catch(() => false)) {
       // The activity gate shows a "checking" cover for a moment while it confirms the teacher's class.
       await page.locator('#b3-gate-overlay').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {});
+      // The site's own Loading cover (domain-redirect.js) can still lie over the page: a teacher cannot press the button then either.
+      await page.locator('#b3-slow-load').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {});
       return { shown: true, gate };
     }
     await page.waitForTimeout(200);
