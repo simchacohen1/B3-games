@@ -17,7 +17,7 @@ const work = (page: Page) => page.evaluate(async () => {
   const w = window as any, id = w.eval('studentId'), out: any = {};
   for (const k of ['attempts', 'submissions', 'reviews']) {
     const v = (await w.firebase.database().ref('posukPractice/' + k + '/' + id).once('value')).val() || {};
-    out[k] = k === 'submissions' ? Object.values(v).filter((s: any) => /^Bereishis_23_1[45]/.test(s.selectionKey)) : Object.fromEntries(Object.entries(v).filter(([n]) => /^Bereishis_23_1[45]/.test(n)));
+    out[k] = k === 'submissions' ? Object.values(v).filter((s: any) => /^ChayeiSarah_23_1[45]/.test(s.selectionKey)) : Object.fromEntries(Object.entries(v).filter(([n]) => /^ChayeiSarah_23_1[45]/.test(n)));
   }
   return JSON.stringify(out);
 });
