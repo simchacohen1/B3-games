@@ -15,17 +15,19 @@
  *   Rewards server ("chazara-live-start" / "chazara-live-report"), which decides and pays the points: 3 per completed minute
  *   (owner, 27 Dec 2026). The page shows the rate the server sends (pointsPerMinute), so it always matches what is paid.
  * Sound never leaves the computer: the microphone feeds only the Chayus Meter's local sound detection.
+ * Live mic status (live-status.js): while a session runs, a tiny 'mic hears him / quiet / paused' entry lets his teacher's
+ * class roster show who is reviewing aloud right now. No sound, no samples; removed when the session ends.
  */
 (function () {
   'use strict';
-  const CC = window.ChazaraCycle, TXT = window.ChazaraPesukimText, METER = window.ChayusMeter;
+  const CC = window.ChazaraCycle, TXT = window.ChazaraPesukimText, METER = window.ChayusMeter, LS = window.ChazaraLiveStatus;
   const $ = id => document.getElementById(id);
   const SCREENS = ['loading', 'signedOut', 'start', 'live', 'after', 'pesukim', 'choose'];
   const REPORT_EVERY_MS = 15000;
   const POINTS_PER_MINUTE = 3;   // until the server says otherwise (its pointsPerMinute); teacher preview uses this
   const state = {
     sid: '', name: '', preview: false, db: null, full: CC.normalize(null), cycle: CC.normalize(null), minutes: 5, extraKey: null,
-    mic: null, live: null, lastSession: null, choice: null
+    mic: null, live: null, lastSession: null, choice: null, classId: '', livePub: null, wake: null
   };
 
   // ---------- small helpers ----------
@@ -53,6 +55,8 @@
     document.querySelectorAll('.card.tall').forEach(card => fit(card, 380, 'height'));
     fit($('reviewList'), 110, 'maxHeight');
     fit($('liveMany'), 150, 'maxHeight');
+    fit($('liveRead'), 150, 'maxHeight');
+    fit($('finishGrid'), 110, 'maxHeight');
   }
   window.addEventListener('resize', () => fitScreen());
   let noticeTimer = 0;
@@ -225,7 +229,7 @@
         mic.warm.sample(rms, performance.now(), null, features);
         if (!$('start').hidden) $('micLevel').style.width = Math.min(100, Math.round(rms * 1400)) + '%';
       }, 150);
-      paintMic('on', 'Mic is on ✓', 'Ready. Your voice stays on this computer.');
+      paintMic('on', 'Mic is on ✓', state.preview ? 'Ready. Your voice stays on this computer.' : 'Ready. No sound is sent. While you review, your teacher can see whether the mic hears you.');
       return true;
     } catch (error) {
       if (stream) stream.getTracks().forEach(t => t.stop());
@@ -309,12 +313,17 @@
       startedAt: Date.now(), counted: new Set(), reviewed: [], moved: 0, saving: Promise.resolve(),
       points: 0, ppm: POINTS_PER_MINUTE, serverOk: !state.preview, serverMessage: state.preview ? 'Teacher preview: no points are saved.' : '',
       capped: false, heardEver: false, reportBusy: false, reportAgain: false, lastReportAt: Date.now(), reportedMinute: 0, finished: false,
-      startPromise: Promise.resolve()
+      startPromise: Promise.resolve(), usedRead: false
     };
+    live.from = live.keys[0] || null;   // where he started: the first pasuk shown (for a hands-free "where did you finish")
     live.speak.mark(t0);
+    live.voice = LS ? LS.voiceHold() : null;
+    liveStatus('start');
+    keepAwake(true);
     $('live').dataset.paused = '0';
     $('timerOf').textContent = 'of ' + CC.clock(minutes * 60);
     $('pauseBtn').textContent = '⏸ Pause';
+    $('liveSeen').hidden = !!state.preview || !LS;
     paintLiveCycle(); showPasuk(0);
     show('live');
     setView(state.view);
@@ -385,17 +394,26 @@
     creditPasuk(live.keys[live.index]);
     showPasuk(live.index + 1);
   }
-  // One pasuk or Many pesukim (owner, 25 Dec 2026). Only what is shown changes: the timer, mic and points go on as they were.
-  state.view = (() => { try { return localStorage.getItem('chazaraCycle_view') === 'many' ? 'many' : 'one'; } catch (_) { return 'one'; } })();
+  // One pasuk or Many pesukim (owner, 25 Dec 2026), or Hands-free (owner, 28 Dec 2026). Only what is shown changes: the
+  // timer, mic and points go on as they were.
+  const VIEWS = ['one', 'many', 'read'];
+  state.view = (() => { try { const v = localStorage.getItem('chazaraCycle_view'); return VIEWS.includes(v) ? v : 'one'; } catch (_) { return 'one'; } })();
+  const VIEW_HINT = {
+    one: 'Read and translate this pasuk aloud, then press Next.',
+    many: 'Read the marked pasuk aloud, then press Next.',
+    read: 'Read aloud from your Chumash or from here. No need to press anything: your time is counted by itself.'
+  };
   function setView(view) {
-    state.view = view === 'many' ? 'many' : 'one';
+    state.view = VIEWS.includes(view) ? view : 'one';
     try { localStorage.setItem('chazaraCycle_view', state.view); } catch (_) {}
-    const many = state.view === 'many', live = state.live;
-    [['viewOne', !many], ['viewMany', many]].forEach(([id, on]) => { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    const many = state.view === 'many', read = state.view === 'read', live = state.live;
+    [['viewOne', state.view === 'one'], ['viewMany', many], ['viewRead', read]].forEach(([id, on]) => { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on ? 'true' : 'false'); });
     $('live').dataset.view = state.view;
-    $('liveHebrew').hidden = many;
+    $('liveHebrew').hidden = many || read;
     $('liveMany').hidden = !many;
-    $('liveHint').textContent = many ? 'Read the marked pasuk aloud, then press Next.' : 'Read and translate this pasuk aloud, then press Next.';
+    $('liveRead').hidden = !read;
+    $('liveHint').textContent = VIEW_HINT[state.view];
+    if (live && read) live.usedRead = true;
     if (many && live && live.manyFor !== live.sessionId) {
       live.manyFor = live.sessionId;
       const box = $('liveMany'); box.innerHTML = '';
@@ -407,14 +425,48 @@
         box.appendChild(row);
       });
     }
+    if (read && live && live.readFor !== live.sessionId) { live.readFor = live.sessionId; fillReadText(live.keys); }
     // Many pesukim keeps one marked pasuk with Previous / Next, like One pasuk: only the marked one can count, never the
-    // pesukim further down the box that he may not have read.
+    // pesukim further down the box that he may not have read. Hands-free marks nothing and counts nothing.
     if (live) $('liveMany').querySelectorAll('.mrow').forEach((row, r) => row.classList.toggle('cur', r === live.index));
+    paintLiveFoot();
     fitScreen();
     if (many) markedToTop(false);
   }
+  // Hands-free text: his pesukim from his place, perek by perek like a Chumash page (the perek's name at each new perek, the
+  // pasuk's letter before each pasuk). It only shows text: nothing here can count a pasuk or move his place.
+  function fillReadText(keys) {
+    const box = $('liveRead'); box.innerHTML = ''; box.scrollTop = 0;
+    let perek = '';
+    keys.forEach(key => {
+      const p = CC.parseKey(key), id = p.sefer + '_' + p.perek;
+      if (id !== perek) {
+        perek = id;
+        const h = document.createElement('span'); h.className = 'read-perek';
+        h.textContent = (manySeforim(key) ? CC.seferInfo(p.sefer).hebrew + ' ' : '') + 'פרק ' + CC.hebNum(p.perek);
+        box.appendChild(h);
+      }
+      const span = document.createElement('span'); span.className = 'read-pasuk'; span.dataset.key = key;
+      const num = document.createElement('b'); num.className = 'read-num'; num.textContent = CC.hebNum(p.pasuk);
+      const text = document.createElement('span'); text.textContent = '…';
+      pasukText(key).then(t => { text.textContent = (t || '') + ' '; }).catch(() => { text.textContent = ' '; });
+      span.append(num, text);
+      box.appendChild(span);
+    });
+  }
+  // The screen stays on while a session runs (a boy reading from his Chumash may not touch it for minutes; a screen that
+  // goes dark would pause the session). Where the browser cannot, nothing changes.
+  async function keepAwake(on) {
+    try {
+      if (on && !state.wake && navigator.wakeLock && !document.hidden) {
+        state.wake = await navigator.wakeLock.request('screen');
+        state.wake.addEventListener('release', () => { state.wake = null; });
+      } else if (!on && state.wake) { const w = state.wake; state.wake = null; await w.release(); }
+    } catch (_) { state.wake = null; }
+  }
   $('viewOne').onclick = () => setView('one');
   $('viewMany').onclick = () => setView('many');
+  $('viewRead').onclick = () => setView('read');
   $('prevPasuk').onclick = () => state.live && showPasuk(state.live.index - 1);
   $('nextPasuk').onclick = () => nextPasuk();
   function sampleLive() {
@@ -428,6 +480,7 @@
     const view = live.meter.live();
     live.speak.sample(at, view.voiceHeard);
     if (view.voiceHeard) live.heardEver = true;
+    liveStatus('on', live.voice ? live.voice.sample(at, view.voiceHeard) : view.voiceHeard);
     paintVoiceBar(METER.rmsFromFloatSamples(mic.samples), view.voiceHeard);
     // A mic that hears nothing at all: one calm notice, not a label that keeps changing.
     if (view.micHealth === 'silent' && !live.silentWarned) { live.silentWarned = true; notice('The mic hears nothing. Is it muted?', true); }
@@ -441,6 +494,20 @@
     $('listenLevel').style.width = level + '%';
     $('listen').querySelector('.listen-bar').setAttribute('aria-valuenow', String(level));
     $('listen').dataset.heard = heard ? '1' : '0';
+  }
+  // His teacher's live roster: only for a signed-in boy (never a teacher preview), only while a session runs.
+  function liveStatus(what, heard) {
+    if (!LS || state.preview || !state.sid || !state.db) return;
+    if (what === 'start') {
+      if (state.livePub) state.livePub.stop();
+      // His class from his sign-in (b3ClassId): the rules accept only that class. No class known: nothing is sent.
+      const ws = (window.B3SiteSettings && window.B3SiteSettings.workspaceId) || 'b3-2026';
+      const at = LS.livePath(ws, state.classId, state.sid);
+      if (!at) return;
+      state.livePub = LS.publisher(state.db, at);
+      state.livePub.start('on');
+    } else if (what === 'stop') { if (state.livePub) state.livePub.stop(); state.livePub = null; }
+    else if (state.livePub) state.livePub.update(what, heard);
   }
   function counted() { return state.live ? state.live.speak.seconds() : 0; }
   function tickLive() {
@@ -458,7 +525,7 @@
   }
   function paintLiveFoot() {
     const live = state.live; if (!live) return;
-    $('liveFoot').textContent = live.serverMessage || 'Each time you press Next, your place is saved.';
+    $('liveFoot').textContent = live.serverMessage || (state.view === 'read' ? 'Your time and points are saved by themselves. When you finish, you can tap where you stopped.' : 'Each time you press Next, your place is saved.');
   }
   async function report() {
     const live = state.live;
@@ -501,6 +568,7 @@
     $('pauseBtn').textContent = '▶ Resume';
     $('listen').dataset.state = why === 'nomic' ? 'nomic' : 'paused';
     paintVoiceBar(0, false);
+    liveStatus(why === 'nomic' ? 'nomic' : 'paused');
     if (why === 'nomic') notice('The mic turned off. Press Resume to turn it on.', true);
     else if (why === 'hidden') notice('Paused while you were away.');
     report();
@@ -513,6 +581,9 @@
     $('live').dataset.paused = '0';
     $('pauseBtn').textContent = '⏸ Pause';
     $('listen').dataset.state = 'quiet';
+    if (live.voice) live.voice.reset();
+    liveStatus('on', false);
+    keepAwake(true);
   }
   $('pauseBtn').onclick = () => state.live && (state.live.paused ? resumeLive() : pauseLive('button'));
   $('finishBtn').onclick = () => finishLive('button');
@@ -524,6 +595,8 @@
     sampleLive(); // Count right up to the end, not only to the last 200 ms sample.
     if (why === 'time') live.speak.settle(); // the timer stopped him in the middle of a breath
     live.finished = true;
+    liveStatus('stop');
+    keepAwake(false);
     clearInterval(live.sampler); clearInterval(live.ticker);
     live.meter.pause(performance.now());
     $('finishBtn').disabled = true;
@@ -544,7 +617,7 @@
     }
     // The pasuk on the screen at the end is not counted (he did not move on from it): it is where he starts next time.
     await live.saving;   // every Next is saved before the summary shows
-    state.lastSession = { id: live.sessionId, startedAt: live.startedAt, minutes: live.minutes, elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) * live.ppm : live.points), ppm: live.ppm, serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, reviewed: live.reviewed.slice(), moved: live.moved, timeUp: why === 'time' };
+    state.lastSession = { id: live.sessionId, startedAt: live.startedAt, minutes: live.minutes, elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) * live.ppm : live.points), ppm: live.ppm, serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, reviewed: live.reviewed.slice(), moved: live.moved, timeUp: why === 'time', usedRead: live.usedRead || state.view === 'read', from: live.from };
     $('finishBtn').disabled = false;
     state.live = null;
     await saveSessionLog();
@@ -554,6 +627,7 @@
   async function saveSessionLog() {
     const s = state.lastSession; if (!s) return;
     const row = { at: s.startedAt, end: Date.now(), secs: s.elapsed, heard: s.counted, minutes: s.minutes, keys: s.reviewed };
+    if (s.usedRead) row.hf = true;
     try { await changeCycle(cur => CC.recordSession(cur, s.id, row)); } catch (e) { console.warn('Session log not saved', e); }
   }
 
@@ -562,10 +636,7 @@
   // where he starts next time, and one optional tap for the pasuk he was reading when he finished.
   function openAfter() {
     const s = state.lastSession;
-    const pos = CC.position(state.cycle);
-    $('afterPlace').textContent = pos.done + ' of ' + plural(pos.size, 'pasuk', 'pesukim') + ' this round';
-    $('afterBar').style.width = (pos.size ? Math.round(pos.done / pos.size * 100) : 0) + '%';
-    $('afterNext').textContent = 'Next time you start at ' + (pos.next ? refFor(pos.next) : '—');
+    openAfterTop();
     $('sumTime').textContent = CC.clock(s.elapsed);
     const heard = s.heard;
     $('sumSound').classList.toggle('none', !heard);
@@ -573,8 +644,16 @@
     $('sumPoints').textContent = plural(s.points, 'point', 'points') + ' earned';
     $('sumNote').textContent = state.preview ? 'Teacher preview: no points are saved.' : s.serverOk ? '(' + plural(s.ppm || POINTS_PER_MINUTE, 'point', 'points') + ' per completed minute)' : (s.message || 'Points could not be saved this time.');
     paintReviewed();
+    paintFinish();
     show('after');
     if (s.timeUp) notice('⏰ Time is up. Great Chazara!');
+  }
+  // His cycle card on the summary (also repainted after he says where he finished).
+  function openAfterTop() {
+    const pos = CC.position(state.cycle);
+    $('afterPlace').textContent = pos.done + ' of ' + plural(pos.size, 'pasuk', 'pesukim') + ' this round';
+    $('afterBar').style.width = (pos.size ? Math.round(pos.done / pos.size * 100) : 0) + '%';
+    $('afterNext').textContent = 'Next time you start at ' + (pos.next ? refFor(pos.next) : '—');
   }
   function paintReviewed() {
     const s = state.lastSession, list = $('reviewList'), keys = s.reviewed;
@@ -591,12 +670,60 @@
     }
   }
   $('afterDone').onclick = () => { state.extraKey = null; paintAll(); show('start'); };
+  $('finishDone').onclick = () => $('afterDone').onclick();
+  // ---------- Hands-free: where did you finish? (optional) ----------
+  // Owner, 28 Dec 2026: after a hands-free session he MAY tap the last pasuk he read (the perakim his teacher opened, then
+  // the pasuk, with its first words to find it). He confirms, and only then is his place saved: the next session starts at
+  // the pasuk after it. Nothing is guessed: no tap, no change. It is his own report, so it is saved as self-reported (on
+  // this session's row) and never counted as pesukim moved through. Skip or Done changes nothing: his time and points
+  // were already saved when the session ended.
+  function paintFinish() {
+    const s = state.lastSession, keys = CC.sortedKeys(state.cycle);
+    const ask = !!(s && s.usedRead && keys.length);
+    $('finishCard').hidden = !ask;
+    // A hands-free session with no Next pressed has nothing for the "You went through" card: only the question shows.
+    $('reviewedCard').hidden = ask && !s.reviewed.length;
+    // Exactly one Done on the screen: this card's when the card below is hidden.
+    $('finishDoneRow').hidden = !$('reviewedCard').hidden;
+    if (!ask) return;
+    $('finishSaved').hidden = !s.self; $('finishGrid').hidden = !!s.self || !!s.skipped; $('finishHint').hidden = !!s.self || !!s.skipped;
+    $('finishSkip').hidden = !!s.self || !!s.skipped;
+    if (s.self) $('finishSavedText').textContent = '✔ You finished at ' + refFor(s.self.to) + '. Next time you start at ' + refFor(CC.position(state.cycle).next) + '.';
+    if (s.skipped && !s.self) { $('finishSaved').hidden = false; $('finishSavedText').textContent = 'Skipped. Your place stays at ' + refFor(CC.position(state.cycle).next) + '.'; }
+    if (!s.self && !s.skipped) pasukGrid($('finishGrid'), keys, { preferKey: s.from, here: s.from && keys.includes(s.from) ? s.from : null, hereTag: 'You started here', onPick: key => pickFinish(key) });
+    fitScreen();
+  }
+  async function pickFinish(key) {
+    const s = state.lastSession; if (!s || s.finishBusy) return;
+    const keys = CC.sortedKeys(state.cycle);
+    const preview = CC.finishAt(state.cycle, s.from, key, Date.now(), s.roundBefore);
+    if (!preview.saved) return;
+    const n = preview.range.length;
+    const what = n > 1 && s.from && keys.includes(s.from) ? ' That is ' + plural(n, 'pasuk', 'pesukim') + ' from ' + refFor(s.from) + '.' : '';
+    if (!(await confirmBox('You finished at ' + refFor(key) + '?' + what + ' Next time you start at ' + refFor(preview.next) + '.'))) return;
+    s.finishBusy = true;
+    if (s.roundBefore == null) s.roundBefore = state.cycle.round;
+    const self = { to: key, n };
+    if (s.from && keys.includes(s.from)) self.from = s.from;
+    try {
+      await changeCycle(cur => {
+        const r = CC.finishAt(cur, s.from, key, Date.now(), s.roundBefore);
+        return CC.noteSelfFinish(r.cycle, s.id, self);
+      });
+      s.self = self; s.skipped = false;
+      if (preview.newRound) notice('🎉 You finished your whole cycle! It starts again.');
+    } catch (e) { console.error(e); notice('Your place could not be saved. Check the internet and try again.', true); }
+    s.finishBusy = false;
+    openAfterTop(); paintFinish();
+  }
+  $('finishSkip').onclick = () => { if (state.lastSession) { state.lastSession.skipped = true; paintFinish(); } };
+  $('finishChange').onclick = () => { const s = state.lastSession; if (!s) return; s.self = null; s.skipped = false; paintFinish(); };
   // ---------- The tap grid ----------
   // Picking a pasuk (owner, 22 Dec 2026): no long lists or drop-downs. Perek buttons on top (only perakim that have pesukim
   // here, so only the ones his teacher opened), then one big box per pasuk with its number and first words. One tap picks it.
   // multi: each tap ticks or unticks a box (Which pesukim did you review?). Returns picked() for the ticked keys.
   function pasukGrid(box, keys, opts) {
-    const { multi = false, preferKey = null, here = null, extraKey = null, onPick = null, mark = null } = opts || {};
+    const { multi = false, preferKey = null, here = null, hereTag = 'You are here', extraKey = null, onPick = null, mark = null } = opts || {};
     const { groups, start } = CC.gridGroups(keys, state.choice, preferKey);
     const picked = new Set(), many = new Set(groups.map(g => g.sefer)).size > 1;
     box.innerHTML = '';
@@ -615,7 +742,7 @@
         const b = document.createElement('button'); b.type = 'button'; b.className = 'pbox'; b.dataset.key = key;
         b.innerHTML = '<b class="pbox-num" lang="he" dir="rtl"></b><span class="pbox-words" lang="he" dir="rtl">…</span><span class="pbox-tag"></span>';
         b.querySelector('.pbox-num').textContent = CC.hebNum(p.pasuk);
-        const tag = key === here ? 'You are here' : key === extraKey ? 'extra practice' : '';
+        const tag = key === here ? hereTag : key === extraKey ? 'extra practice' : '';
         b.querySelector('.pbox-tag').textContent = tag;
         b.classList.toggle('here', key === here);
         b.setAttribute('aria-label', refFor(key) + (tag ? ' (' + tag + ')' : ''));
@@ -807,7 +934,8 @@
         document.querySelector('.who').appendChild(a);
       }
     }
-    if (!state.preview) window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
+    if (!state.preview) window.__B3_PAGE_AS_BOY__=true;
+    if (!state.preview) { const u = firebase.auth().currentUser; if (u) u.getIdTokenResult().then(t => { state.classId = String((t && t.claims && t.claims.b3ClassId) || ''); }).catch(() => {}); } // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
     $('studentName').textContent = state.name;
     if (!state.preview && !state.sid) { show('signedOut'); return; }
     paintAll();

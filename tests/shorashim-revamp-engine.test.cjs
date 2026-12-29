@@ -557,9 +557,10 @@ test('a word he picks as known is learning, not mastered, and joins his games at
   assert.equal(words[L3[0]].src, 'picked'); assert.equal(E.statusOf(words[L3[0]]), 'learning'); assert.ok(E.isPicked(words[L3[0]]));
   assert.equal(E.summary(bank, words, profile).mastered, 0, 'picking does not master it');
   // it is asked in the games, mixed in with his first batch of new words
-  const rand = E.mulberry32(3); let asked = 0;
+  const rand = E.mulberry32(3); let asked = 0, since = 0;
   for (let q = 0; q < 30; q++) {
-    const it = E.pickNext({ bank, words, profile, day, rand, hist });
+    const it = E.pickNext({ bank, words, profile, day, rand, hist, sinceMaint: since });   // it comes as a review word (owner 2026-12-26)
+    since = it.reason === 'review' ? 0 : since + 1;
     if (!words[it.id]) { words[it.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id: it.id, ok: true }); continue; }
     if (it.id === L3[0]) { asked++; assert.notEqual(it.reason, 'new', 'no Meet screen for a word he knows'); }
     const gap = E.gapSince(hist, it.id); words[it.id] = E.applyAnswer(words[it.id], { activity: it.activity, correct: true, day, gap }); hist.push({ id: it.id, ok: true });
@@ -683,4 +684,12 @@ test('retest: a level the teacher sets later counts over it', () => {
   const log = { [E.retestKey('2026-12-16', 1, 10, 30)]: 2000 }, saved = { start: 10, startBy: 'teacher', placedAt: 1000 };
   assert.equal(E.resolvePlacement(saved, { startLevel: 10, updatedAt: 1000 }, 70, log).profile.start, 30);
   assert.equal(E.resolvePlacement(saved, { startLevel: 12, updatedAt: 3000 }, 70, log).profile.start, 12);
+});
+
+test('an old starting level never hides a word: after the last words, the ones before his start come too (issue 1606)', () => {
+  const start = bank.levels.length - 3, done = () => Object.assign(E.newWord(D(0)), { s: 'mastered', sp: 3, right: { heb_to_meaning: 2, meaning_to_heb: 1 }, last: D(0), masteredOn: D(0), due: D(60) }), words = {}, met = [];
+  assert.equal(E.freshIds(bank, words, { start }, 1)[0], bank.levels[start - 1].ids[0], 'he goes on from his own place first'); assert.equal(E.atEnd(bank, words, { start }), false);
+  for (let i = 0; i < 2000; i++) { const p = E.pickNext({ bank, words, profile: E.updateProfile(bank, words, { start }).profile, day: D(1), rand: () => 0.5, hist: [] }); if (!p || p.reason !== 'new') break; met.push(p.id); words[p.id] = done(); }
+  assert.equal(new Set(met).size, bank.entries.length, 'every word came, once'); assert.equal(met[0], bank.levels[start - 1].ids[0]); assert.ok(met.indexOf(bank.levels[0].ids[0]) > met.indexOf(bank.levels[bank.levels.length - 1].ids[0]), 'the early ones last');
+  assert.equal(E.updateProfile(bank, words, { start }).profile.start, start, 'his start itself does not change');
 });
