@@ -28,13 +28,15 @@ async function start(page: Page, posuk: number) {
   await expect(page.locator('#smallOnBtn')).toBeVisible({ timeout: 60000 });
   await page.locator('#smallOnBtn').click();
 }
+// Leaves nothing behind (the test's own dialog handler says yes).
+const throwAway = async (page: Page) => { await page.locator('#splitOffBtn').click(); await expect(page.locator('#combinedRecordBtn')).toBeVisible(); await page.waitForTimeout(1500); };
 const stored = (page: Page, posuk: number) => page.evaluate(async key => {
   const w = window as any, id = await w.eval('studentId');
   const get = async (p: string) => (await w.firebase.database().ref('posukPractice/' + p + '/' + id).once('value')).val() || {};
   const tries = Object.values(((await w.firebase.database().ref('posukPractice/attempts/' + id + '/' + key).once('value')).val()) || {}) as any[];
   const open = tries.filter(a => a.partAudio && !a.combinedDiscarded && a.combinedSubmitted !== true);
   return { parts: open.flatMap(a => Object.keys(a.partAudio)).sort(), sent: Object.values(await get('submissions')).filter((s: any) => s.selectionKey === key).length };
-}, 'Bereishis_23_' + posuk);
+}, 'ChayeiSarah_23_' + posuk);
 
 test.beforeAll(async ({ browser: real }) => { const browser = await branchBuild(real, SITE); const p = await teacherPage(browser, SITE, CLASS); await p.context().close(); });
 
@@ -62,7 +64,7 @@ test('no internet when a part is finished, then the page loads again: every fini
   // He opens it again later: still there, and each part once.
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('.split-row.recorded')).toHaveCount(3, { timeout: 60000 });
-  await wholePosuk(page);
+  await throwAway(page);
   await page.context().close();
 });
 
@@ -79,7 +81,7 @@ test('the page loads again at once after a part, and he moves to another posuk a
   await openPosuk(page, SITE, 23, 11);
   await expect(row(page, 1), 'left right after the part').toHaveClass(/recorded/, { timeout: 60000 });
   await expect(tag(page, 1)).toContainText(/and saved/, { timeout: 60000 });
-  await wholePosuk(page);
+  await throwAway(page);
   await page.context().close();
 });
 
@@ -96,6 +98,6 @@ test('the first save is refused once: that part and the next ones are still save
   await expect(tag(page, 1)).toContainText(/and saved/, { timeout: 30000 });
   await expect(tag(page, 0)).toContainText(/and saved/, { timeout: 60000 });
   await shot(page, '4-a-refused-save-is-tried-again');
-  await wholePosuk(page);
+  await throwAway(page);
   await page.context().close();
 });
