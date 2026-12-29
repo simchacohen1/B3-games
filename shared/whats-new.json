@@ -9,15 +9,19 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
-            "Yiddish Story 2: you decide who can use it. The steps you open are open to every boy in the class, also before he finishes Story 1. All closed means nobody can open it.",
+            "Hebrew tiles: Match the Meaning and Find the Shoresh now work with several pesukim, and each whole pasuk is written on top. Choose My Whiteboard to move the words in front of the class.",
             "Shorashim games: the Hebrew word now stands alone. Pictures are only next to the English answers, so a picture never gives the Hebrew word away.",
             "Shorashim: only English is read aloud, never Hebrew. The 🔊 in the shoresh games now works for every word.",
+            "Hebrew tiles has a new, larger window with three clear steps: choose pesukim, choose an activity, choose where it goes. You see the whole pasuk and the real tiles before you send.",
+            "Whiteboard: buttons in a question box, like Open, now always work, also when a word of the board is right under them.",
+            "Yiddish Story 2: you decide who can use it. The steps you open are open to every boy in the class, also before he finishes Story 1. All closed means nobody can open it.",
+            "Shorashim: no more word check before a boy starts. He goes straight into the class's words, review first. He can still check what he knows if he wants to. Starting levels are gone from your page.",
             "Shorashim: a boy who has it open on two computers or in two tabs keeps the stars from both.",
             "Shorashim is simpler: you choose the class's words (regular path, a perek or your list). Boys review first, then learn new words. New: Dictionary, cards to print. Weekly booklet: SOLS Shoroshim.",
             "Principals: reports count Class Pointer only for the teacher who opened it, show how often boys joined, and say “Not known” when something could not be read.",
             "Chazara: on the class report, Choose pesukim your class learned. Every boy's list fills in by itself. Pressing Next saves his place, and you see each session's date and pesukim.",
             "Chazara: boys now get 3 points for every full minute they review aloud (5 minutes = 15 points), up to 20 minutes a day. Points already earned stay as they were.",
-            "Yiddish Story 2: the words a boy knows are now colored in the story, as in Story 1. Green is learned, orange is practicing, blue is new in this step. Words he learned in Story 1 are green too.",
+            "Yiddish stories: vocabulary words are colored in the text, the same for you and every boy. Green words were introduced in an earlier story or step; blue words are the ones being learned now.",
             "Shorashim: a new extra game, Timed matching. A boy matches Hebrew words to their meanings against the clock, and his best time is saved. It does not change his level.",
             "Every page now has the same two buttons at the top: ← Back (the page before) and 🏠 Home (Teacher Home for you, the boys' home for a boy).",
             "Recording: the page no longer moves or refreshes by itself while a boy is recording or his recording is still being saved. If the computer tries to refresh it, the boy is asked first.",
@@ -39,6 +43,8 @@
             "Whiteboards: tap pesukim or Mishnayos to show them as large, clear text, on your own whiteboard or on every boy's board. “Put it in order” is no longer offered; saved ones still open.",
             "Hebrew tiles: make a list of boards, each with its own activity, and try them yourself first. Boys press Check answers and see only their own score. You see everyone's score and tries.",
             "Hebrew tiles: press 🎨 Style to choose the font, size, color, bold and line spacing before you send, with a preview. Each board on a list can have its own look.",
+            "My Whiteboard has its own 🔤 Hebrew tiles button. Try an activity privately first. Nothing opens on the boys' screens until you press Send and say yes.",
+            "Whiteboards: with Select, a boy now sees a normal arrow. The cross shows only when he can draw.",
             "Student Whiteboards: the “Bring it back” question and the drawing tip no longer cover a boy's board. “Bring it back” also never replaces an activity you just sent.",
             "Quiz Center: the “Show on Zoom” button is gone from Quiz control.",
             "Quiz Center: in a question's results, typed answers you have not marked yet now show as waiting, not as wrong.",
@@ -82,7 +88,8 @@
             "Posuk Practice, Marking: pick a boy to see all his recordings in one list, then go through them with ← Previous and Next →. You can also write him a comment with any grade.",
             "Sending a recording in Posuk Practice is now free. The boy earns half his grade in points, up to 5: a 10 or 9 is 5 points, an 8 or 7 is 4. You still grade 0 to 10. Mishnayos Practice has not changed.",
             "When Posuk Practice is closed, tapping a posuk now says so.",
-            "Marking, Earlier recordings: a posuk sent in parts now lists its parts top to bottom, and each part has its own play button."
+            "Marking, Earlier recordings: a posuk sent in parts now lists its parts top to bottom, and each part has its own play button.",
+            "Marking: some boys' recordings stayed on Loading and now play. If a recording cannot open, the page says so and has a Try again button."
           ]
         },
         {
@@ -140,7 +147,8 @@
             "Chazara, My pesukim: the list now fills the screen so a boy sees many pesukim at once, and it opens on the newest perek you opened in Choose perakim.",
             "Chazara: boys pick pesukim by tapping big boxes, one per pasuk, instead of long lists and drop-downs. Only the perakim you opened show, starting on the newest one.",
             "Your Chazara tile on Teacher Home now opens the new Chazara class report (with Choose perakim). A small \"Old Chazara Chart\" link there still opens the old chart.",
-            "Chazara: boys can show one pasuk or many at once, Next goes round the cycle without stopping, and after a session they tap just the first and last pasuk they reviewed (or All pesukim)."
+            "Chazara: boys can show one pasuk or many at once, Next goes round the cycle without stopping, and after a session they tap just the first and last pasuk they reviewed (or All pesukim).",
+            "Chazara class report: a new Live now bar shows, while boys review, whose mic hears him, who is quiet or paused, and who is not reviewing. No sound is sent."
           ]
         },
         {
@@ -167,6 +175,7 @@
           "title": "Homework",
           "icon": "📚",
           "items": [
+            "Homework: a Posuk Practice part ticks by itself once the boy really sends his recording for those pesukim, also when he went straight to Posuk Practice. Until then he sees what is left.",
             "New in Create Assignment: 📒 Workbook. Pick the workbook and type the pages, like 31-33. Boys send a photo or file of each page, and you see which pages are missing.",
             "After handing in, a boy sees a clear Forgot a page? Send more button."
           ]
