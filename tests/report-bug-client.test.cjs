@@ -169,4 +169,14 @@ test('REGRESSION #1587: the buttons keep clear of the boy\'s permanent line, whi
   }
   assert.equal(floorFor(null, 768, 264), 768, 'no line (a teacher): nothing changes');
   assert.match(src, /function isFree\(x, y, w, h\) \{\n    if \(touches\(noticeBox\(\), x, y, w, h\)\) return false;/);
+// 28 Dec 2026: on a phone the two buttons sat on a game's own Left / Jump / Right buttons and on a worksheet's last line.
+test('a page that is one big activity keeps a place for the buttons in its own bar', () => {
+  const sizes = [{ w: 264, h: 26 }, { w: 66, h: 30, compact: true }, { w: 120, h: 26 }, { w: 30, h: 30, compact: true }];
+  const r = (left, top, w, h) => ({ left, top, right: left + w, bottom: top + h, width: w, height: h });
+  assert.deepEqual(R.slotSpot(r(1088, 10, 264, 32), 1366, 768, sizes), { x: 1088, y: 13, w: 264, h: 26, compact: false });
+  assert.deepEqual(R.slotSpot(r(314, 72, 66, 32), 390, 740, sizes), { x: 314, y: 73, w: 66, h: 30, compact: true });
+  assert.equal(R.slotSpot(r(314, -40, 66, 32), 390, 740, sizes), null, 'scrolled away: the usual search');
+  assert.equal(R.slotSpot(null, 390, 740, sizes), null);
+  const view = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-activities', 'view.html'), 'utf8');
+  assert.match(view, /<span data-bug-slot aria-hidden="true"><\/span>\s*<\/header>/);
 });
