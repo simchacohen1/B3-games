@@ -82,7 +82,7 @@ test('2. the same activity in both classes: each class has its own approvals', a
 test('3. teachers and boys do not get the wider choice, and the list has class names only', async () => {
   for (const p of [teacher, stranger, inOne]) {
     expect((await call(p, { action: 'distribution' })).status).toBe(403);
-    expect((await call(p, { action: 'assign', id, add: ['TEST-BEIS'] })).status).toBe(403);
+    expect((await call(p, { action: 'assign', id, add: ['TEST-BEIS'] })).status, 'a teacher is told it is not his, a boy that he may not').toBe(p === inOne ? 403 : 404);
   }
   const mine = (await call(teacher, { action: 'mine' })).data; expect('owner' in mine).toBe(false); expect('otherClasses' in mine).toBe(false);
   await page1(teacher); await openUpload(teacher); await expect(teacher.getByRole('button', { name: 'Other grades and classes' })).toHaveCount(0);
