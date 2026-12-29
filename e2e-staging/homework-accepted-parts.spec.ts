@@ -89,7 +89,7 @@ test('accepted homework: one clear Done, no redundant part Mark done, real pages
     await signInStudent(s, { name: boy1.name, passcode: boy1.passcode, classId }, HW_SITE);
     const card = (aid: string) => s.locator('[data-assignment-card="' + aid + '"]');
     const openBoy = async (aid: string, finished = false) => { await s.goto(HW_SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
-      if (finished) await s.getByRole('button', { name: /Finished/ }).click({ timeout: 45000 }); // done homework sits under Finished
+      if (finished) await s.locator('#tab-finished').click({ timeout: 45000 }); // done homework sits under Finished
       await expect(card(aid)).toBeVisible({ timeout: 45000 }); const d = card(aid); if ((await d.getAttribute('open')) === null) await d.locator('summary').first().click(); };
     await openBoy(one);
     const box = card(one).locator('[data-workbook-box]');
