@@ -1837,7 +1837,7 @@
         k.small.title=n?skippedText(got.skipped):'';
       }
     }
-    const WHY={small:kind=>kind==='meaning'?'no English word':'small word, no shoresh to find',context:()=>'means something else here',unknown:()=>'not in our list yet'};
+    const WHY={small:kind=>kind==='meaning'?'no English':'no shoresh',context:()=>'other meaning',unknown:()=>'not in list'};
     function edit(kind){
       const rows=rowsOf(kind),grid=el('div','boards-tiles-words'),inputs=[],wraps=[],heads=[];
       rows.forEach((r,i)=>{

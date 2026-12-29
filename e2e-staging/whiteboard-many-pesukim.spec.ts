@@ -131,6 +131,7 @@ test('several pesukim with their whole text, and an activity that works on My Wh
   await shoresh.getByRole('button', { name: /Check words/ }).click();
   const editor = picker.locator('.boards-tiles-editor'); await expect(editor).toBeVisible();
   await expect(editor).toContainText(/ready/); await expect(editor).toContainText(/not in our list yet/); await expect(editor).toContainText(/nothing to match/);
+  expect(await editor.locator('.boards-tiles-word input').evaluateAll(list => list.filter(e => { const i = e as HTMLInputElement, s = getComputedStyle(i), c = document.createElement('canvas').getContext('2d')!; c.font = s.font; return !i.value && i.clientWidth && c.measureText(i.placeholder).width > i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1; }).length), 'no hint is cut off').toBe(0);
   expect(await fitsScreen()).toBe(true); await shot(t, 'teacher-check-words-says-why');
   const all = editor.getByRole('button', { name: /Show all \d+ words/ }); if (await all.count()) { await all.click(); await shot(t, 'teacher-check-words-all'); expect(await fitsScreen()).toBe(true); }
   await editor.getByRole('button', { name: /Back/ }).click();
@@ -159,14 +160,14 @@ test('several pesukim with their whole text, and an activity that works on My Wh
   await shot(t, 'teacher-a-phrase-in-its-whole-pasuk'); await practice.getByRole('button', { name: '✕' }).click();
 
   // ---- My Whiteboard: the words move there ----
-  await pesukim(1, 3);
+  await pesukim(1, 3); await picker.getByRole('button', { name: /All on one board/ }).click();
   await meaning.getByRole('button', { name: /Do it on my whiteboard/ }).click();
   await expect(dialog).toBeHidden({ timeout: 45000 });
   const live = () => t.evaluate(() => { const on = (window as any).ClassPointerPdf.liveActivity(); return on ? { id: on.id, act: on.state.act, tiles: on.state.tiles, answers: on.state.answers, result: on.state.result } : null; }) as Promise<any>;
   await expect.poll(async () => !!(await live()), { timeout: 20000 }).toBe(true);
   expect(await t.evaluate(() => (window as any).ClassPointerPdf.isBoardShared())).toBe(false);
   const tools = t.locator('.cp-live-tiles'), check = tools.getByRole('button', { name: /Check answers/ }); await expect(check).toBeDisabled();
-  const onMine = (x: number, y: number) => t.evaluate(([x, y]) => { const w = window as any, id = w.ClassPointerPdf.liveActivity().id, [a, b] = w.ClassPointerBridge.highlights().find((s: any) => s.id === id).points, r = document.querySelector('.pdfContent')!.getBoundingClientRect(); return { x: r.left + (a.x + (b.x - a.x) * x) * r.width, y: r.top + (a.y + (b.y - a.y) * y) * r.height }; }, [x, y]);
+  const onMine = (x: number, y: number) => t.evaluate(([x, y]) => { const w = window as any, id = w.ClassPointerPdf.liveActivity().id, [a, b] = w.ClassPointerBridge.highlights().find((s: any) => s.id === id).points, r = document.querySelector('#pdfContent')!.getBoundingClientRect(); return { x: r.left + (a.x + (b.x - a.x) * x) * r.width, y: r.top + (a.y + (b.y - a.y) * y) * r.height }; }, [x, y]);
   const moveMine = async (id: string, box: string, hold?: () => Promise<void>) => {
     const s = await live(), from = s.tiles.find((x: Tile) => x.id === id), to = await boxSpot(t, s.act, box), a = await onMine(from.x, from.y), b = await onMine(to.x, to.y - .02);
     await t.mouse.move(a.x, a.y); await t.mouse.down(); await t.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 }); if (hold) await hold(); await t.mouse.move(b.x, b.y, { steps: 4 }); await t.mouse.up();
@@ -217,7 +218,7 @@ test('several pesukim with their whole text, and an activity that works on My Wh
   expect((await live()).tiles.every((x: Tile) => !!x.box)).toBe(true); expect(pages).toBeGreaterThan(0);
 
   // ---- Send: only now, after a yes, each boy gets his own fresh copy of the two pesukim ----
-  await entry.click(); await pesukim(1, 3); asked.length = 0;
+  await entry.click(); await pesukim(1, 3); await picker.getByRole('button', { name: /All on one board/ }).click(); asked.length = 0;
   await shoresh.getByRole('button', { name: /Send to students/ }).click(); await expect(dialog).toBeHidden({ timeout: 60000 }); expect(asked.length).toBeGreaterThan(0);
   for (const p of [A, B]) { await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 }); await expect.poll(async () => (await state(p, 0))?.act?.source?.length, { timeout: 45000 }).toBe(2); expect(JSON.stringify(await board(p))).not.toMatch(/answers/); expect((await state(p, 0)).tiles.every(x => !x.box)).toBe(true); }
   const sent = await lastMade(); expect((await state(A, 0)).act.source.map((x: any) => x.text)).toEqual(sent.activity.source.map((x: any) => x.text));
