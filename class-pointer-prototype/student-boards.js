@@ -2253,7 +2253,7 @@
       const disabled=excluded(m,mode),paused=isBlocked(m)||disabled,screens=mode==='screens',tile=tiles.get(id),live=screens?streamOf(m):null,LM=window.ClassPointerLiveMirror,holding=!!(tile&&tile.heldAt),mirrorOn=screens&&!paused&&!live&&(canMirror(m)||(holding&&!!LM&&LM.ready(m)));
       if(tile&&!grid.hidden){
         tile.node.classList.toggle('blocked',paused);tile.node.classList.toggle('screen',screens);
-        tile.block.textContent=paused?'✅ Allow':'🚫 Pause';tile.block.title=(paused?'Allow ':'Pause ')+m.name;tile.block.setAttribute('aria-label',tile.block.title);
+        tile.block.textContent=paused?'✅ Allow':'🚫 Pause';tile.block.title=(paused?'Allow ':'Pause ')+m.name;tile.block.setAttribute('aria-label',tile.block.title);tile.block.setAttribute('data-icon',paused?'✅':'🚫');
         tile.note.textContent=holding?'':disabled?'Not selected for '+(screens?'screen sharing':'whiteboard'):paused?'⏸ Paused':screens&&!live&&mirrorOn?(LM&&LM.ready(m)?'':'Connecting to their page…'):screens&&!live?'Waiting for their screen…':screens&&stoppedOf(m)?'⏸ Sharing stopped. Waiting for them to resume…':'';
         tile.canvas.hidden=screens;tile.video.hidden=!screens||paused||!live;tile.mirror.hidden=!mirrorOn||id===focusId;tile.node.classList.toggle('held',holding);
         if(LM){if(mirrorOn&&id!==focusId)LM.attach(m,tile.mirror,false);else LM.detach(m,tile.mirror)}
@@ -2884,7 +2884,7 @@
     if(!btn)return;const P=window.ClassPointerPresent;
     if(!P||!allowed||!P.canPresent(m)){btn.hidden=true;return}
     btn.hidden=false;const on=P.isPresenter(m);   // boys cannot ask to be shown: the tile button is only Show or Stop
-    btn.textContent=on?'⏹ Stop':'📺 Show';
+    btn.textContent=on?'⏹ Stop':'📺 Show';btn.setAttribute('data-icon',on?'⏹':'📺');   // data-icon: all that shows on a very small tile (student-boards.css)
     btn.title=on?'Stop showing '+m.name+' to the class':'Show '+m.name+' to the whole class';btn.setAttribute('aria-label',btn.title);
     btn.classList.toggle('on',on);
   }
@@ -2892,7 +2892,7 @@
     if(!btn)return;
     btn.hidden=!show;if(!show)return;
     const asked=askedShare.has(askKey(m));
-    btn.textContent=asked?'✖ Stop asking':'📣 Ask to share';
+    btn.textContent=asked?'✖ Stop asking':'📣 Ask to share';btn.setAttribute('data-icon',asked?'✖':'📣');
     btn.title=asked?'Stop asking '+m.name+' to share his screen':'Ask '+m.name+' to share his whole screen, so you can see apps and websites outside sols.tools. Without it you only see his sols.tools page.';
     btn.setAttribute('aria-label',asked?'Stop asking '+m.name+' to share':'Ask '+m.name+' to share his screen');
     btn.classList.toggle('asked',asked);
