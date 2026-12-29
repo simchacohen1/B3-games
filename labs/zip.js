@@ -209,6 +209,26 @@
     return { files: files, main: main, skipped: skipped };
   }
 
+  /* files: [{ name, text }] -> Uint8Array: a plain ZIP (not squeezed), for the starter a teacher downloads. */
+  function make(files) {
+    var parts = [], list = [], at = 0;
+    files.forEach(function (f) {
+      var name = new TextEncoder().encode(checkName(f.name, LIMITS)), data = new TextEncoder().encode(f.text), crc = crc32(data);
+      var h = new DataView(new ArrayBuffer(30)), c = new DataView(new ArrayBuffer(46));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); h.setUint16(12, 0x21, true);
+      h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x800, true); c.setUint16(14, 0x21, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, at, true);
+      parts.push(new Uint8Array(h.buffer), name, data); list.push(new Uint8Array(c.buffer), name);
+      at += 30 + name.length + data.length;
+    });
+    var end = new DataView(new ArrayBuffer(22)), size = list.reduce(function (n, p) { return n + p.length; }, 0);
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, at, true);
+    var all = parts.concat(list, [new Uint8Array(end.buffer)]), out = new Uint8Array(at + size + 22), pos = 0;
+    all.forEach(function (p) { out.set(p, pos); pos += p.length; });
+    return out;
+  }
+
   function isZipName(name) { return /\.zip$/i.test(String(name || '')); }
-  return { open: open, isZipName: isZipName, LIMITS: LIMITS };
+  return { open: open, make: make, isZipName: isZipName, LIMITS: LIMITS };
 });

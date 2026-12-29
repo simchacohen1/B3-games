@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>My lab · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261211-limits">
+<link rel="stylesheet" href="style.css?v=20261229-start1">
 </head>
 <body>
 <header class="top">
@@ -19,7 +19,9 @@
   <p class="msg" id="msg">Loading…</p>
   <div class="cols" id="app" hidden>
     <section class="panel" aria-labelledby="formTitle">
-      <h2 id="formTitle">Upload a new tool</h2>
+      <h2 id="formTitle">Create a tool</h2>
+      <div class="row" id="ways"><button class="b" id="wayFiles" type="button" aria-pressed="true">Upload my files</button><button class="b alt" id="wayTemplate" type="button" aria-pressed="false">Start from an existing tool</button></div>
+      <div class="tools" id="gallery" hidden></div>
       <p class="note" style="margin:0">A ZIP of your tool, or its page (.html) and its other files (.js, .css, pictures, sounds). Up to 5 MB in all. It goes live right away for the classes you tick, closed until you open it in 🔒 What can the boys use?</p>
       <div class="row">
         <div class="grow"><label class="f" for="name">Name</label><input type="text" id="name" maxlength="60" placeholder="For example: Parsha word match" style="width:100%"></div>
@@ -32,7 +34,7 @@
       <div class="classes" id="classes"></div>
       <div class="warn" id="warn" hidden></div>
       <p class="err" id="err" role="alert"></p>
-      <div class="row"><button class="b" id="save" type="button">Upload</button><button class="b alt" id="cancelEdit" type="button" hidden>Cancel</button><span id="status" role="status" class="ok"></span></div>
+      <div class="row"><button class="b" id="save" type="button">Upload</button><button class="b alt" id="preview" type="button" hidden>Preview</button><button class="b alt" id="cancelEdit" type="button" hidden>Cancel</button><span id="status" role="status" class="ok"></span></div>
     </section>
     <section class="panel" aria-labelledby="toolsTitle">
       <h2 id="toolsTitle">My tools <small id="count" class="note"></small></h2>
@@ -40,6 +42,10 @@
     </section>
   </div>
 </main>
+<dialog class="preview" id="previewBox" aria-label="Preview of your tool">
+  <div class="row"><strong>Preview</strong><span class="note" style="margin:0">Pretend names. Nothing is saved.</span><span class="grow"></span><button class="b" id="asBoy" type="button">See it as a boy</button><button class="b alt" id="asTeacher" type="button">See it as the teacher</button><button class="b alt" id="closePreview" type="button">Close</button></div>
+  <div id="previewFrame"></div>
+</dialog>
 <script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
@@ -47,11 +53,14 @@
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="labs-api.js?v=20261210-labs1"></script>
 <script src="bundle.js?v=20261229-zip1"></script>
-<script src="zip.js?v=20261229-zip1"></script>
+<script src="zip.js?v=20261229-start1"></script>
+<script src="templates.js?v=20261229-start1"></script>
+<script src="bridge.js?v=20261211-follow"></script>
+<script src="preview.js?v=20261229-start1"></script>
 <script>
 (function () {
   'use strict';
-  var api = window.B3Labs, el = api.el, B = window.B3LabBundle;
+  var api = window.B3Labs, el = api.el, B = window.B3LabBundle, T = window.B3LabTemplates;
   var $ = function (id) { return document.getElementById(id); };
   var state = { lab: '', tools: [], classes: [], maxBytes: 5 * 1024 * 1024, editing: null, bundled: null, pick: 0, zipNotReady: false };
   var helperText = null;
@@ -106,7 +115,7 @@
 
   function resetForm() {
     state.editing = null; state.bundled = null; state.pick += 1; state.zipNotReady = false;
-    $('formTitle').textContent = 'Upload a new tool';
+    $('formTitle').textContent = 'Create a tool'; $('ways').hidden = false; $('preview').hidden = true; showWay(false);
     $('save').textContent = 'Upload';
     $('cancelEdit').hidden = true;
     $('name').value = ''; $('icon').value = '🧪'; $('files').value = '';
@@ -117,7 +126,7 @@
   function startEdit(t) {
     resetForm();
     state.editing = t;
-    $('formTitle').textContent = 'Change "' + t.name + '"';
+    $('formTitle').textContent = 'Change "' + t.name + '"'; $('ways').hidden = true;
     $('save').textContent = 'Save changes';
     $('cancelEdit').hidden = false;
     $('name').value = t.name; $('icon').value = t.icon || '🧪';
@@ -137,7 +146,7 @@
   }
   $('files').addEventListener('change', function () {
     var pick = ++state.pick;
-    state.bundled = null; state.zipNotReady = false; $('warn').hidden = true; $('err').textContent = ''; $('fileNote').textContent = '';
+    state.bundled = null; $('preview').hidden = true; state.zipNotReady = false; $('warn').hidden = true; $('err').textContent = ''; $('fileNote').textContent = '';
     var files = Array.prototype.slice.call($('files').files || []);
     if (!files.length) return;
     if (files.some(function (f) { return B3LabZip.isZipName(f.name); })) { readZip(files, pick); return; }
@@ -158,15 +167,77 @@
     $('fileNote').textContent = 'Opening the ZIP…';
     files[0].arrayBuffer().then(function (data) { return B3LabZip.open(data); }).then(function (z) {
       if (pick !== state.pick) return;
-      var r = B.bundle(z.files, { helper: helperText, main: z.main, maxChars: state.maxBytes * 1.6 });
+      var r = B.bundle(T.withoutHelper(z.files), { helper: helperText, main: z.main, maxChars: state.maxBytes * 1.6 });
       if (r.outside.length) throw new Error('This tool loads things from the internet: ' + r.outside.slice(0, 5).join(', ') + '. Put those files in the ZIP instead.');
       if (new Blob([r.html]).size > state.maxBytes) throw new Error('This tool is bigger than 5 MB when joined into one page. Use smaller pictures and sounds.');
       state.zipNotReady = false;
       showBundle(r, z.files.length, z.skipped);
     }).catch(function (e) { if (pick === state.pick) { $('fileNote').textContent = ''; $('err').textContent = e.message || 'This ZIP could not be read.'; } });
   }
+  // ---- Start from an existing tool (templates.js): a copy of its files, which becomes his own new tool when he uploads it ----
+  function showWay(template) {
+    $('gallery').hidden = !template;
+    $('wayFiles').className = template ? 'b alt' : 'b'; $('wayTemplate').className = template ? 'b' : 'b alt';
+    $('wayFiles').setAttribute('aria-pressed', String(!template)); $('wayTemplate').setAttribute('aria-pressed', String(template));
+  }
+  function getText(path) { return fetch(path, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('This tool could not be loaded. Please try again.'); return r.text(); }); }
+  function starterFiles(t) {
+    if (helperText === null) return Promise.reject(new Error('The page is still loading. Please try again.'));
+    return T.load(t, getText);
+  }
+  $('wayFiles').addEventListener('click', function () { showWay(false); });
+  $('wayTemplate').addEventListener('click', function () {
+    showWay(true);
+    if ($('gallery').childNodes.length) return;
+    getText('templates/index.json').then(function (text) { drawGallery(T.clean(JSON.parse(text))); }).catch(function () { $('err').textContent = 'The tools could not be loaded. Please try again.'; });
+  });
+  function drawGallery(list) {
+    $('gallery').textContent = '';
+    list.forEach(function (t) {
+      var row = el('div', { 'class': 'tool', 'data-template': t.id }), text = el('span', { 'class': 'grow' });
+      row.appendChild(el('span', { 'class': 'ic', 'aria-hidden': 'true' }, t.icon));
+      text.appendChild(el('div', { 'class': 'nm' }, t.name)); text.appendChild(el('small', null, t.about));
+      var use = el('button', { 'class': 'b', type: 'button' }, 'Make my own copy'), zip = el('button', { 'class': 'b alt', type: 'button' }, 'Download starter ZIP');
+      use.addEventListener('click', function () { useTemplate(t); });
+      zip.addEventListener('click', function () {
+        $('err').textContent = '';
+        starterFiles(t).then(function (files) {
+          var a = el('a', { download: 'my-' + t.id + '.zip', href: URL.createObjectURL(new Blob([B3LabZip.make(T.starter(t, files, helperText))], { type: 'application/zip' })) });
+          document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+        }).catch(function (e) { $('err').textContent = e.message; });
+      });
+      row.appendChild(text); row.appendChild(use); row.appendChild(zip); $('gallery').appendChild(row);
+    });
+  }
+  function useTemplate(t) {
+    var pick = ++state.pick;
+    state.bundled = null; state.zipNotReady = false; $('files').value = ''; $('fileNote').textContent = ''; $('warn').hidden = true; $('err').textContent = ''; $('status').textContent = '';
+    starterFiles(t).then(function (files) {
+      if (pick !== state.pick) return;
+      var r = B.bundle(files, { helper: helperText, main: 'index.html' });
+      $('name').value = ('My ' + t.name).slice(0, 60); $('icon').value = t.icon;
+      drawClasses([]);   // he chooses the classes himself, also when he has only one
+      showBundle(r, files.length, []);
+      $('fileNote').textContent = 'Your own copy of "' + t.name + '" is ready. Name it, look at the preview and tick your classes. The original does not change.';
+      $('name').focus(); $('name').select();
+    }).catch(function (e) { if (pick === state.pick) $('err').textContent = e.message; });
+  }
+
+  // ---- Preview: before anything is uploaded, in a locked frame with pretend names (preview.js) ----
+  var closeFrame = null, previewWork = {};
+  function preview(role) {
+    if (closeFrame) closeFrame();
+    $('asBoy').className = role === 'student' ? 'b' : 'b alt'; $('asTeacher').className = role === 'teacher' ? 'b' : 'b alt';
+    closeFrame = B3LabPreview.open({ html: state.bundled.html, role: role, work: previewWork, box: $('previewFrame'), bridge: B3LabBridge, win: window, doc: document });
+  }
+  $('preview').addEventListener('click', function () { if (!state.bundled) return; previewWork = {}; $('previewBox').showModal(); preview('student'); });
+  $('asBoy').addEventListener('click', function () { preview('student'); });
+  $('asTeacher').addEventListener('click', function () { preview('teacher'); });
+  $('closePreview').addEventListener('click', function () { $('previewBox').close(); });
+  $('previewBox').addEventListener('close', function () { if (closeFrame) closeFrame(); closeFrame = null; });
+
   function showBundle(r, count, skipped) {
-    state.bundled = r;
+    state.bundled = r; $('preview').hidden = false;
     var kb = Math.ceil(new Blob([r.html]).size / 1024);
     $('fileNote').textContent = 'Main page: ' + r.main + ' · ' + count + ' file' + (count === 1 ? '' : 's') + ' joined into one page (' + kb + ' KB).' + (skipped.length ? ' Left out (not part of the tool): ' + skipped.slice(0, 5).join(', ') + '.' : '');
     var w = [];
