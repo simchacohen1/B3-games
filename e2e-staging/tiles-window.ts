@@ -7,6 +7,15 @@ export type Destination = 'mine' | 'students' | 'list';
 const ACTIVITY = { text: 'Show Text', meaning: 'Match the Meaning', shoresh: 'Find the Shoresh' };
 const DESTINATION = { mine: 'My Whiteboard', students: 'Student Whiteboards', list: 'Add to Board List' };
 
+// The board, with its answers, that the teacher's page made with exactly these words and boxes, in this order (the test notes what is made
+// in window.__made). So it is always the very board that was seen in the preview, or that a boy got.
+export type Faces = { words: string[]; boxes: string[] };
+export const facesOf = (act: any): Faces => ({ words: act.tiles.map((x: any) => x.text), boxes: act.boxes.map((x: any) => x.label) });
+export async function madeWith(t: Page, faces: Faces) {
+  const made = await t.evaluate(want => (window as any).__made.filter((m: any) => m.activity && JSON.stringify({ words: m.activity.tiles.map((x: any) => x.text), boxes: m.activity.boxes.map((x: any) => x.label) }) === want).at(-1), JSON.stringify({ words: faces.words, boxes: faces.boxes }));
+  expect(made, 'the teacher’s page made this very board').toBeTruthy(); return made;
+}
+
 export function tilesWindow(t: Page) {
   const dialog = t.getByRole('dialog', { name: 'Hebrew word tiles' }), picker = dialog.locator('.boards-tiles-pick');
   const nums = picker.getByRole('group', { name: 'Posuk', exact: true }), next = picker.locator('.ht-next'), side = picker.locator('.ht-right');
@@ -47,6 +56,7 @@ export function tilesWindow(t: Page) {
     async check(kind: 'meaning' | 'shoresh') { await w.activityOnly(kind); await picker.getByRole('button', { name: /Check words/ }).click(); await expect(w.editor).toBeVisible(); const all = w.editor.getByRole('button', { name: /Show all \d+ words/ }); if (await all.count()) await all.click(); },
     async activityOnly(kind: Activity) { if (!await picker.getByRole('radiogroup', { name: 'Activity' }).isVisible()) await next.click(); await picker.getByRole('radio', { name: ACTIVITY[kind], exact: true }).check(); },
     async keepWords() { await picker.getByRole('button', { name: 'Use these words' }).click(); },
+    async preview(): Promise<Faces> { await expect(w.words.first()).toBeVisible(); return { words: await w.words.allInnerTexts(), boxes: await w.boxes.allInnerTexts() }; },
     async back() { await picker.locator('.ht-back').click(); },
     async tryIt() { await picker.getByRole('button', { name: /Try it/ }).click(); },
     async list() { await w.shelf.click(); await expect(picker.getByRole('heading', { name: 'Board List' })).toBeVisible(); },

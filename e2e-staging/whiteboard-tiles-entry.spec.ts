@@ -1,5 +1,5 @@
 import { branchBuild } from './branch-build';
-import { tilesWindow } from './tiles-window';
+import { facesOf, madeWith, tilesWindow } from './tiles-window';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -121,7 +121,7 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   const spy = () => t.evaluate(() => { const w = window as any, P = w.ClassPointerPosuk, make = P.make; w.__made = []; w.ClassPointerPosuk.make = (...a: any[]) => { const m = make(...a); w.__made.push(m); return m; }; });
   await spy();
   // The page also makes boards just to count the words. The one that was really used carries its place in the sefer ("… · …").
-  const lastMade = () => t.evaluate(() => (window as any).__made.filter((m: any) => m.activity?.instruction.includes(' · ')).at(-1)) as Promise<Made>;
+  const lastMade = async (p: Page) => await madeWith(t, facesOf((await state(p, 0)).act)) as Made;
 
   // ---- The boys already have an activity, and each has started it ----
   await expect(entry, 'the Student Whiteboards page keeps its own button').toBeHidden();
@@ -130,7 +130,7 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   await W.make('meaning', 'students');
   await expect(dialog).toBeHidden({ timeout: 30000 });
   for (const p of [A, B]) await expect.poll(async () => (await board(p))?.pages?.[0]?.act?.kind, { timeout: 45000 }).toBe('tiles');
-  const first = await lastMade();
+  const first = await lastMade(A);
   for (const p of [A, B]) {
     const s = await state(p, 0), box = first.activity.boxes[0].id, id = (first.answers[box] as string[])[0], from = s.tiles.find(x => x.id === id)!;
     await drag(p, '#myBoard', from, await boxSpot(p, s.act, box));
@@ -214,13 +214,13 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   expect(asked[0]).toMatch(/every student/);
   await t.waitForTimeout(2000); await undisturbed('after a no');
   await expect(dialog, 'the window is still open').toBeVisible(); await expect(picker.locator('.ht-sum')).toHaveText('1 pasuk • Match the Meaning'); await expect(W.words.first()).toBeVisible();
-  yes = true;
+  yes = true; const seen = await W.preview();
   await W.next.click();
   await expect(dialog).toBeHidden({ timeout: 45000 });
-  for (const p of [A, B]) await expect.poll(async () => JSON.stringify((await board(p))?.pages?.[0]?.act?.boxes), { timeout: 45000 }).toBe(JSON.stringify((await lastMade()).activity.boxes));
+  for (const p of [A, B]) await expect.poll(async () => { const act = (await board(p))?.pages?.[0]?.act; return act ? facesOf(act) : null; }, { timeout: 45000, message: 'the board of the preview' }).toEqual(seen);
   expect(asked.length, 'asked once each time').toBe(2);
   for (const p of [A, B]) { await expect(p.locator('#myBoard .boards-bar')).toBeVisible(); expect((await state(p, 0)).tiles.every(x => !x.box)).toBe(true); expect(JSON.stringify(await board(p))).not.toMatch(/answers/); }
-  const made = await lastMade();
+  const made = await lastMade(A);
   await t.waitForTimeout(1500); await shot(t, 'teacher-after-send-both-boards-open');
 
   // ---- The mouse arrow, boy A ----

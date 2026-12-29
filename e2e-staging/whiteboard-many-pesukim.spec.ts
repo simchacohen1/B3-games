@@ -1,5 +1,5 @@
 import { branchBuild } from './branch-build';
-import { tilesWindow } from './tiles-window';
+import { facesOf, madeWith, tilesWindow } from './tiles-window';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -108,7 +108,7 @@ test('several pesukim with their whole text, and an activity that works on My Wh
   const spy = () => t.evaluate(() => { const w = window as any, P = w.ClassPointerPosuk, make = P.make; w.__made = []; w.ClassPointerPosuk.make = (...a: any[]) => { const m = make(...a); w.__made.push(m); return m; }; });
   await spy();
   // The page also makes boards just to count the words. The one that was really used carries its place in the sefer ("… · …").
-  const lastMade = () => t.evaluate(() => (window as any).__made.filter((m: any) => m.activity?.instruction.includes(' · ')).at(-1)) as Promise<Made>;
+  const lastMade = async (p: Page) => await madeWith(t, facesOf((await state(p, 0)).act)) as Made;
 
   // What a boy's page got about whiteboards, and what he sees.
   const watchBoy = (p: Page) => p.evaluate(() => { const X = (window as any).ClassPointerBoards; const w = window as any; w.__got = []; if (!X?.fromTeacher) return; const f = X.fromTeacher; X.fromTeacher = (m: any) => { w.__got.push(JSON.stringify(m)); return f(m); }; });
@@ -229,9 +229,11 @@ test('several pesukim with their whole text, and an activity that works on My Wh
 
   // ---- Send: only now, after a yes, each boy gets his own fresh copy of the two pesukim ----
   await entry.click(); await pesukim(1, 3); await W.activity('shoresh'); await W.boards('together'); asked.length = 0;
+  const sentFaces = await W.preview();
   await W.to('students'); expect(asked).toEqual([]); await W.next.click(); await expect(dialog).toBeHidden({ timeout: 60000 }); expect(asked.length).toBeGreaterThan(0);
   for (const p of [A, B]) { await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 }); await expect.poll(async () => (await state(p, 0))?.act?.source?.length, { timeout: 45000 }).toBe(2); expect(JSON.stringify(await board(p))).not.toMatch(/answers/); expect((await state(p, 0)).tiles.every(x => !x.box)).toBe(true); }
-  const sent = await lastMade(); expect((await state(A, 0)).act.source.map((x: any) => x.text)).toEqual(sent.activity.source.map((x: any) => x.text));
+  for (const p of [A, B]) expect(facesOf((await state(p, 0)).act), 'each boy got the board of the preview').toEqual(sentFaces);
+  const sent = await lastMade(A); expect((await state(A, 0)).act.source.map((x: any) => x.text)).toEqual(sent.activity.source.map((x: any) => x.text));
   for (const [i, p] of [A, B].entries()) {
     for (const b of sent.activity.boxes) { const now = await state(p, 0), id = (sent.answers[b.id] as string[]).find(x => !now.tiles.find(y => y.id === x)!.box)!; await drag(p, '#myBoard', now.tiles.find(x => x.id === id)!, await boxSpot(p, now.act, b.id)); await expect.poll(async () => (await state(p, 0)).tiles.find(x => x.id === id)?.box).toBe(b.id); }
     await p.locator('#myBoard').getByRole('button', { name: /Check answers/ }).click(); await expect(p.locator('#myBoard .boards-check-note')).toHaveText(new RegExp('All ' + sent.activity.boxes.length + ' right'), { timeout: 15000 });

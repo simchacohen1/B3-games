@@ -1,5 +1,5 @@
 import { branchBuild } from './branch-build';
-import { tilesWindow } from './tiles-window';
+import { madeWith, tilesWindow, type Faces } from './tiles-window';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -119,19 +119,19 @@ test('a list of boards with their own activities: a private practice board, Chec
   const mark = (i: number) => t.locator('.board-tile').filter({ has: t.locator('.board-name', { hasText: boys[i].name }) }).first();
   // What the teacher's page made (activity and answers), noted here so the test knows the right places. The boys' pages never have this.
   await t.evaluate(() => { const w = window as any, P = w.ClassPointerPosuk, make = P.make; w.__made = []; P.make = (...a: any[]) => { const m = make(...a); if (!m.error) w.__made.push(m); return m; }; });
-  // The page also makes boards just to count the words. The one that was really used carries its place in the sefer ("… · …").
-  const madeNow = () => t.evaluate(() => (window as any).__made.filter((m: any) => m.activity.instruction.includes(' · '))) as Promise<Made[]>;
+  // The boards seen in the preview, in the order they went on the list.
+  const seen: Faces[] = [];
 
   // ---- A list: meanings of one pasuk, shorashim of another, and a pasuk just to read ----
   await t.getByRole('button', { name: /Hebrew tiles/ }).click();
   await W.perek(1); await W.tap(1); await W.activity('meaning');
   expect(await clean()).toEqual([]);
   await shot(t, 'teacher-one-pasuk-send-try-or-add-to-list');
-  await W.to('list'); await W.next.click(); await expect(W.shelf).toHaveText(/1$/);
+  seen.push(await W.preview()); await W.to('list'); await W.next.click(); await expect(W.shelf).toHaveText(/1$/);
   await nums.getByLabel('Posuk 5', { exact: true }).click();
   expect(await clean()).toEqual([]);
   await shot(t, 'teacher-second-board-for-the-list');
-  await W.make('shoresh', 'list');
+  await W.activity('shoresh'); seen.push(await W.preview()); await W.to('list'); await W.next.click();
   await nums.getByLabel('Posuk 3', { exact: true }).click();
   await W.make('text', 'list'); await W.list();
   await expect(picker.locator('.boards-src-chip')).toHaveCount(3);
@@ -140,7 +140,7 @@ test('a list of boards with their own activities: a private practice board, Chec
   // ---- The practice board: only on the teacher's page ----
   await picker.getByRole('button', { name: /Try these boards/ }).click();
   await expect(practice).toBeVisible();
-  const [one, two] = await madeNow();
+  const one = await madeWith(t, seen[0]) as Made, two = await madeWith(t, seen[1]) as Made;
   const check = practice.getByRole('button', { name: /Check answers/ });
   await expect(check).toBeDisabled();
   const start = await t.evaluate(a => (window as any).ClassPointerTiles.defaultState(a), one.activity) as Tile[];

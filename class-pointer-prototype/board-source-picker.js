@@ -243,7 +243,7 @@
       const tools=el('div','ht-tools'),styled=Object.keys(st.style).length>0;
       if(st.nums.length>1){
         const how=el('select');how.setAttribute('aria-label','How many boards');
-        for(const [value,label] of [['together','All on one board'],['each','One board per '+one()]]){const x=el('option',null,label);x.value=value;how.append(x)}
+        for(const [value,label] of [['together',st.together&&boardsNow().length>1?'As few boards as fit ('+boardsNow().length+')':'All on one board'],['each','One board per '+one()]]){const x=el('option',null,label);x.value=value;how.append(x)}
         how.value=st.together?'together':'each';how.addEventListener('change',()=>{st.together=how.value==='together';st.board=0;draw();body.querySelector('select')?.focus()});tools.append(how);
       }
       tools.append(button('🎨 Style'+(styled?' ✓':''),'Font, size, color and place of the words, before you send them',styleNow,'ht-small boards-style-open'+(styled?' changed':'')));
