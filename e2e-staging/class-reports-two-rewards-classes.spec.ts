@@ -202,6 +202,13 @@ test('a teacher is refused a class that is not his, and every boy\'s saved days'
   await signInAdult(page, teacher!, SITE);
   await page.route('**/student-rewards/**', r => r.abort());   // only who may read is checked here, so the tool itself is not opened
   await page.goto(`${SITE}/class-reports/index.html?class=${OTHER_SITE}&tool=attendance`, { waitUntil: 'domcontentloaded' });
+  // A class that is not his does not open: he is asked which class, and only his own classes are in that list.
+  const pick = page.getByLabel('Choose a class');
+  await expect(pick.locator(`option[value="${CLASS}"]`), 'his own class can be chosen').toBeAttached({ timeout: 60000 });
+  await expect(pick.locator(`option[value="${OTHER_SITE}"]`)).toHaveCount(0);
+  await shot(page, '10-not-his-class');
+  await pick.selectOption(CLASS);
+  await page.getByRole('button', { name: 'Open this class' }).click();
   await expect(page.locator(`#fClass option[value="${CLASS}"]`), 'his own class is offered').toBeAttached({ timeout: 60000 });
   await expect(page.locator(`#fClass option[value="${OTHER_SITE}"]`)).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('Stranger Fictional');
