@@ -30,6 +30,40 @@ body.role-pending .teacher-only{visibility:hidden}body.role-student .teacher-onl
 .student-bar{margin:6px auto 4px;max-width:800px}.live-status{font-weight:800;color:var(--muted);min-height:24px}.tap-audio{margin-top:8px;font-size:20px;padding:14px 22px}#chayusMount{margin-top:26px;text-align:left}#chayusMount .chayus-panel{width:100%;max-width:none;margin:0}
 .teacher-panel{width:min(980px,100%);margin:0 auto 24px;background:var(--card);border-radius:28px;padding:24px 32px;box-shadow:0 12px 36px rgba(20,30,60,.08)}.teacher-panel h2{margin:0 0 6px;font-size:22px}.sync-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:8px 0}.sync-row select{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font:inherit}.sync-note{color:var(--muted);font-weight:700;margin:4px 0 14px}.live-count{font-weight:900;margin:10px 0}
 .live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.live-row{display:grid;grid-template-columns:1fr 60px;grid-template-areas:"n l" "b b";gap:4px 10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:#f8fafc}.live-name{grid-area:n;font-weight:800}.live-label{grid-area:l;grid-column:2;font-size:12px;color:var(--muted);font-weight:800;text-align:right;white-space:nowrap;justify-self:end}.live-bar{grid-area:b;height:7px;background:#e3ecf8;border-radius:5px;overflow:hidden}.live-bar i{display:block;height:100%;background:linear-gradient(90deg,#00aa91,#ffb938);border-radius:5px;transition:width .6s}.live-off{opacity:.5}.live-voice{background:#fff8e6;border-color:#f5d78f}.live-voice .live-label{color:#8a5a00}.live-quiet .live-label{color:#2346c7}.live-note{grid-column:1/-1;font-size:12px;font-weight:800;color:#9a3412;background:#fff1e6;border-radius:8px;padding:4px 8px}
+/* Teacher: the parts list folds away so the player and the live roster fit together. Student View and boys are unchanged. */
+.parts-toggle{display:none}
+body.role-teacher .parts-toggle{display:flex;align-items:center;gap:10px;width:100%;height:42px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:#f8fafc;color:var(--text);font-weight:900;text-align:left}
+body.role-teacher .list-title{display:none}
+body.role-teacher:not(.parts-open) #partsBody{display:none}
+.parts-toggle small{color:var(--muted);font-weight:700;font-size:13px}.parts-toggle .edit{margin-left:auto;color:var(--accent);font-size:14px}
+.parts-toggle:focus-visible{outline:3px solid #eeac17;outline-offset:2px}
+body.role-teacher:not(.presentation) .list{margin-top:10px;border-top:0;padding-top:0}body.role-teacher.parts-open:not(.presentation) #partsBody{padding-top:12px}
+@media(min-width:900px){
+body.role-teacher:not(.presentation) header{padding:8px 18px}
+body.role-teacher:not(.presentation) main{padding:10px 24px;align-content:start;gap:10px}
+body.role-teacher:not(.presentation) .card{padding:10px 28px 12px}
+body.role-teacher:not(.presentation) .small{font-size:15px}
+body.role-teacher:not(.presentation) .title{font-size:44px;margin:2px 0}
+body.role-teacher:not(.presentation) .page-number{font-size:22px;margin:0 0 6px}
+body.role-teacher:not(.presentation) .audio-progress{margin-bottom:4px}
+body.role-teacher:not(.presentation) .controls{margin:6px 0}
+body.role-teacher:not(.presentation) .controls .big{font-size:20px;padding:9px 22px}
+body.role-teacher:not(.presentation) .controls .side{font-size:16px;padding:8px 16px}
+body.role-teacher:not(.presentation) .controls:not(:first-of-type) .btn{padding:6px 14px}
+body.role-teacher:not(.presentation) .secondary{margin:6px 0 2px}
+body.role-teacher:not(.presentation) .status{margin-top:2px;min-height:18px;font-size:14px}
+body.role-teacher:not(.presentation) .kbd{margin-top:2px;font-size:12px}
+body.role-teacher:not(.presentation) .teacher-panel{margin:0 auto;padding:10px 20px 14px;border-radius:20px}
+body.role-teacher:not(.presentation) .teacher-panel h2{font-size:17px}
+body.role-teacher:not(.presentation) .sync-row{margin:4px 0}
+body.role-teacher:not(.presentation) .sync-row select{padding:4px 8px}
+body.role-teacher:not(.presentation) .sync-note{margin:2px 0;font-size:13px}
+body.role-teacher:not(.presentation) .live-count{margin:4px 0 6px}
+body.role-teacher:not(.presentation) .live-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:max(132px,calc(100vh - 590px));overflow:auto}
+body.role-teacher:not(.presentation) .live-row{grid-template-columns:minmax(0,1fr) 60px auto;grid-template-areas:"n b l";padding:6px 10px}
+body.role-teacher:not(.presentation) .live-label{grid-column:auto;grid-area:l}
+body.role-teacher:not(.presentation) .live-name{overflow-wrap:anywhere}
+}
 @media(max-width:620px){main{padding:10px}.card{padding:24px 12px;border-radius:20px}.controls .big{min-width:150px}.controls .side{min-width:105px;font-size:17px}.audio-progress{grid-template-columns:50px 1fr 50px}.grid{grid-template-columns:1fr 1fr}.track-btn{font-size:18px}}
 </style>
 <script defer src="../gallery-share.js?v=20261213-slot1"></script>
@@ -105,12 +139,15 @@ body.role-pending .teacher-only{visibility:hidden}body.role-student .teacher-onl
   <div class="kbd teacher-only">Space = Play/Pause &nbsp; • &nbsp; ←/→ = Previous/Next &nbsp; • &nbsp; +/− = Speed up/down &nbsp; • &nbsp; 0 = 1×</div>
 
   <div class="list teacher-only">
+    <button class="parts-toggle" id="partsToggle" type="button" aria-expanded="false" aria-controls="partsBody"><span>Davening parts</span><small id="partsCount"></small><span class="edit" id="partsEdit">Edit ▸</span></button>
+    <div id="partsBody">
     <div class="list-title">Choose which parts to include</div>
     <div class="selection-actions">
       <button class="btn" id="selectAllBtn" type="button">Select all</button>
       <button class="btn" id="clearAllBtn" type="button">Deselect all</button>
     </div>
     <div class="grid" id="grid"></div>
+    </div>
   </div>
   <audio id="audio" preload="metadata"></audio>
   <div id="chayusMount"></div>
@@ -174,7 +211,7 @@ function applySpeedValue(val){const o=[...speed.options];const match=o.find(x=>x
 function includedIndexes(){const a=tracks.map((_,i)=>i).filter(i=>included[i]);const cur=tracks[index]&&included[index]?tracks[index].choice:null;return a.filter(i=>{const c=tracks[i].choice;if(!c)return true;if(c===cur)return i===index;return a.find(j=>tracks[j].choice===c)===i})}
 function firstIncludedIndex(){const a=includedIndexes();return a.length?a[0]:0}
 function nextIncludedIndex(from,dir=1){const a=includedIndexes();if(!a.length)return null;const p=a.indexOf(from);if(p===-1){if(dir>0)return a.find(i=>i>from)??a[0];const prev=[...a].reverse().find(i=>i<from);return prev??a[a.length-1]}const np=p+dir;return(np<0||np>=a.length)?null:a[np]}
-function renderGrid(){const g=document.getElementById('grid');g.innerHTML='';tracks.forEach((t,i)=>{const row=document.createElement('div');row.className='track-item';const cb=document.createElement('input');cb.type='checkbox';cb.checked=included[i];cb.setAttribute('aria-label',`Include ${t.name}`);cb.onchange=()=>{included[i]=cb.checked;saveIncluded();if(!included.some(Boolean)){audio.pause();playBtn.textContent='▶ Play';status.textContent='Select at least one part of davening'}else if(!included[index]){const r=nextIncludedIndex(index,1)??nextIncludedIndex(index,-1)??firstIncludedIndex();load(r,false)}renderGrid()};const b=document.createElement('button');b.className='track-btn'+(i===index?' active':'')+(included[i]?'':' excluded');b.textContent=t.name;b.onclick=()=>load(i,autoNext.checked&&included[i]);row.append(cb,b);g.appendChild(row)})}
+function renderGrid(){document.getElementById('partsCount').textContent=included.filter(Boolean).length+' selected';const g=document.getElementById('grid');g.innerHTML='';tracks.forEach((t,i)=>{const row=document.createElement('div');row.className='track-item';const cb=document.createElement('input');cb.type='checkbox';cb.checked=included[i];cb.setAttribute('aria-label',`Include ${t.name}`);cb.onchange=()=>{included[i]=cb.checked;saveIncluded();if(!included.some(Boolean)){audio.pause();playBtn.textContent='▶ Play';status.textContent='Select at least one part of davening'}else if(!included[index]){const r=nextIncludedIndex(index,1)??nextIncludedIndex(index,-1)??firstIncludedIndex();load(r,false)}renderGrid()};const b=document.createElement('button');b.className='track-btn'+(i===index?' active':'')+(included[i]?'':' excluded');b.textContent=t.name;b.onclick=()=>load(i,autoNext.checked&&included[i]);row.append(cb,b);g.appendChild(row)})}
 function load(i,play=false){if(i==null||i<0||i>=tracks.length)return;index=i;audio.pause();audio.src=tracks[index].file;applySpeedValue(loadTrackSpeed(index));title.textContent=tracks[index].name;document.getElementById('pageNumber').textContent=tracks[index].page==='N/A'?'אין עמוד בסידור':`עמוד ${tracks[index].page}`;seek.value=0;document.getElementById('currentTime').textContent='0:00';document.getElementById('duration').textContent='0:00';playBtn.textContent='▶ Play';status.textContent=included[index]?'Ready':'This part is excluded';renderGrid();if(play&&included[index])audio.play().then(()=>{playBtn.textContent='⏸ Pause';status.textContent='Playing'}).catch(()=>status.textContent='Press Play to begin')}
 function toggle(){if(!included.some(Boolean)){status.textContent='Select at least one part of davening';return}if(!included[index]){index=firstIncludedIndex();load(index,false)}if(audio.paused)audio.play().then(()=>{playBtn.textContent='⏸ Pause';status.textContent='Playing'}).catch(()=>status.textContent='Unable to start audio');else{audio.pause();playBtn.textContent='▶ Play';status.textContent='Paused'}}
 function goIncluded(dir){const target=nextIncludedIndex(index,dir);if(target==null){status.textContent=dir>0?'No later selected part':'No earlier selected part';return}load(target,autoNext.checked)}
@@ -185,6 +222,13 @@ audio.ontimeupdate=()=>{document.getElementById('currentTime').textContent=fmt(a
 document.getElementById('startBtn').onclick=()=>{if(confirm('Start from the first selected recording?')){index=firstIncludedIndex();load(index,false)}};document.getElementById('fullscreenBtn').onclick=()=>{document.body.classList.toggle('presentation');if(document.body.classList.contains('presentation'))document.documentElement.requestFullscreen?.().catch(()=>{});else if(document.fullscreenElement)document.exitFullscreen?.()};
 document.addEventListener('keydown',e=>{if(document.body.classList.contains('role-student'))return;if(['INPUT','SELECT'].includes(document.activeElement.tagName))return;if(e.key===' '){e.preventDefault();toggle()}else if(e.key==='ArrowRight'){e.preventDefault();goIncluded(1)}else if(e.key==='ArrowLeft'){e.preventDefault();goIncluded(-1)}else if(e.key==='+'||e.key==='='||e.code==='NumpadAdd'){e.preventDefault();changeSpeed(1)}else if(e.key==='-'||e.key==='_'||e.code==='NumpadSubtract'){e.preventDefault();changeSpeed(-1)}else if(e.key==='0'||e.code==='Numpad0'){e.preventDefault();resetSpeed()}});
 const volume=document.getElementById('volume'),volLabel=document.getElementById('volLabel');function applyVolume(){audio.volume=Number(volume.value)/100;volLabel.textContent=volume.value+'%';try{localStorage.setItem('daveningVolume_ET',volume.value)}catch(e){}}try{const sv=localStorage.getItem('daveningVolume_ET');if(sv!==null)volume.value=sv}catch(e){}volume.oninput=applyVolume;applyVolume();
+// Open or closed only shows or hides the list: nothing about playback or the chosen parts changes.
+const PARTS_OPEN_KEY='daveningPartsOpen_ET',partsToggle=document.getElementById('partsToggle');
+function setPartsOpen(open){document.body.classList.toggle('parts-open',open);partsToggle.setAttribute('aria-expanded',String(open));document.getElementById('partsEdit').textContent=open?'Close ▾':'Edit ▸'}
+try{setPartsOpen(localStorage.getItem(PARTS_OPEN_KEY)==='true')}catch(e){setPartsOpen(false)}
+partsToggle.onclick=e=>{const open=!document.body.classList.contains('parts-open');setPartsOpen(open);try{localStorage.setItem(PARTS_OPEN_KEY,String(open))}catch(err){}if(e.detail>0)partsToggle.blur()};
+// Space or Enter on this button opens or closes the list; it must not also play or pause.
+partsToggle.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')e.stopPropagation()});
 index=firstIncludedIndex();load(index,false);
 window.__daveningPage={kind:'et',tracks,audio,getIndex:()=>index,load,showSpeed:r=>{const v=String(Number(r));const o=[...speed.options].find(x=>x.value===v);if(o)speed.value=v},setAutoNext:v=>{autoNext.checked=v}};
 </script>
