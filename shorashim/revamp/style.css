@@ -827,5 +827,8 @@ body.teacher:has(.modal:not(.hidden)) #b3-report-bug-root{visibility:hidden}
 body.teacher :is(.tswitch,.tlist,.tmissed){padding:10px 14px}body.teacher .tlinks :is(a,button){font-size:12px;padding:6px 7px}body.teacher .tlist .btn{font-size:13px;padding:8px 10px}
 .tswitch .rule,.tlist .rule{font-size:13px;margin:0}.listname{font-size:18px}.tmissed h2{font-size:16px;margin:0 0 4px}}
 
+/* the race fits a small laptop: runners side by side, the four answers in one row, and tighter spaces */
+@media (min-width:901px){.friendsbox .b3r-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));column-gap:22px}.friendsbox .b3r-row{min-width:0}}
+@media (min-width:901px) and (max-height:740px){.friends{gap:6px}.friendsbox .b3r-board{padding:4px 12px;margin-bottom:6px}.friendsbox .b3r-row{padding:2px 0}.friendsbox .b3r-choices{grid-template-columns:repeat(4,minmax(0,1fr));max-width:860px;margin-top:6px}.friendsbox .b3r-choices button{font-size:18px;padding:12px 6px;overflow-wrap:anywhere}.friendsbox :is(.b3r-prompt,.b3r-status){margin:2px 0}.friendsbox .b3r-fb{margin-top:6px}}
 /* teacher page: Allow boys to play with friends */
 .frow{display:grid;gap:2px}.frow .switch b{font-size:15px}.frow .switch{gap:10px}.frow input:disabled+.slider{opacity:.5}

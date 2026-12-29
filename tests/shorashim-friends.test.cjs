@@ -150,6 +150,6 @@ test('the race rule asks the switch of the boy\'s own class, in all three rules 
   const own = "root.child('multiplayerCenter/workspaces/' + $workspaceId + '/classes/' + auth.token.b3ClassId + '/itemAccess/defaultOn/shorashim-friends').val() != false";
   for (const f of ['firebase-rules.json', 'firebase-rules.hardened.json', 'staging/database.rules.json']) {
     const m = JSON.parse(fs.readFileSync(f, 'utf8')).rules.multiplayerCenter.workspaces.$workspaceId;
-    for (const n of [m.classes.$classId, m.lobbies.$lobbyId]) { const r = n.games.$gameKey.rooms.$roomId; for (const w of [r['.write'], r.players.$studentId['.write']]) { assert.ok(w.endsWith(own + ')'), f); assert.ok(onlyNarrows(w), 'the old rule must still hold: the new part only adds a condition'); assert.ok(w.includes("&& ($gameKey != 'shorashim' || auth.token.b3StudentId == null || !newData.exists()")); } }
+    for (const n of [m.classes.$classId, m.lobbies.$lobbyId]) { const r = n.games.$gameKey.rooms.$roomId; for (const w of [r['.write'], r.players.$studentId['.write']]) { assert.ok(w.endsWith('|| (auth.token.b3ClassId != null && ' + own + '))'), f); assert.ok(onlyNarrows(w), 'the old rule must still hold: the new part only adds a condition'); assert.ok(w.includes("&& ($gameKey != 'shorashim' || auth.token.b3StudentId == null || !newData.exists()")); } }
   }
 });
