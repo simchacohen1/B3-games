@@ -25,6 +25,9 @@ const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const ownClass = (c: string) => /^TEST-[A-Z0-9-]+$/.test(c) && !['TEST-ALEF', 'TEST-BEIS'].includes(c);
 test.skip(!SITE || !ownClass(CLASS) || !ownClass(CLASS2) || !TOKEN || !teacher, 'NOT VERIFIED: run on GitHub (Staging browser tests).');
+// It passed on 28 Dec 2026 and is kept as the record of what was there before. The pages on this branch now do the opposite on purpose
+// (e2e/my-files-own-lock.spec.ts); parts 1 to 3 are turned round once staging has the new functions, which needs the owner's own OK.
+test.skip(true, 'My Files has its own lock now: this records how it was before.');
 test.setTimeout(12 * 60 * 1000);
 test.use({ actionTimeout: 45000 });
 

@@ -7,10 +7,18 @@
 //   • "From my teacher" marks what the teacher sent; a subject marks what came from a subject folder.
 // The rules (items, groups, sorting, folders, stars) are in my-files-core.js. Storage, sign-in checks and the saved
 // files come from saved-work.js. PDFs open in a small reader that remembers the page and zoom for each PDF.
+//
+// worksheet.html ("My worksheets") uses this file too, with data-only="worksheets" on its <html>. It is for the worksheets the
+// teacher sent and nothing else, so it works while My files itself is locked: the server says which worksheets were sent to the
+// boy's class, only those are listed, and the PDF shown is always the teacher's own copy from the server, never a saved file.
+// No saved boards, no PDFs of his own, no folders, no "Add a PDF".
 (function(){
   const Core=window.FTTSavedWorkCore,Saved=window.FTTSavedWork,M=window.FTTMyFilesCore;
   if(!Core||!Saved||!M)return;
-  const {store,ui}=Saved,$=id=>document.getElementById(id);
+  const only=document.documentElement.dataset.only==='worksheets';
+  // The library's own buttons are not on the worksheets page: a spare element that is never shown stands in for each.
+  const spare={};
+  const {store,ui}=Saved,$=id=>document.getElementById(id)||(only?spare[id]||(spare[id]=document.createElement('div')):null);
   const FA=window.FTTAnnotate,Fields=window.FTTWorksheetFields,Fill=window.FTTWorksheetFill;
   // A worksheet being filled in: this student's own PDF copy and their marks per page ({1:[mark,...],2:[...]}).
   let fill=null,allFiles=[],allSheets=[];
@@ -31,17 +39,49 @@
   // The list that is being loaded now: opening a worksheet waits for it, so a worksheet that was just saved is opened with
   // his answers, never as a blank copy.
   let listing=Promise.resolve();
+  let shut=true;   // until the lock says this page is open (checkLock, below)
   function refresh(quiet){const run=loadList(quiet);listing=run.catch(()=>{});return run}
   async function loadList(quiet){
+    if(shut)return;   // closed by the teacher: nothing is read
     if(quiet!==true)page.say('Loading…');
     try{
+      if(only)return await loadSheets(quiet);
       const [files,folders,sheets,raw,snap]=await Promise.all([store.list(),store.folders().catch(()=>state),Saved.worksheets.list().catch(()=>[]),store.prefs().catch(()=>null),Saved.snapshot().catch(()=>null)]);
+      if(shut)return;
       state=folders;allFiles=files;allSheets=sheets;prefs=M.cleanPrefs(raw);knownSig=snap?snap.sig:null;
       $('addPdf').hidden=false;$('newFolder').hidden=false;if(quiet!==true)page.say('');
       render();
       announce(M.arrivals(lastKeys,items));lastKeys=items.map(item=>({key:item.key}));
       markedNotice();
     }catch(error){if(quiet!==true){$('filesList').replaceChildren();page.fail(error)}}
+  }
+  // The worksheets page: what the teacher sent (the server's list), with this boy's own work on each. Nothing else of his is kept.
+  let asked=only?new URL(location.href).searchParams.get('sheet')||'':'';
+  async function loadSheets(quiet){
+    const [files,folders,sheets]=await Promise.all([store.list(),store.folders().catch(()=>state),Saved.worksheets.list()]);
+    if(shut)return;
+    const sent=new Set(sheets.map(sheet=>sheet.id));
+    state=folders;allSheets=sheets;allFiles=files.filter(file=>file.sheetId&&sent.has(file.sheetId)&&(file.kind==='pdf'||file.worksheet));
+    items=M.buildItems(allFiles,allSheets,M.emptyPrefs()).filter(item=>item.kind==='worksheet'&&item.sheet);
+    if(quiet!==true)page.say('');
+    renderSheets();
+    announce(M.arrivals(lastKeys,items));lastKeys=items.map(item=>({key:item.key}));
+    // Opened from the board with one worksheet in the address: that one opens, if the teacher really sent it to his class.
+    if(!asked)return;
+    const item=items.find(entry=>entry.sheet.id===asked);asked='';
+    if(item)setTimeout(()=>openItem(item),0);else page.say(NOT_SENT);
+  }
+  const NOT_SENT='Your teacher did not send this worksheet to your class, or took it back. Your saved work was not deleted.';
+  function renderSheets(){
+    const box=$('filesList');box.replaceChildren();
+    if(!items.length){box.append(ui.h('p','ftt-saved-note','Your teacher has not sent any worksheets.'));return}
+    for(const item of [...items].sort((a,b)=>b.time-a.time)){
+      const row=ui.h('article','mf-item'),meta=ui.h('div','mf-meta'),tags=ui.h('div','mf-tags');row.dataset.key=item.key;
+      if(item.subject)tags.append(ui.h('span','mf-subject',item.subject));
+      tags.append(ui.h('span','mf-status'+(item.status==='New'?' new':''),item.status));
+      meta.append(ui.h('strong','mf-name','📋 '+item.name),tags);
+      row.append(meta,ui.button('Open',()=>openItem(item),'main'));box.append(row);
+    }
   }
   // Work the teacher marked and sent back (even while he was signed out): once on this computer, a notice names it. Only recent
   // ones (two weeks) are announced, and each only once.
@@ -66,7 +106,10 @@
   $('mfNotice').addEventListener('click',()=>{$('mfNotice').hidden=true});
   // Every 30 seconds while the page is showing (and when the student comes back to it): if a file or worksheet was added
   // or removed, the list updates by itself. One cheap look: no file is downloaded unless something changed.
-  Saved.watch(snap=>{if(knownSig===null){knownSig=snap.sig;return}if(snap.sig!==knownSig){knownSig=snap.sig;return refresh(true)}});
+  Saved.watch(snap=>{if(shut)return;
+    // The teacher took back the worksheet he is filling in (a failed look, "|-", does not count): his work is saved, then it closes.
+    if(only&&fill&&!snap.sig.endsWith('|-')&&!snap.sheets.some(sheet=>sheet.id===fill.copy.sheetId))return takenBack();
+    if(knownSig===null){knownSig=snap.sig;return}if(snap.sig!==knownSig){knownSig=snap.sig;return refresh(true)}});
 
   // ---------- Settings (folders and stars): shown at once, saved a moment later ----------
   let saveChain=Promise.resolve();
@@ -233,6 +276,7 @@
 
   // ---------- One Open button for every kind of file ----------
   async function openItem(item){
+    if(shut)return undefined;
     if(item.kind==='worksheet'){
       await listing;
       const now=items.find(entry=>entry.key===item.key)||item;
@@ -306,6 +350,7 @@
 
   // ---------- A saved whiteboard, as a picture ----------
   async function showPicture(file){
+    if(shut)return;
     const box=ui.openDialog(file.name);
     box.say('Opening…');
     const pages=file.worksheet?file.pages:1;let shown=0;
@@ -400,6 +445,12 @@
       answers:Fields?Fields.cleanAnswers(options.answers,fields):{text:{},check:{},draw:{}},changedPages:new Set(),saving:false,again:false,failed:false,layer:null,
       // With boxes the answers go in the boxes, so the drawing tools stay folded up (the pencil opens them) instead of covering the page.
       surface:fields.length?{...sheetSurface,defaultTool:'select',autoOpen:false}:sheetSurface};
+    showFiller();
+  }
+  // The drawing tools and the answer boxes lie above everything on the page, also above the "closed" cover. So when the teacher closes
+  // the page they are taken down first (hideFiller); the marks and answers stay in `fill` until they are saved.
+  function showFiller(){
+    const fields=fill.fields;
     if(!FA||!sheetSurface){page.say('The drawing tools could not load. Refresh the page and try again.');return}
     $('viewerSave').hidden=false;$('viewerSave').disabled=false;$('viewerSave').textContent=fill.filled?'✓ Saved':'💾 Save my worksheet';
     if(fields.length&&Fill){
@@ -416,8 +467,11 @@
   function stopFiller(){
     if(!fill)return;
     const done=fill;fill=null;clearTimeout(autoTimer);
-    done.layer?.destroy();$('viewerSave').hidden=true;$('viewerProgress').hidden=true;
-    if(FA&&done.surface){FA.release(done.surface);FA.setReason('whiteboard',false)}
+    hideFiller(done);$('viewerSave').hidden=true;$('viewerProgress').hidden=true;
+  }
+  function hideFiller(sheet){
+    sheet.layer?.destroy();sheet.layer=null;
+    if(FA&&sheet.surface){FA.release(sheet.surface);FA.setReason('whiteboard',false)}
   }
   // "2 of 5 answered": only for a worksheet that has boxes.
   function showProgress(){
@@ -500,10 +554,12 @@
       const reader=window.pdfjsLib;
       if(!reader)throw Core.plain('The PDF reader could not load. Refresh the page and try again.');
       reader.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=3.11.174';
-      const data=new Uint8Array(await (await store.readPdf(file)).arrayBuffer());
+      // On the worksheets page the PDF is the teacher's, from the server (which checks it was sent to his class), not a file of his own.
+      const data=new Uint8Array(await (await (only?Saved.worksheets.read(file.sheetId):store.readPdf(file))).arrayBuffer());
       // The boxes are read first: pdf.js takes the bytes over (the array is empty afterwards).
       const fields=fillOptions&&Fields?Fields.readFields(data):[];
       const loaded=await reader.getDocument({data,isEvalSupported:false,enableXfa:false}).promise.catch(()=>{throw Core.plain('This PDF could not be opened.')});
+      if(shut){loaded.destroy();page.say('');return}   // closed by the teacher while it was loading
       closePdf();pdf=loaded;current=file;
       if(fillOptions)startFiller(file,{...fillOptions,fields});
       // Use whichever is newer: the place kept in this browser, or the place saved with the file.
@@ -559,6 +615,46 @@
     stopFiller();
     pdf=null;current=null;$('viewer').hidden=true;$('viewerPage').replaceChildren();
   }
+  // ---------- The teacher's lock ----------
+  // Covered = the page gate (game-gate.js) or the lock (student-lock.js) lies over the page, or there is no answer yet: nothing is
+  // read. Locked = the teacher really closed it: windows close, his worksheet is saved, then it closes too. Nothing is deleted, and
+  // when it opens again he goes on from what was saved.
+  const lockedNow=()=>{const lock=window.B3StudentLock,gate=window.B3GameGate;return gate?.isClosed?.()===true||gate?.isLocked?.()===true||(!!lock?.feature&&lock.isLocked?.(lock.feature)===true)};
+  const covered=()=>!window.B3GameGate||lockedNow()||!!document.getElementById('b3-gate-overlay')||!!document.getElementById('b3-gate-hide-style');
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  let closing=null;
+  async function saveWhatIsOpen(){
+    while(fill&&(fill.dirty||fill.saving)){
+      if(fill.saving){await wait(100);continue}
+      clearTimeout(autoTimer);fill.failed=false;await saveFilled(true);
+      if(fill?.failed)return false;
+    }
+    return true;
+  }
+  async function closeForLock(){
+    for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();   // a window lies above the cover
+    document.activeElement?.blur?.();
+    if(fill){await wait(30);if(fill)hideFiller(fill)}   // words he is typing are kept first (the text box closes on blur)
+    allFiles=[];allSheets=[];items=[];thumbs.clear();pdfThumbs.clear();
+    $('filesList').replaceChildren();$('mfNav').replaceChildren();$('mfNotice').hidden=true;$('addPdf').hidden=true;$('newFolder').hidden=true;
+    // No internet at this moment: his work stays here, and it is tried again until it is saved or the page opens again.
+    while(!(await saveWhatIsOpen())){
+      await wait(4000);
+      if(fill&&!covered()){showFiller();$('viewerSave').textContent='⚠ Not saved: try again';draw();return}
+    }
+    closePdf();
+  }
+  async function takenBack(){
+    if(!(await saveWhatIsOpen()))return;   // tried again at the next look
+    closePdf();page.say(NOT_SENT);return refresh(true);
+  }
+  function checkLock(){
+    if(shut){if(!covered()&&!closing){shut=false;refresh()}return}
+    if(!lockedNow()||closing)return;
+    shut=true;closing=closeForLock().finally(()=>{closing=null});
+  }
+  window.addEventListener('b3gate:state',checkLock);setInterval(checkLock,400);
+
   $('viewerBack').addEventListener('click',async()=>{
     // Save what is waiting first. Only if that fails is the student asked.
     if(fill?.dirty){
@@ -583,5 +679,5 @@
   $('viewerPage').addEventListener('scroll',()=>fill?.layer?.reposition(),{passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')savePlace()});
 
-  refresh();
+  checkLock();
 })();

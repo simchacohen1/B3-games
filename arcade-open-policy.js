@@ -49,6 +49,9 @@
     { id: 'chavrusa', name: 'Chavrusa of the Day', group: 'tool', arcadeOnly: true },
     { id: 'word-bank', name: 'Word Bank', group: 'tool', arcadeOnly: true },
     { id: 'my-island', name: 'My Island', group: 'tool', arcadeOnly: true },
+    // A boy's own saved files (class-pointer-prototype/my-files.html). Its own lock, apart from Class Pointer; a worksheet the teacher
+    // sent opens by itself on worksheet.html, and a whiteboard only when the teacher gives one.
+    { id: 'my-files', name: 'My Files', group: 'tool', arcadeOnly: true },
     { id: 'game-show', name: 'Game Show', group: 'game' },
     { id: 'shorashim', name: 'Shorashim', group: 'game' },
     // Rabbi Kosofsky's weekly lists (sols-shoroshim/). arcadeOnly: no class tool switch of its own, only the teacher's open/closed counts.

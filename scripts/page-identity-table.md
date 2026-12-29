@@ -23,6 +23,7 @@
 | `class-pointer-prototype/dashboard.html` | Class Pointer · SOLS | `pointer-teacher.svg` |
 | `class-pointer-prototype/index.html` | Pointer Home · SOLS | `pointer.svg` |
 | `class-pointer-prototype/my-files.html` | My Files · SOLS | `pointer.svg` |
+| `class-pointer-prototype/worksheet.html` | My Worksheets · SOLS | `pointer.svg` |
 | `class-pointer-prototype/student-share-window.html` | Screen Share · SOLS | `share.svg` |
 | `class-pointer-prototype/student-view.html` | Presentation · SOLS | `pointer.svg` |
 | `follow-teacher/teacher.html` | Follow Teacher · SOLS | `follow-teacher.svg` |

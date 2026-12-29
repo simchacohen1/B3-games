@@ -37,7 +37,9 @@ test('every page that loads the gate uses the new gate version', () => {
     for (const f of fs.readdirSync(path.join(root, dir))) {
       if (!f.endsWith('.html')) continue;
       const m = /game-gate\.js\?v=([A-Za-z0-9-]+)/.exec(fs.readFileSync(path.join(root, dir, f), 'utf8'));
-      if (m && m[1] !== '20261222-demo1') stale.push(`${dir}/${f}: ${m[1]}`);
+      // My Files and My worksheets need the newer copy: an older one does not know the My Files lock and would leave it open.
+      const want = /^class-pointer-prototype\/(my-files|worksheet)\.html$/.test(`${dir}/${f}`) ? '20261228-myfiles1' : '20261222-demo1';
+      if (m && m[1] !== want) stale.push(`${dir}/${f}: ${m[1]}`);
     }
   }
   assert.deepEqual(stale, []);

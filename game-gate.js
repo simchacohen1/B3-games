@@ -177,7 +177,9 @@
     gateLocked = value;
     try { window.dispatchEvent(new CustomEvent("b3gate:state", { detail: { locked: gateLocked, gameId: gameId } })); } catch (err) {}
   }
-  window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; }, setPlaying: setPlaying, canPlay: canPlay,
+  window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; },
+    // Closed for any reason (a lock, switched off for this boy, not in the class any more), but not while it is still checking.
+    isClosed: function () { return !!overlay && !!lastClosed && !lastClosed.waiting; }, setPlaying: setPlaying, canPlay: canPlay,
     // The one lock's answer while the owner's switch is on (else null): the Arcade lists only the games that are open.
     oneLock: function () { return oneLockOn() ? oneLockState : null; } };
 
@@ -1080,7 +1082,7 @@
     studentActive=true;
     {
       try{
-        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261215-day1",rootBase).href);
+        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261228-myfiles1",rootBase).href);
         if(!window.B3ClassDay)await loadOneScript(new URL("class-day.js?v=20261215-day1",rootBase).href);
         // "Allow now" rules: loaded without waiting, so a slow or failed load never holds up the gate (no allowance until it is here).
         // Look again only for a signed-in boy whose class has something allowed, so pages do not redraw for nothing (the floating
