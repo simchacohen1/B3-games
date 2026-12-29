@@ -107,5 +107,5 @@ test('seek first, middle and end, pause and resume, speed, another posuk, severa
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'nothing sticks out sideways').toBe(true);
   expect(await work(page), 'his saved parts, sent work and grades did not change').toBe(before);
   await page.setViewportSize({ width: 1366, height: 768 }); await wholePosuk(page);
-  await t.evaluate(cls => (window as any).firebase.database().ref('posukPractice/translationAudio/' + cls).remove(), CLASS);
+  await t.evaluate(cls => (window as any).firebase.database().ref('posukPractice/translationAudio/' + cls).update({ Bereishis_23_14: null, Bereishis_23_15: null }).catch(() => Promise.all([14, 15].map(n => (window as any).firebase.database().ref('posukPractice/translationAudio/' + cls + '/Bereishis_23_' + n).remove()))), CLASS);
 });
