@@ -79,8 +79,8 @@ test('friends race on words all of them learned, the questions stay, and the tea
     // ---- the teacher turns it off in the middle: the boys leave with a clear message; words and stars stay
     const was = [await record(a, A), await record(b, B)];
     await signInAdult(t, who, SITE); await t.goto(SITE + '/shorashim/revamp/teacher.html?class=' + CA, { waitUntil: 'domcontentloaded' }); await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
-    const sw = t.locator('#friendsRow input'), slide = t.locator('#friendsRow .slider'); await expect(sw).toBeChecked(); await fits(t, 'teacher page'); await shot(t, 'teacher-switch-on');
-    await slide.click(); await expect(t.locator('#friendsRow')).toContainText('Off. They still learn'); await expect(sw).toBeEnabled(); await expect(sw).not.toBeChecked(); await shot(t, 'teacher-switch-off');
+    const sw = t.locator('#friendsRow input'), slide = t.locator('#friendsRow .slider'); await expect(sw).toBeChecked(); await fits(t, 'teacher page'); for (const z of [{ width: 1093, height: 614, room: 40 }, { width: 1280, height: 720, room: 110 }, { ...VIEW, room: 130 }]) { await t.setViewportSize(z); await expect.poll(() => t.locator('.tmissed').evaluate(e => e.clientHeight), { message: 'room for the missed words at ' + z.width }).toBeGreaterThan(z.room); } await shot(t, 'teacher-switch-on');
+    await slide.click(); await expect(t.locator('#friendsRow')).toContainText('Off. They still learn'); await expect(sw).toBeEnabled(); await expect(sw).not.toBeChecked(); await expect(slide).toHaveCSS('background-color', 'rgb(203, 213, 225)'); await t.waitForTimeout(300); await shot(t, 'teacher-switch-off');
     for (const p of [a, b]) await expect(box(p)).toContainText('Your teacher turned off Play with Friends', { timeout: 20000 }); await fits(a, 'turned off'); await shot(a, 'boy-sees-it-is-off');
     expect([await record(a, A), await record(b, B)], 'words and stars').toEqual(was);
 
