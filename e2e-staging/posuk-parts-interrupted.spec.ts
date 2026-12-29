@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { credentials, teacherPage, studentPage, openPosuk, wholePosuk, recordPart, shooter, LAUNCH } from './posuk-smaller-common';
+import { branchBuild } from './branch-build';
 
 // Issue 1640: a finished part must never be lost. The page is loaded again, or the internet drops, right after a part is finished.
 // Fictional boy and teacher, the run's own temporary class. Nothing is sent to the teacher here.
@@ -35,9 +36,10 @@ const stored = (page: Page, posuk: number) => page.evaluate(async key => {
   return { parts: open.flatMap(a => Object.keys(a.partAudio)).sort(), sent: Object.values(await get('submissions')).filter((s: any) => s.selectionKey === key).length };
 }, 'Bereishis_23_' + posuk);
 
-test.beforeAll(async ({ browser }) => { const p = await teacherPage(browser, SITE, CLASS); await p.context().close(); });
+test.beforeAll(async ({ browser: real }) => { const browser = await branchBuild(real, SITE); const p = await teacherPage(browser, SITE, CLASS); await p.context().close(); });
 
-test('no internet when a part is finished, then the page loads again: every finished part is back and gets saved', async ({ browser }) => {
+test('no internet when a part is finished, then the page loads again: every finished part is back and gets saved', async ({ browser: real }) => {
+  const browser = await branchBuild(real, SITE);   // no free preview place: this branch's own pages, only in this browser
   const page = await studentPage(browser, SITE, CLASS);
   await start(page, 10);
   page.on('dialog', d => d.accept().catch(() => undefined));
@@ -64,7 +66,8 @@ test('no internet when a part is finished, then the page loads again: every fini
   await page.context().close();
 });
 
-test('the page loads again at once after a part, and he moves to another posuk at once after a part: both are back', async ({ browser }) => {
+test('the page loads again at once after a part, and he moves to another posuk at once after a part: both are back', async ({ browser: real }) => {
+  const browser = await branchBuild(real, SITE);   // no free preview place: this branch's own pages, only in this browser
   const page = await studentPage(browser, SITE, CLASS);
   await start(page, 11);
   page.on('dialog', d => d.accept().catch(() => undefined));
@@ -80,7 +83,8 @@ test('the page loads again at once after a part, and he moves to another posuk a
   await page.context().close();
 });
 
-test('the first save is refused once: that part and the next ones are still saved', async ({ browser }) => {
+test('the first save is refused once: that part and the next ones are still saved', async ({ browser: real }) => {
+  const browser = await branchBuild(real, SITE);   // no free preview place: this branch's own pages, only in this browser
   const page = await studentPage(browser, SITE, CLASS);
   await start(page, 13);
   page.on('dialog', d => d.accept().catch(() => undefined));
