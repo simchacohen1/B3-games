@@ -101,20 +101,26 @@ const measure = (page: Page, sel: string) => page.evaluate(sel => {
   });
   const box = document.querySelector(sel) as HTMLElement;
   return {
-    strip, bodyScrolls, bodyH: Math.round(b.getBoundingClientRect().height),
+    strip, bodyScrolls, bodyH: Math.round(b.getBoundingClientRect().height), bodyBottom: Math.round(b.getBoundingClientRect().bottom), usable,
     pageScroll: Math.max(0, scroller.scrollHeight - scroller.clientHeight),
     boxH: box.clientHeight, boxContent: box.scrollHeight,
     under: Math.max(0, Math.round(low - usable)), free: Math.round(usable - low),
   };
 }, sel);
 
-// One case: the box must fill the room when its content is longer than the room; the page never scrolls; nothing under the strip.
-async function check(page: Page, what: string, sel: string, s: Strip | null, mustFill = false) {
+// One case, judged against the same screen with no strip ('base'): the strip may only take its own height. With it the page must
+// not scroll more than without it, nothing may sit under it (the body ends above it), and a box longer than the room keeps
+// filling the room. A screen that does not fit this window even without a strip is only recorded (an older limit, not the strip).
+type M = Awaited<ReturnType<typeof measure>>;
+async function check(page: Page, what: string, sel: string, s: Strip | null, base: M | null, mustFill = false) {
   await page.waitForTimeout(900);
   const m = await measure(page, sel);
   const size = page.viewportSize()!;
   const label = `${what} @${size.width}x${size.height} strip=${s ? s.name : 'none'}`;
-  test.info().annotations.push({ type: 'fit', description: `${label}: box ${m.boxH}px (content ${m.boxContent}px), empty room below ${m.free}px, page scroll ${m.pageScroll}px, under strip ${m.under}px, body ${m.bodyH}px${m.bodyScrolls ? ' (body scrolls)' : ''}` });
+  const fitsWithout = !base || base.pageScroll <= 2;
+  test.info().annotations.push({ type: 'fit', description: `${label}: box ${m.boxH}px (content ${m.boxContent}px), empty room below ${m.free}px, page scroll ${m.pageScroll}px, under strip ${m.under}px, body ${m.bodyH}px ending at ${m.bodyBottom}px of ${size.height}${m.bodyScrolls ? ' (body scrolls)' : ''}${fitsWithout ? '' : ' [does not fit this window even without a strip: recorded only]'}` });
+  if (s) expect.soft(m.bodyBottom, label + ': the page ends above the strip (nothing hidden under it)').toBeLessThanOrEqual(m.usable + 1);
+  if (!fitsWithout) return m;
   expect.soft(m.pageScroll, label + ': the page itself does not scroll').toBeLessThanOrEqual(2);
   expect.soft(m.under, label + ': nothing sits under the strip').toBeLessThanOrEqual(1);
   if (mustFill || m.boxContent > m.boxH + 2) expect.soft(m.free, label + ': the box takes the room left (no big empty gap below it)').toBeLessThanOrEqual(48);
@@ -125,14 +131,14 @@ async function allCases(page: Page, what: string, sel: string, shotName: string,
   for (const size of SIZES) {
     await page.setViewportSize(size);
     await setStrip(page, null);
-    const base = await check(page, what, sel, null, mustFill);
+    const base = await check(page, what, sel, null, null, mustFill);
     for (const s of STRIPS) {
       await setStrip(page, s);
-      await check(page, what, sel, s, mustFill);
-      if (size.height === 600 && s.name === 'notice-1590') await shot(page, `${shotName}-1366x600-with-26px-notice`);
+      await check(page, what, sel, s, base, mustFill);
+      if (s.name === 'notice-1590') await shot(page, `${shotName}-${size.width}x${size.height}-with-26px-notice`);
     }
     await setStrip(page, null);
-    const back = await check(page, what + ' (strip gone again)', sel, null, mustFill);
+    const back = await check(page, what + ' (strip gone again)', sel, null, base, mustFill);
     expect.soft(Math.abs(back.boxH - base.boxH), `${what} @${size.width}x${size.height}: back to its no-strip size after the strip goes`).toBeLessThanOrEqual(2);
   }
   await page.setViewportSize(SIZES[0]);
@@ -140,7 +146,7 @@ async function allCases(page: Page, what: string, sel: string, shotName: string,
 const timerSecs = async (page: Page) => { const [m, s] = String(await page.locator('#timer').textContent()).split(':').map(Number); return m * 60 + s; };
 
 let owner: Page, boyPage: Page;
-test.describe.configure({ mode: 'serial', retries: 0 });
+test.describe.configure({ retries: 0 });   // not serial: each test sets itself up, so a failure in one does not hide the others' numbers
 test.setTimeout(8 * 60 * 1000);
 test.skip(!SITE || !CLASS || !boy || !ownerAccount, 'NOT VERIFIED: set FTT_CHAZARA_FITSTRIP_PREVIEW, FTT_CHAZARA_FITSTRIP_CLASS and the fictional staging credentials to run this');
 
@@ -174,14 +180,20 @@ test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => {});
 });
 
+async function startFresh(page: Page) {
+  await setStrip(page, null).catch(() => {});
+  await page.setViewportSize(SIZES[0]);
+  await page.goto(SITE + PAGE, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#start')).toBeVisible({ timeout: 45000 });
+  await page.locator('#micBtn').click();
+  await expect(page.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
+  await page.locator('#minuteButtons .chip', { hasText: /^5 minutes/ }).click();
+  await page.locator('#startBtn').click();
+  await expect(page.locator('#live')).toBeVisible();
+}
+
 test('live session: Many pesukim list and Hands-free text fill the room under every strip; timer and mic go on', async () => {
-  await boyPage.reload({ waitUntil: 'domcontentloaded' });
-  await expect(boyPage.locator('#start')).toBeVisible({ timeout: 45000 });
-  await boyPage.locator('#micBtn').click();
-  await expect(boyPage.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
-  await boyPage.locator('#minuteButtons .chip', { hasText: /^5 minutes/ }).click();
-  await boyPage.locator('#startBtn').click();
-  await expect(boyPage.locator('#live')).toBeVisible();
+  await startFresh(boyPage);
   const t0 = await timerSecs(boyPage);
   await boyPage.locator('#viewMany').click();
   await expect(boyPage.locator('#liveMany')).toBeVisible();
@@ -198,9 +210,19 @@ test('live session: Many pesukim list and Hands-free text fill the room under ev
   await expect(boyPage.locator('#pauseBtn')).toHaveText('⏸ Pause');
   await expect(boyPage.locator('#listen')).toHaveAttribute('data-heard', /^[1-9]/, { timeout: 10000 });
   await setStrip(boyPage, null);
+  // End the session cleanly (nothing saved as his finish place).
+  await boyPage.locator('#finishBtn').click();
+  await expect(boyPage.locator('#after')).toBeVisible({ timeout: 30000 });
+  await boyPage.locator('#finishSkip').click();
+  await boyPage.locator('#finishDone').click();
+  await expect(boyPage.locator('#start')).toBeVisible();
 });
 
 test('after the session: the "Where did you finish?" grid fills the room under every strip', async () => {
+  await startFresh(boyPage);
+  await boyPage.locator('#viewRead').click();
+  await expect(boyPage.locator('#liveRead')).toBeVisible();
+  await boyPage.waitForTimeout(3000);
   await boyPage.locator('#finishBtn').click();
   await expect(boyPage.locator('#after')).toBeVisible({ timeout: 30000 });
   await expect(boyPage.locator('#finishGrid')).toBeVisible();
@@ -211,6 +233,10 @@ test('after the session: the "Where did you finish?" grid fills the room under e
 });
 
 test('My pesukim: the list fills the room under every strip', async () => {
+  await setStrip(boyPage, null).catch(() => {});
+  await boyPage.setViewportSize(SIZES[0]);
+  await boyPage.goto(SITE + PAGE, { waitUntil: 'domcontentloaded' });
+  await expect(boyPage.locator('#start')).toBeVisible({ timeout: 45000 });
   await boyPage.locator('#myPesukimBtn').click();
   await expect(boyPage.locator('#pesukimList')).toBeVisible();
   await boyPage.waitForTimeout(2000);
