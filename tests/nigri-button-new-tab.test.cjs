@@ -130,7 +130,7 @@ test('a read that failed is asked again a few times; it never counts as a yes', 
   assert.deepEqual(p.hidden(), []);
   const q = await page({ failReads: 99 });
   await q.signIn(TEACHER);
-  for (let i = 0; i < 6; i++) await q.runTimers();
+  for (let i = 0; i < 12; i++) await q.runTimers();
   assert.deepEqual(q.hidden(), FIVE);
 });
 
@@ -147,6 +147,14 @@ test('a teacher\'s very first sign-in: the rules refuse until his invitation is 
   const p = await page({ failReads: 1, failOn: /syncsToNigri$/ });
   await p.signIn(TEACHER);
   assert.equal(p.box.B3NigriGate.result.reason, 'check-failed'); assert.deepEqual(p.hidden(), FIVE);
+  await p.runTimers();
+  assert.deepEqual(p.hidden(), []);
+});
+
+test('a slow first sign-in: the invitation is linked only after the first 5 tries, and the buttons still show without a refresh', async () => {
+  const p = await page({ failReads: 5, failOn: /syncsToNigri$/ });
+  await p.signIn(TEACHER);
+  for (let i = 0; i < 4; i++) { await p.runTimers(); assert.deepEqual(p.hidden(), FIVE); }
   await p.runTimers();
   assert.deepEqual(p.hidden(), []);
 });

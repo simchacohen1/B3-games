@@ -95,7 +95,8 @@
     const db = app.database();
     const workspaceId = (window.B3_APP_CONTEXT && window.B3_APP_CONTEXT.workspaceId) || 'b3-2026';
     let turn = 0;
-    async function check(user, triesLeft) {
+    const WAITS = [3, 3, 3, 6, 12, 30];   // seconds
+    async function check(user, tried) {
       const mine = ++turn;
       if (!user) {
         cover(window.B3SchoolScope.message('signed-out'), true);
@@ -108,10 +109,11 @@
       if (result.allowed) unlock();
       else cover(result.reason === 'owner-only' ? 'This older page is for the owner. Use School Marks → Nigri to sync your marks.' : window.B3SchoolScope.message(result.reason), false);
       publish(result);
-      // A read that failed (weak Wi-Fi) is not an answer: ask again a few times. Every other "no" stays.
-      if (result.reason === 'check-failed' && triesLeft > 0) setTimeout(() => { if (mine === turn) check(user, triesLeft - 1); }, 3000);
+      // A read that failed (weak Wi-Fi, or a first sign-in whose invitation is still being linked) is not an answer: ask again for about a
+      // minute, less and less often. Every other "no" stays.
+      if (result.reason === 'check-failed' && tried < WAITS.length) setTimeout(() => { if (mine === turn) check(user, tried + 1); }, WAITS[tried] * 1000);
     }
-    auth.onAuthStateChanged(user => check(user, 3));
+    auth.onAuthStateChanged(user => check(user, 0));
   }
   start().catch(error => {
     console.warn('Nigri school check unavailable:', error);
