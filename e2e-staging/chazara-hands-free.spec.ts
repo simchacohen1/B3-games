@@ -159,6 +159,7 @@ test('hands-free: no tap after Start; pesukim from his place; timer and mic run;
   await expect(boyPage.locator('#after')).toBeVisible({ timeout: 75000 });
   await expect(boyPage.locator('#finishCard')).toBeVisible();
   await expect(boyPage.locator('#reviewedCard')).toBeHidden();
+  await expect(boyPage.locator('#finishDone')).toBeVisible();
   await expect(boyPage.locator('#sumPoints')).toHaveText('3 points earned', { timeout: 20000 });
   const after = await readCycle(boyPage);
   const row = lastSession(after);
@@ -216,7 +217,8 @@ test('where did you finish: No saves nothing; Yes moves his place after it, self
   c = await readCycle(boyPage);
   expect([c.next, c.round, total(c)]).toEqual([K(4), 1, 0]);
   expect(c.sessions[handsFreeSessionId].self.to).toBe(K(3));
-  await boyPage.locator('#afterDone').click();
+  await expect(boyPage.locator('#afterDone, #finishDone').filter({ visible: true })).toHaveCount(1);
+  await boyPage.locator('#finishDone').click();
   await expect(boyPage.locator('#start')).toBeVisible();
   expect((await readCycle(boyPage)).next, 'Done changes nothing').toBe(K(4));
 });
@@ -250,7 +252,7 @@ test('next session starts right after it (also after a reload); Pause stops the 
   expect(row.hf).toBe(true);
   expect(row.self).toBeUndefined();
   expect(row.secs).toBeGreaterThan(10);
-  await boyPage.locator('#afterDone').click();
+  await boyPage.locator('#finishDone').click();
   await expect(boyPage.locator('#start')).toBeVisible();
 });
 

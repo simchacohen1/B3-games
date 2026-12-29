@@ -94,6 +94,10 @@ test('his place moves only from his own confirmed tap; Skip and Done save nothin
   assert.doesNotMatch(skip, /changeCycle|server\(|report\(/);
   const done = /\$\('afterDone'\)\.onclick = ([^\n]+)/.exec(APP)[1];
   assert.doesNotMatch(done, /changeCycle|server\(|report\(/);
+  // A Done is always on the screen (staging run 52417705910: with the Next card hidden there was none), and it saves nothing.
+  assert.match(fnBody('paintFinish'), /\$\('finishDoneRow'\)\.hidden = !\$\('reviewedCard'\)\.hidden;/);
+  assert.match(APP, /\$\('finishDone'\)\.onclick = \(\) => \$\('afterDone'\)\.onclick\(\);/);
+  assert.match(read('chazara-cycle/index.html'), /id="finishDone" class="btn primary">Done/);
   // The question is asked only after a hands-free session.
   assert.match(fnBody('paintFinish'), /s\.usedRead && keys\.length/);
 });

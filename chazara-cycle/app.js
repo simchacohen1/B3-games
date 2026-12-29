@@ -670,6 +670,7 @@
     }
   }
   $('afterDone').onclick = () => { state.extraKey = null; paintAll(); show('start'); };
+  $('finishDone').onclick = () => $('afterDone').onclick();
   // ---------- Hands-free: where did you finish? (optional) ----------
   // Owner, 28 Dec 2026: after a hands-free session he MAY tap the last pasuk he read (the perakim his teacher opened, then
   // the pasuk, with its first words to find it). He confirms, and only then is his place saved: the next session starts at
@@ -682,6 +683,8 @@
     $('finishCard').hidden = !ask;
     // A hands-free session with no Next pressed has nothing for the "You went through" card: only the question shows.
     $('reviewedCard').hidden = ask && !s.reviewed.length;
+    // Exactly one Done on the screen: this card's when the card below is hidden.
+    $('finishDoneRow').hidden = !$('reviewedCard').hidden;
     if (!ask) return;
     $('finishSaved').hidden = !s.self; $('finishGrid').hidden = !!s.self || !!s.skipped; $('finishHint').hidden = !!s.self || !!s.skipped;
     $('finishSkip').hidden = !!s.self || !!s.skipped;

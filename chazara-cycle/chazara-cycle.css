@@ -319,4 +319,5 @@ body,.btn,.notice,.pill-blue,.strip-next,.ref{font-family:'Nunito','Noto Sans He
 #finishGrid .pbox{min-height:74px}
 #finishGrid{overflow-y:auto}
 .finish-saved{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:10px;background:var(--green-s);border:1px solid #9edcaf;border-radius:16px;color:#14532d;font-size:18px}
-.finish-saved[hidden],#finishCard[hidden],#reviewedCard[hidden]{display:none}
+.finish-saved[hidden],#finishCard[hidden],#reviewedCard[hidden],#finishDoneRow[hidden]{display:none}
+#finishDoneRow{margin-top:8px}
