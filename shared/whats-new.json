@@ -9,6 +9,8 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "Hebrew tiles: Match the meanings and Find the shoresh now work with several pesukim, and each whole pasuk is written on top. Do it on my whiteboard lets you move the words in front of the class.",
+            "Whiteboard: buttons in a question box, like Open, now always work, also when a word of the board is right under them.",
             "Yiddish Story 2: you decide who can use it. The steps you open are open to every boy in the class, also before he finishes Story 1. All closed means nobody can open it.",
             "Shorashim: a boy who has it open on two computers or in two tabs keeps the stars from both.",
             "Shorashim is simpler: you choose the class's words (regular path, a perek or your list). Boys review first, then learn new words. New: Dictionary, cards to print. Weekly booklet: SOLS Shoroshim.",
@@ -82,7 +84,8 @@
             "Posuk Practice, Marking: pick a boy to see all his recordings in one list, then go through them with ← Previous and Next →. You can also write him a comment with any grade.",
             "Sending a recording in Posuk Practice is now free. The boy earns half his grade in points, up to 5: a 10 or 9 is 5 points, an 8 or 7 is 4. You still grade 0 to 10. Mishnayos Practice has not changed.",
             "When Posuk Practice is closed, tapping a posuk now says so.",
-            "Marking, Earlier recordings: a posuk sent in parts now lists its parts top to bottom, and each part has its own play button."
+            "Marking, Earlier recordings: a posuk sent in parts now lists its parts top to bottom, and each part has its own play button.",
+            "Marking: some boys' recordings stayed on Loading and now play. If a recording cannot open, the page says so and has a Try again button."
           ]
         },
         {
@@ -169,6 +172,7 @@
           "title": "Homework",
           "icon": "📚",
           "items": [
+            "Homework: a Posuk Practice part ticks by itself once the boy really sends his recording for those pesukim, also when he went straight to Posuk Practice. Until then he sees what is left.",
             "New in Create Assignment: 📒 Workbook. Pick the workbook and type the pages, like 31-33. Boys send a photo or file of each page, and you see which pages are missing.",
             "After handing in, a boy sees a clear Forgot a page? Send more button."
           ]
