@@ -1,0 +1,205 @@
+import { branchBuild } from './branch-build';
+import { tilesWindow } from './tiles-window';
+import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadCredentials } from './staging-common';
+
+// Student Whiteboards → 🔤 Hebrew tiles → 🧱 Build the word and ✂️ Break down the word (the eight pilot words of Bereishis 23).
+// The teacher picks words, tries them privately, and sends fresh copies. One boy uses a mouse, the other a touch screen.
+//   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="whiteboard-word-activities.spec.ts" -f students=5
+const SITE = String(process.env.FTT_WORDACT_PREVIEW || '').replace(/\/$/, '');
+if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_WORDACT_PREVIEW must be a fun-torah-tools-staging address.');
+const FRESH = process.env.FTT_WORDACT_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_WORDACT_BOYS, 'utf8')) as { classId: string; boys: { name: string; passcode: string }[] } : null;
+const CLASS = String(FRESH?.classId || '');
+if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use your own temporary class.');
+const SHOTS = process.env.FTT_WORDACT_SHOTS || path.join('staging-results', 'word-activities-shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const credentials = loadCredentials();
+const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
+const boys = FRESH ? FRESH.boys.slice(0, 2) : [];
+test.skip(!SITE || !CLASS || !teacher || boys.length < 2, 'NOT VERIFIED: needs FTT_WORDACT_PREVIEW, the fictional credentials and 2 fresh boys (students=5).');
+test.setTimeout(600000);
+test.use({ actionTimeout: 30000 });
+
+let n = 0;
+const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+const contexts: BrowserContext[] = [];
+test.afterAll(async () => { for (const c of contexts) await c.close().catch(() => undefined); });
+
+// Used only when the pesukim site refuses the test machine: Bereishis 23, Hebrew only (pesukim 6 and 13; the others are not opened here).
+const SIX = 'שְׁמָעֵנוּ אֲדֹנִי נְשִׂיא אֱלֹהִים אַתָּה בְּתוֹכֵנוּ בְּמִבְחַר קְבָרֵינוּ קְבֹר אֶת־מֵתֶךָ אִישׁ מִמֶּנּוּ אֶת־קִבְרוֹ לֹא־יִכְלֶה מִמְּךָ מִקְּבֹר מֵתֶךָ׃';
+const THIRTEEN = 'וַיְדַבֵּר אֶל־עֶפְרוֹן בְּאׇזְנֵי עַם־הָאָרֶץ לֵאמֹר אַךְ אִם־אַתָּה לוּ שְׁמָעֵנִי נָתַתִּי כֶּסֶף הַשָּׂדֶה קַח מִמֶּנִּי וְאֶקְבְּרָה אֶת־מֵתִי שָׁמָּה׃';
+const FALLBACK = { he: Array.from({ length: 20 }, (_, i) => i === 12 ? THIRTEEN : SIX) };
+
+type Tile = { id: string; x: number; y: number; box: string };
+type Made = { activity: any; answers: Record<string, string[] | { all: string[] }> };
+const board = (p: Page) => p.evaluate(() => (window as any).ClassPointerBoards.exportBoard()) as Promise<any>;
+const state = async (p: Page, i: number) => (await board(p)).pages[i] as { act: any; tiles: Tile[] };
+const boxSpot = (p: Page, act: any, id: string) => p.evaluate(({ act, id }) => { const b = (window as any).ClassPointerTiles.boxLayout(act).find((x: any) => x.id === id); return { x: b.x, y: b.y + b.h * .2 }; }, { act, id });
+async function drag(p: Page, where: string, from: { x: number; y: number }, to: { x: number; y: number }) {
+  const r = (await p.locator(where + ' .boards-focus canvas').first().boundingBox())!;
+  await p.mouse.move(r.x + from.x * r.width, r.y + from.y * r.height); await p.mouse.down();
+  await p.mouse.move(r.x + (from.x + to.x) / 2 * r.width, r.y + (from.y + to.y) / 2 * r.height, { steps: 4 });
+  await p.mouse.move(r.x + to.x * r.width, r.y + to.y * r.height, { steps: 4 }); await p.mouse.up();
+}
+// A tap on the piece, then a tap on the box. No dragging.
+async function taps(p: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  const r = (await p.locator('#myBoard .boards-focus canvas').first().boundingBox())!;
+  for (const s of [from, to]) { await p.touchscreen.tap(r.x + s.x * r.width, r.y + s.y * r.height); await p.waitForTimeout(120); }
+}
+async function put(p: Page, i: number, pairs: [string, string][], touch = false) {
+  for (const [id, box] of pairs) {
+    const now = await state(p, i), from = now.tiles.find(t => t.id === id)!, to = await boxSpot(p, now.act, box);
+    if (touch) await taps(p, from, to); else await drag(p, '#myBoard', from, to);
+    await expect.poll(async () => (await state(p, i)).tiles.find(t => t.id === id)?.box, { timeout: 10000 }).toBe(box);
+  }
+}
+const right = (m: Made) => m.activity.boxes.flatMap((b: any) => { const a = m.answers[b.id]; return (Array.isArray(a) ? a.slice(0, 1) : a.all).map((id: string) => [id, b.id]); }) as [string, string][];
+
+// No two buttons or labels of a bar touch each other, and the whiteboard fits on the screen.
+const crowded = (p: Page, bar: string) => p.evaluate(bar => {
+  const seen = [...document.querySelectorAll(bar + ' button,' + bar + ' .boards-check-note,' + bar + ' .boards-title,' + bar + ' .boards-demo-private,' + bar + ' .board-score-large')].map(e => ({ t: (e.textContent || '').trim(), r: e.getBoundingClientRect() })).filter(x => x.r.width && x.r.height && x.t);
+  const bad: string[] = [];
+  for (let i = 0; i < seen.length; i++) for (let j = i + 1; j < seen.length; j++) { const a = seen[i].r, b = seen[j].r; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(seen[i].t + ' / ' + seen[j].t); }
+  // (On a boy's computer the whiteboard covers his home page, so the whiteboard itself is measured, not the page under it.)
+  const view = document.querySelector(bar)!.parentElement!, v = view.getBoundingClientRect();
+  if (view.scrollHeight > view.clientHeight + 1 || v.bottom > innerHeight + 1) bad.push('the whiteboard does not fit on the screen');
+  return bad;
+}, bar);
+
+test('one word on each board: words picked, tried privately, sent as fresh copies, built and taken apart by mouse and by touch', async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE);
+  const mk = async (w = 1366, h = 768, hasTouch = false) => { const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch }); contexts.push(ctx);
+    // A preview address is not in the staging bucket's CORS list, so opening a saved file would be blocked by the browser here only.
+    await ctx.route(/firebasestorage\.googleapis\.com/, async route => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+      try { const response = await route.fetch(); await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': '*' } }); } catch (_) { await route.abort().catch(() => undefined); }
+    });
+    const p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
+  const t = await mk();
+  let source = 'the real pesukim';
+  await t.route(/www\.sefaria\.org\/api\/texts\//, async route => {
+    try { const r = await route.fetch({ timeout: 15000 }); const body = await r.json(); if (Array.isArray(body.he) && body.he.length) { await route.fulfill({ response: r, json: body }); return; } } catch (_) { /* refused */ }
+    source = 'the built-in copy (the pesukim site refused the test machine)';
+    await route.fulfill({ json: FALLBACK, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await t.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
+  await t.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
+  await t.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacher.email, password: teacher.password });
+  await t.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 90000 }).toBe(true);
+
+  const A = await mk(), B = await mk(1280, 720, true);
+  await Promise.all([A, B].map(async (p, i) => {
+    await p.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+    await p.locator('#studentNameInput').fill(boys[i].name); await p.locator('#classPinInput').fill(boys[i].passcode); await p.locator('#studentSignInBtn').click();
+    await expect(p.locator('#studentBar')).toBeVisible({ timeout: 60000 });
+  }));
+  await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 180000 }).toBeGreaterThanOrEqual(2);
+  const W = tilesWindow(t), practice = t.getByRole('dialog', { name: 'My practice board' }), chips = W.side.locator('.boards-word-chip');
+  const tile = (i: number) => t.locator('.board-tile').filter({ has: t.locator('.board-name', { hasText: boys[i].name }) }).first();
+  const clean = async (what: string) => expect(await W.clean(), what).toEqual([]);
+  const use = () => W.picker.getByRole('button', { name: 'Use these words' }).click();
+
+  // ---- Offered only where a trial word is; the preview shows the pieces and the English ----
+  await expect(t.locator('#cpHebrewTiles')).toBeEnabled({ timeout: 60000 }); await t.locator('#cpHebrewTiles').click();
+  const radios = W.picker.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio');
+  await W.perek(23); await W.tap(1); await W.activity('text'); await expect(radios).toHaveCount(3);
+  await W.tap(6); await W.activity('text'); await expect(radios).toHaveCount(5); await clean('five activities');
+  // What the teacher's page makes, noted so the test knows the right places. The boys' pages never have this.
+  await t.evaluate(() => { const w = window as any, P = w.ClassPointerWords, make = P.make; w.__words = []; P.make = (...a: any[]) => { const m = make(...a); w.__words.push(m); return m; }; });
+  const madeFor = async (act: any) => { const m = await t.evaluate(want => (window as any).__words.find((x: any) => JSON.stringify(x.activity.tiles) === want), JSON.stringify(act.tiles)) as Made; expect(m, 'the teacher’s page made this board').toBeTruthy(); return m; };
+  await W.activity('build'); await expect(W.tabs).toHaveCount(2); await clean('build'); await shot(t, 'teacher-build-the-word');
+  await W.picker.getByRole('button', { name: /Choose words/ }).click(); await expect(W.side.locator('.boards-word-chip[aria-pressed=true]')).toHaveCount(2);
+  await chips.nth(2).click(); await expect(chips.nth(2)).toContainText('same shoresh'); await clean('choose words'); await shot(t, 'teacher-picks-words-and-a-practice-word'); await use();
+  await expect(W.tabs).toHaveCount(3);
+
+  // ---- The practice board: private ----
+  await W.tryIt(); await expect(practice).toBeVisible(); await t.waitForTimeout(600);
+  await expect(practice.getByRole('button', { name: /Check answers/ })).toBeDisabled(); await shot(t, 'teacher-private-practice-board');
+  for (const p of [A, B]) expect(await p.evaluate(() => { const b = document.querySelector('#myBoard') as HTMLElement | null; return !!b && b.getClientRects().length > 0; }), 'nothing reached a boy').toBe(false);
+  await practice.getByRole('button', { name: '✕' }).click();
+
+  // ---- One list: three words to build, one to take apart, and one with the meanings to match ----
+  await W.to('list'); await W.next.click(); await expect(W.shelf).toBeVisible();
+  for (const match of [false, true]) {
+    await W.perek(23); await W.tap(match ? 13 : 6); await W.activity('break'); await W.picker.getByRole('button', { name: /Choose words/ }).click();
+    await expect(chips.first()).toBeVisible(); const on = W.side.locator('.boards-word-chip[aria-pressed=true]');
+    for (let i = await on.count(); i > 1; i--) await on.first().click();
+    await expect(on).toHaveCount(1);
+    if (match) await W.side.getByRole('button', { name: 'Boys match the meanings' }).click();
+    await use(); await clean('break ' + match); await shot(t, match ? 'teacher-match-the-meanings' : 'teacher-break-down');
+    await W.to('list'); await W.next.click();
+  }
+  await W.list(); await shot(t, 'teacher-list-of-five-boards');
+  await W.picker.getByRole('button', { name: /Send to/ }).click(); await expect(W.dialog).toBeHidden({ timeout: 30000 });
+  const made: Made[] = [];
+  for (const p of [A, B]) {
+    await expect.poll(async () => (await board(p))?.pages?.length, { timeout: 60000 }).toBe(5);
+    const pages = (await board(p)).pages; expect(pages.map((x: any) => x.act.word)).toEqual(['build', 'build', 'build', 'break', 'break']);
+    if (p === A) for (const x of pages) made.push(await madeFor(x.act)); else expect(pages.map((x: any) => x.act)).toEqual((await board(A)).pages.map((x: any) => x.act));
+    expect(pages.every((x: any) => x.tiles.every((y: Tile) => !y.box))).toBe(true);
+    expect(JSON.stringify(pages)).not.toMatch(/answers|"all"/i);
+  }
+  for (const p of [A, B]) expect(await p.evaluate(() => typeof (window as any).ClassPointerWords), 'the word list is not on a boy’s page').toBe('undefined');
+
+  // ---- Boy A, mouse: a wrong piece, his private score, try again. The English can be heard. ----
+  const goOf = (p: Page) => p.locator('#myBoard').getByRole('button', { name: /Check answers/ }), noteOf = (p: Page) => p.locator('#myBoard .boards-check-note');
+  await A.waitForTimeout(1000);
+  await shot(A, 'boy-A-build-the-word');
+  const spoken = A.waitForResponse(r => /spokenWord/.test(r.url()) && r.request().method() === 'POST', { timeout: 60000 });
+  await A.locator('#myBoard .boards-sounds button').first().click();
+  const voice = await spoken; console.log('Voice answered ' + voice.status() + ' from ' + new URL(voice.url()).host);
+  console.log('Voice was asked to say ' + (voice.request().postData() || '').slice(0, 200) + '; it sent ' + (await voice.body()).length + ' bytes of ' + voice.headers()['content-type']);
+  expect(voice.status()).toBe(200);
+  const first = made[0], ok = right(first), spare = first.activity.tiles.find((x: any) => !ok.some(([id]) => id === x.id)).id;
+  await put(A, 0, [[spare, ok[0][1]], ...ok.slice(1)]);
+  await goOf(A).click();
+  await expect(noteOf(A)).toHaveText(first.activity.boxes.length - 1 + ' of ' + first.activity.boxes.length + ' right', { timeout: 15000 });
+  expect(await crowded(A, '#myBoard .boards-bar')).toEqual([]);
+  await shot(A, 'boy-A-one-piece-wrong');
+  await A.locator('#myBoard').getByRole('button', { name: /Try again/ }).click();
+  await expect.poll(async () => (await state(A, 0)).tiles.filter(x => x.box).length).toBe(ok.length - 1);
+  await put(A, 0, [ok[0]]); await goOf(A).click();
+  await expect(noteOf(A)).toHaveText(/All \d+ right/, { timeout: 15000 });
+  await shot(A, 'boy-A-word-built');
+  await expect(tile(0)).toContainText('1 of 5 checked', { timeout: 15000 });
+
+  // ---- Boy B, touch: taps only. Letters into parts, then meanings to match. ----
+  const next = B.locator('#myBoard').getByRole('button', { name: 'Next page' });
+  for (let i = 0; i < 3; i++) await next.click();
+  await B.waitForTimeout(500);
+  await shot(B, 'boy-B-break-down-small-laptop');
+  const missing = async (p: Page, i: number, all: [string, string][]) => { const now = (await state(p, i)).tiles; return all.filter(([id, box]) => now.find(x => x.id === id)!.box !== box); };
+  const letters = made[3], parts = right(letters), slip = parts.map(([id, box], i) => [id, i === 0 ? parts[parts.length - 1][1] === box ? 'b1' : parts[parts.length - 1][1] : box]) as [string, string][];
+  await put(B, 3, slip, true); await goOf(B).click();
+  await expect(noteOf(B)).toHaveText(/^[0-9]+ of [0-9]+ right$/, { timeout: 15000 });
+  expect(await crowded(B, '#myBoard .boards-bar')).toEqual([]);
+  await shot(B, 'boy-B-letters-in-the-wrong-part');
+  await B.locator('#myBoard').getByRole('button', { name: /Try again/ }).click();
+  await expect.poll(async () => (await state(B, 3)).tiles.filter(x => x.box).length).toBeLessThan(parts.length);
+  await put(B, 3, await missing(B, 3, parts), true); await goOf(B).click();
+  await expect(noteOf(B)).toHaveText(/All \d+ right/, { timeout: 15000 });
+  await shot(B, 'boy-B-word-taken-apart');
+  await next.click(); await B.waitForTimeout(400);
+  await shot(B, 'boy-B-match-the-meanings-of-the-parts');
+  await put(B, 4, right(made[4]), true); await goOf(B).click();
+  await expect(noteOf(B)).toHaveText(/All \d+ right/, { timeout: 15000 });
+  expect(await crowded(B, '#myBoard .boards-bar')).toEqual([]);
+  await shot(B, 'boy-B-meanings-matched');
+  // Boy A's own copy did not change.
+  expect((await state(A, 3)).tiles.every(x => !x.box)).toBe(true);
+  await expect(tile(1)).toContainText('2 of 5 checked', { timeout: 15000 });
+  await shot(t, 'teacher-grid-with-both-scores');
+
+  // ---- A refresh keeps the words, the places and the score; opening the same board again changes nothing ----
+  const before = await board(B);
+  await B.reload({ waitUntil: 'domcontentloaded' });
+  await expect(B.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 90000 });
+  await expect.poll(async () => { const now = await board(B); return JSON.stringify(now?.pages?.map((x: any) => [x.act, x.tiles])) === JSON.stringify(before.pages.map((x: any) => [x.act, x.tiles])); }, { timeout: 30000 }).toBe(true);
+  expect(await B.evaluate(file => (window as any).ClassPointerBoards.importBoard(file), before)).toBe(true);
+  expect((await board(B)).pages.map((x: any) => [x.act, x.tiles])).toEqual(before.pages.map((x: any) => [x.act, x.tiles]));
+  test.info().annotations.push({ type: 'pesukim', description: source });
+  console.log('Pesukim came from: ' + source);
+});
