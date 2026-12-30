@@ -25,7 +25,7 @@ async function newPage(browser: Browser) { const c = await browser.newContext({ 
 async function signIn(page: Page, s: { name: string; passcode: string }, name: string) {
   await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await page.locator('#studentNameInput').fill(s.name, { timeout: 30000 }); await page.locator('#classPinInput').fill(s.passcode); await page.locator('#studentSignInBtn').click();
-  const pick = page.getByRole('button', { name });
+  const pick = page.getByRole('button', { name, exact: true });
   await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
   if (await pick.isVisible()) await pick.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
