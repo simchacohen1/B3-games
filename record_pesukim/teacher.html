@@ -834,6 +834,8 @@ td.wdi-x,i.wdi-x{background:#fecaca;color:#b91c1c;font-weight:800}
 #b3ToolVersions{margin-top:0!important}
 @media(max-width:1100px){.pp-top{flex-wrap:wrap}.pp-top h1{font-size:22px}}
 @media(max-width:700px){.pp-top h1{font-size:20px}.pp-brand{display:none}}
+body.pp-principal.pp-report #dashboard .who-recorded{display:none}   /* a principal's Class Report: the table below says the same, with more room */
+body.pp-not-here #dashboard .students-panel,body.pp-not-here #dashboard .who-recorded,body.pp-not-here #dashboard .tab-bar,body.pp-not-here #dashboard .pp-pickers{display:none}   /* a principal's class without Posuk Practice: only the message */
 </style>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body>
@@ -904,7 +906,7 @@ td.wdi-x,i.wdi-x{background:#fecaca;color:#b91c1c;font-weight:800}
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="grading-queue.js"></script><script src="../rashi-letters/history-core.js?v=20261126-onepage"></script><script src="who-recorded.js?v=20261127-onepage"></script><script src="posuk-word-marks-core.js?v=20261122"></script>
-<script src="../shared/report-view.js?v=20261223-oneday1"></script><script src="who-did-it.js?v=20261222-reports1"></script>
+<script src="../shared/report-view.js?v=20261223-oneday1"></script><script src="who-did-it.js?v=20261229-finder1"></script>
 <script src="posuk-smaller-parts.js?v=20261222-smaller"></script><script src="smaller-parts-editor.js?v=20261222-smaller"></script>
 
 <script>
@@ -956,6 +958,7 @@ async function markingScopeClassIds(){
   if(!markingViewRequested&&requestedTeacherClass&&/^[A-Za-z0-9_-]{1,100}$/.test(requestedTeacherClass)&&(teacherAccess.role==='admin'||(teacherAccess.classIds||[]).includes(requestedTeacherClass)))return [requestedTeacherClass];
   return myMarkingClassIds();
 }
+let posukOffClass='';   // the name of the chosen class when Posuk Practice is not turned on for it
 async function scopedRosterSnapshot(overrideIds){
   if(!teacherAccess.authorized)throw new Error('Teacher sign-in required.');
   const owner=teacherAccess.role==='admin';
@@ -968,6 +971,7 @@ async function scopedRosterSnapshot(overrideIds){
   const roster={};
   for(const id of ids){
     const row=registry?registry[id]:(await db.ref('b3Games/workspaces/'+teacherWorkspace+'/classes/'+id).once('value')).val();
+    if(!overrideIds)posukOffClass=row&&row.active!==false&&!owner&&row.toolGrants?.['posuk-practice-scroll']!==true?String(row.name||id):'';
     if(!row||row.active===false||(!owner&&row.toolGrants?.['posuk-practice-scroll']!==true))continue;
     Object.entries(row.members||{}).forEach(([sid,m])=>{if(m&&m.active!==false)roster[sid]={...m,classId:id,classSection:row.name||id};});
   }
@@ -1184,8 +1188,11 @@ async function handleTeacherAuth(user,authorized,access){
   if(allowed){
     allAttemptsCache=null;allReviewsCache=null;
     await loadStudents();
+    if(principalView.on()&&posukOffClass){principalView.notHere(posukOffClass);return;}
     const linkQ=new URLSearchParams(location.search), linkStudent=linkQ.get('student')||'', linkPosuk=linkQ.get('posuk')||'';
-    if(linkStudent&&studentsMap[linkStudent]&&/^[A-Za-z0-9_-]{1,100}$/.test(linkStudent)){
+    document.body.classList.toggle('pp-principal',principalView.on());
+    if(principalView.on()&&linkStudent&&!linkPosuk&&studentsMap[linkStudent]){ crState.sel=linkStudent; pickStudent(linkStudent); refreshWaitingBadge().catch(()=>{}); }   // Principal Home, "His recordings"
+    else if(linkStudent&&studentsMap[linkStudent]&&/^[A-Za-z0-9_-]{1,100}$/.test(linkStudent)){
       // A link from the Weekly marks breakdown: open that boy at that posuk (its Chidon / comprehension tab).
       openStudentAt(linkStudent, /^[A-Za-z0-9_-]{1,100}$/.test(linkPosuk)?linkPosuk:null, linkQ.get('tab')==='comprehension'?'comprehension':null);
     }
@@ -1508,11 +1515,33 @@ function whoDidItTab(){
     view: () => window.B3Report || null,
     olderKeys: inRange => Object.keys(studentsMap).flatMap(sid => Object.entries((allAttemptsCache && allAttemptsCache[sid]) || {})
       .filter(([, tries]) => Object.values(tries || {}).some(a => a && attemptHasResult(a) && inRange(a.timestamp))).map(([key]) => key)),
+    startRange: () => principalView.on() ? principalView.get().range || null : null,   // the pesukim he was looking at in the class before
+    keepRange: (range, sefer) => principalView.keep({ range: { ...range, sefer } }),
     isShown: () => currentTeacherTab === 'who'
   });
   return whoDidIt;
 }
+/* A principal goes from class to class with the class button on top. What he was looking at stays: the tab, the period and the pesukim range
+   (this browser tab only). A boy's page is not kept: that boy is not in the next class. Teachers are not changed. */
+const principalView = {
+  on: () => teacherAccess.accountType === 'principal' && !globalThis.B3Report,
+  get(){ try{ const v = JSON.parse(sessionStorage.getItem('posukPractice_principalView') || '{}'); return v && typeof v === 'object' ? v : {}; }catch(_e){ return {}; } },
+  keep(change){ if(!principalView.on()) return; try{ sessionStorage.setItem('posukPractice_principalView', JSON.stringify({ ...principalView.get(), ...change })); }catch(_e){} },
+  // The tab to open on: the one he left, or the Class Report. Marking opens only when he was on it.
+  open(){
+    const v = principalView.get();
+    if(['week', 'month', 'all'].includes(v.period)) crState.period = v.period;
+    setTab(v.tab !== 'student' && Object.hasOwn(TAB_BUTTONS, v.tab || '') ? v.tab : 'overview');
+  },
+  // This class does not have Posuk Practice: say so, instead of an empty class that looks like nobody did anything.
+  notHere(name){
+    document.body.classList.add('pp-not-here');
+    document.getElementById('mainContent').innerHTML = '<div class="empty-msg" role="status" id="posukNotHere"></div>';
+    document.getElementById('posukNotHere').textContent = 'Posuk Practice is not turned on for ' + name + '. Choose another class with the class button on top.';
+  }
+};
 function markTab(tab){
+  if(tab !== 'student' && !(tab === 'grade' && gradeView.sid)) principalView.keep({ tab });   // one boy's recordings are his, not the next class's
   if(typeof leaveGradeTab === 'function') leaveGradeTab(tab);   // no sound and no Start marking keys after the Marking tab is left
   currentTeacherTab = tab;
   document.body.classList.toggle('pp-report', tab === 'overview');
@@ -1758,7 +1787,7 @@ function renderClassReport(){
       <div class="cr-n-list" id="crNeedBody"></div><div class="cr-more-body" id="crMoreBody" hidden></div></section>
   </div>`;
   const periodEl = document.getElementById('crPeriod'); periodEl.value = crState.period;
-  periodEl.onchange = () => { crState.period = periodEl.value; crPaintAll(); };
+  periodEl.onchange = () => { crState.period = periodEl.value; principalView.keep({ period: crState.period }); crPaintAll(); };
   const findEl = document.getElementById('crFind'); findEl.value = crState.q;
   findEl.oninput = () => { crState.q = findEl.value; crPaintTable(crRows()); };
   document.getElementById('crRefresh').onclick = () => loadOverview();
@@ -1811,6 +1840,7 @@ async function openStartTab(){
   if(markingViewRequested){ setTab('grade'); return; }
   let waiting = 1;   // if the count cannot be read, open Marking as before (it shows its own error)
   try{ waiting = await refreshWaitingBadge(); }catch(err){ console.warn('Could not count the waiting recordings', err); }
+  if(principalView.on()){ principalView.open(); return; }
   setTab(waiting > 0 ? 'grade' : 'overview');
 }
 /* ---------- More (under the Class Report) ----------
