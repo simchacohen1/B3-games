@@ -202,7 +202,6 @@ async function teacherHome(page: Page) {
   await expect(shell).toBeVisible({ timeout: 45000 });
   await expect(page.locator('#homeClassPick')).toHaveValue('et', { timeout: 20000 });
 }
-const OWNER_LINE = 'if(!isOwnerUser(user))return; // owner only', BEFORE_LINE = 'if(previewActive)return; // owner only';
 test('Teacher Home: a B3 ET teacher whose school check says yes gets no weekly marks reminder and no Sync to Nigri link; the owner still gets it', async ({ browser }, info) => {
   const t = await browserFor(browser), o = await browserFor(browser, true);
   try {
@@ -211,20 +210,11 @@ test('Teacher Home: a B3 ET teacher whose school check says yes gets no weekly m
     await expect.poll(() => hidden(quiz), { timeout: 15000 }).toEqual([]);   // the check really says yes for this teacher
     const note = '#weeklyMarksNote';
 
-    // Control: with the line from before this change, the same teacher in the same browser does get it. So "not shown" below means something.
+    // Control: the same teacher in the same browser, with only the page's owner check forced to "yes", does get it. So nothing else (school,
+    // class, day) is what hides it below. tests/weekly-reminder-owner-only.test.cjs runs the function itself.
     const before = await t.open();
+    await before.addInitScript(() => { let real: any; Object.defineProperty(window, 'B3OwnerTeacherView', { configurable: true, get: () => real, set: v => { real = { ...v, isOwnerUser: () => true }; } }); });
     await teacherHome(before);
-    const run = (from: string, to: string) => before.evaluate(async ([now, was, path]) => {
-      const w = window as any, page = (code: string) => (0, eval)(code), src: string = page('weeklyMarksReminder.toString()');
-      if (!src.includes(now)) return 'line not found';
-      page('weeklyMarksReminder = (' + src.replace(now, was) + ')');
-      const snap = await w.firebase.database().ref(path).once('value');
-      await page('weeklyMarksReminder')(w.firebase.auth().currentUser, ['et'], [snap]);
-      return 'ran';
-    }, [from, to, `${W}/classes/et`]);
-    expect(await run(OWNER_LINE, OWNER_LINE)).toBe('ran');      // the page as it is now
-    await expect(before.locator(note)).toBeHidden();
-    expect(await run(OWNER_LINE, BEFORE_LINE)).toBe('ran');     // the same call with the old line
     await expect(before.locator(note)).toBeVisible({ timeout: 20000 });
     await before.close();
 
