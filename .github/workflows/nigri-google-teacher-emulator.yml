@@ -5,6 +5,7 @@ on:
     paths:
       - 'firebase-rules*.json'
       - 'school-scope.js'
+      - 'teacher-home.html'
       - 'sync-to-nigri/nigri-school-gate.js'
       - 'sync-to-nigri/nigri-connect.js'
       - 'weekly-quiz/nigri-quiz-marks.js'

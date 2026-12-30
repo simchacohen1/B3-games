@@ -45,11 +45,11 @@ test.beforeAll(async () => {
 test.beforeEach(seed);
 test.afterAll(async () => { await env?.cleanup(); await closeSyntheticSite(server); });
 
-async function browserFor(browser: Browser) {
+async function browserFor(browser: Browser, owner = false) {
   const context = await browser.newContext({ viewport: { width: 1000, height: 768 } }), sent: any[] = [], said: string[] = [];
   const open = async () => {
     const page = await context.newPage();
-    await configureBrowser(page, [], []);
+    await (owner ? configureBrowser(page, [], [], 'owner') : configureBrowser(page, [], []));
     // Registered last, so these answer first.
     await context.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
     await context.route(/nigrisync\.onrender\.com/, async route => {
@@ -189,4 +189,35 @@ test('a slow first sign-in (the claim takes 5 seconds): the buttons show by them
     for (const id of FIVE) await expect(visitor.locator('#' + id), 'anonymous: ' + id).toBeHidden();
     expect([...s.sent, ...other.sent]).toEqual([]);
   } finally { for (const x of [s, other]) { await x.context.unrouteAll({ behavior: 'ignoreErrors' }); await x.context.close(); } }
+});
+
+// Owner, 29 Dec 2026: regular teachers use the Quiz Center only. The weekly marks reminder opens the separate Sync to Nigri page.
+test('Teacher Home: a B3 ET teacher whose school check says yes gets no weekly marks reminder and no Sync to Nigri link; the owner still gets it', async ({ browser }, info) => {
+  const t = await browserFor(browser), o = await browserFor(browser, true);
+  try {
+    const quiz = await t.open();
+    await googleSignIn(quiz, 'et');
+    await expect.poll(() => hidden(quiz), { timeout: 15000 }).toEqual([]);   // the check really says yes for this teacher
+    const home = await t.open();
+    await home.goto(`${origin}/teacher-home.html?class=et`, { waitUntil: 'domcontentloaded' });
+    await expect(home.locator('#thShell')).toBeVisible({ timeout: 45000 });
+    await expect(home.locator('#homeClassPick')).toHaveValue('et', { timeout: 20000 });
+    await home.waitForTimeout(5000);
+    await expect(home.locator('#weeklyMarksNote')).toBeHidden();
+    await expect(home.locator('#weeklyMarksOpen')).toHaveCount(0);
+    await expect(home.locator('a[href*="sync-to-nigri"]')).toHaveCount(0);
+    await home.screenshot({ path: info.outputPath('teacher-home-regular-teacher.png') });
+
+    const own = await o.open();
+    await own.goto(`${origin}/owner-admin.html?embedded=1`, { waitUntil: 'domcontentloaded' });
+    await own.getByRole('button', { name: 'Sign in with Google' }).click();
+    await expect(own.locator('#ownerArea')).toBeVisible({ timeout: 30000 });
+    const mail: string = await own.evaluate(() => (window as any).firebase.auth().currentUser.email.toLowerCase());
+    await write({ [`${W}/teacherInvites/${mail.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')}`]: { email: mail, name: 'Fictional Owner', active: true, schoolId: 'nigri_school', classIds: { et: true } } });
+    await own.goto(`${origin}/teacher-home.html?class=et`, { waitUntil: 'domcontentloaded' });
+    await expect(own.locator('#weeklyMarksNote')).toBeVisible({ timeout: 45000 });
+    await expect(own.locator('#weeklyMarksNote')).toContainText('Weekly marks ready to send');
+    await own.screenshot({ path: info.outputPath('teacher-home-owner.png') });
+    expect([...t.sent, ...o.sent]).toEqual([]);
+  } finally { for (const x of [t, o]) { await x.context.unrouteAll({ behavior: 'ignoreErrors' }); await x.context.close(); } }
 });
