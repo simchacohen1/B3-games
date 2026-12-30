@@ -46,6 +46,11 @@ test('the new lock: the same answer', async () => {
   assert.equal(await opens(x, x.s4), false); assert.equal(await stays(x, x.s4), false);
 });
 
+test('a class that has Class Activities but is locked: only the mivtza opens', async () => {
+  const x = await setup(); await x.w.set(CLS + 'b4et/toolGrants/class-activities', true); await x.w.set(CLS + 'b4et/siteEnabled', false);
+  assert.equal(await opens(x, x.s4), false); await x.save(); assert.equal(await opens(x, x.s4), true); assert.equal(await opens(x, x.s4, x.other), false);
+});
+
 test('everything that must close it closes an open copy, its page file and sending', async () => {
   for (const [name, close] of Object.entries({
     'the emergency lock': x => x.w.set('b3Games/siteSettings/siteEnabled', false),
