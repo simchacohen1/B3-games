@@ -19,7 +19,7 @@ const NEEDS_SERVER = /(^|\/)(firebase\.json|database\.rules\.json|firestore\.rul
 const fail = (message, code = 400) => Object.assign(new Error(message), { code });
 const gitHash = data => crypto.createHash('sha1').update('blob ' + data.length + '\0').update(data).digest('hex');
 
-function create({ github, data, now, random, helper = '' }) {
+function create({ github, data, now, random, helper = '', ownerUid = '', firstReview = true }) {
   // data: { teachers: {uid: {builder, classIds}}, links: {}, states: {}, tools: {}, log: [], hits: {} }   (server-only records)
   const teacher = uid => { const t = data.teachers[uid]; if (!t || t.builder !== true) throw fail('Your account is not set up as a lab builder.', 403); return t; };
   const own = (uid, id) => { teacher(uid); const t = Object.hasOwn(data.tools, id) ? data.tools[id] : null; if (!t || t.owner !== uid) throw fail('You can only change your own tools.', 404); return t; };
@@ -62,6 +62,7 @@ function create({ github, data, now, random, helper = '' }) {
     // Asked again on every import, so a repository taken away on GitHub stops at once.
     const repo = (await github.repositories(link.installationId)).find(r => r.id === repoId);
     if (!repo) throw fail('This repository is not connected any more.', 403);
+    if (repo.private !== false) throw fail('Only public repositories can be used for now.', 403);
     const token = await github.token(link.installationId, { repositoryIds: [repoId], permissions: { contents: 'read', metadata: 'read' } });
     const commit = sha || await github.head(token, repoId, branch);
     if (!SHA.test(commit)) throw fail('GitHub did not name a commit.', 502);
@@ -103,6 +104,28 @@ function create({ github, data, now, random, helper = '' }) {
   const draft = (uid, id, n) => { const v = own(uid, id).versions[n]; if (!v) throw fail('That version is not kept any more.', 404); return v; };
   const preview = (uid, id, n) => { const v = draft(uid, id, n); return { html: v.html, hash: v.hash, source: v.source }; };
 
+  // The owner took the builder switch away: the connection goes at once, and so do answers from GitHub that are still on their way.
+  function builderRemoved(uid) {
+    if (data.teachers[uid]) data.teachers[uid].builder = false;
+    delete data.links[uid];
+    for (const [k, s] of Object.entries(data.states)) if (s.uid === uid) delete data.states[k];
+    log('builderRemoved', uid);
+  }
+  // The owner looks at a tool's first import. His yes is for that exact page (its hash); after it, the tool's later versions do not wait.
+  function ownerLook(uid, id, n) {
+    if (!ownerUid || uid !== ownerUid) throw fail('Only the owner can do that.', 403);
+    const t = Object.hasOwn(data.tools, id) ? data.tools[id] : null, v = t && t.versions[n];
+    if (!v) throw fail('That version is not kept any more.', 404);
+    return { t, v };
+  }
+  const ownerPreview = (uid, id, n) => { const { v } = ownerLook(uid, id, n); return { html: v.html, hash: v.hash, source: v.source }; };
+  function ownerApprove(uid, { id, version, hash }) {
+    const { t, v } = ownerLook(uid, id, version);
+    if (v.hash !== hash) throw fail('Look at the preview again.', 409);
+    t.reviewed = { hash, by: uid, at: now() };
+    log('ownerApprove', uid, { id, version, hash });
+  }
+
   // 3. Publish exactly what was previewed (its hash), to classes that are his. Going back is the same step with an older version.
   function publish(uid, { id, version, hash, classIds, seenLive }) {
     const t = own(uid, id), v = draft(uid, id, version), mine = teacher(uid).classIds;
@@ -110,13 +133,16 @@ function create({ github, data, now, random, helper = '' }) {
     if (t.live !== seenLive) throw fail('Another version was published in the meantime. Look again.', 409);
     if (!Array.isArray(classIds) || !classIds.length) throw fail('Tick at least one class.');
     if (classIds.some(c => !mine.includes(c))) throw fail('Choose only your own classes.', 403);
+    if (firstReview && !t.live && (!t.reviewed || t.reviewed.hash !== hash)) throw fail('The owner looks at a tool\'s first import before it is published.', 409);
     t.classIds = Object.fromEntries(classIds.map(c => [c, true])); t.live = version; v.state = 'published';
     log('publish', uid, { id, version, sha: v.source.sha, classIds });
   }
   // Is there something newer? It only says so. It never imports or publishes.
   async function update(uid, id) {
     const t = own(uid, id), last = t.versions[Math.max(...Object.keys(t.versions).map(Number))].source, link = linkOf(uid);
-    if (!(await github.repositories(link.installationId)).some(r => r.id === last.repoId)) throw fail('This repository is not connected any more.', 403);
+    const repo = (await github.repositories(link.installationId)).find(r => r.id === last.repoId);
+    if (!repo) throw fail('This repository is not connected any more.', 403);
+    if (repo.private !== false) throw fail('Only public repositories can be used for now.', 403);
     const token = await github.token(link.installationId, { repositoryIds: [last.repoId], permissions: { contents: 'read', metadata: 'read' } });
     const sha = await github.head(token, last.repoId, last.branch);
     return { newer: sha !== last.sha, sha };
@@ -124,9 +150,9 @@ function create({ github, data, now, random, helper = '' }) {
   // What a boy gets: the published version, only in a class it was published to. No source, no draft, no list of versions.
   function forBoy(classId, id) {
     const t = Object.hasOwn(data.tools, id) ? data.tools[id] : null;
-    if (!t || !t.live || t.classIds[classId] !== true) throw fail('That tool is not available.', 404);
+    if (!t || !t.live || t.classIds[classId] !== true || data.teachers[t.owner]?.builder !== true) throw fail('That tool is not available.', 404);
     return { id, name: t.name, html: t.versions[t.live].html };
   }
-  return { begin, finish, disconnect, repos, importDraft, preview, publish, update, forBoy };
+  return { begin, finish, disconnect, builderRemoved, ownerPreview, ownerApprove, repos, importDraft, preview, publish, update, forBoy };
 }
 module.exports = { create, gitHash, LIMITS };

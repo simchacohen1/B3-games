@@ -18,7 +18,7 @@ module.exports = function mockGithub(now) {
     calls, installs, repos, tokens,
     person(code, installationIds) { people[code] = installationIds; },
     install(id, repoIds, extra = {}) { installs[id] = { repoIds, selection: 'selected', permissions: { contents: 'read', metadata: 'read' }, ...extra }; },
-    repo(id, name) { repos[id] = { id, name, branches: {}, commits: {} }; },
+    repo(id, name, isPrivate = false) { repos[id] = { id, name, private: isPrivate, branches: {}, commits: {} }; },
     // files: { path: text | Buffer | { mode, data } }   -> the new commit's id
     commit(id, branch, files, extra = {}) {
       const sha = String(++n).padStart(40, 'a'), r = repos[id], blobs = {};
@@ -31,7 +31,7 @@ module.exports = function mockGithub(now) {
     },
     async installationsOf(code) { seen('installationsOf'); const p = people[code]; delete people[code]; return p || no('bad code', 401); },
     async installation(id) { const i = installs[id] || no('not found', 404); return { selection: i.selection, permissions: i.permissions }; },
-    async repositories(id) { const i = installs[id] || no('not found', 404); return i.repoIds.map(r => ({ id: r, name: repos[r].name })); },
+    async repositories(id) { const i = installs[id] || no('not found', 404); return i.repoIds.map(r => ({ id: r, name: repos[r].name, private: repos[r].private })); },
     async token(installationId, ask) {
       const i = installs[installationId] || no('not found', 404); seen('token', ask);
       if (ask.repositoryIds.some(r => !i.repoIds.includes(r))) no('repository not in installation', 422);

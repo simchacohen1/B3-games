@@ -13,7 +13,7 @@ Prototype: `tests/prototypes/labs-github-import/`. Its tests: `tests/teacher-lab
 2. He picks the repository, the branch, and if needed the folder with the finished tool (for example `dist`) and the main page.
 3. **Import** makes a draft. My lab shows the short commit number and its date.
 4. **Preview**, as a boy and as the teacher (the preview of #1653).
-5. He ticks classes and presses **Publish**. The tool also has to be opened in 🔒, as today.
+5. He ticks classes and presses **Publish**. The first time, the owner looks at that version first (see the end). The tool also has to be opened in 🔒, as today.
 6. Later: **Check for updates** says if there is something newer. Importing it makes a new draft. **Go back** publishes an older kept version.
 7. **Disconnect** stops all fetching. Published tools stay until he deletes them.
 
@@ -63,9 +63,12 @@ so drafts need a **server change**. A database rule change should not be needed;
 | Page loads from the internet | Refused | Tested |
 | Key leaks to a log, a browser or a boy | Never kept; a boy gets only the page and the tool's name | Tested |
 | Boys learn the repository name | Not sent. A tool without a name is called "Imported tool" | Tested |
-| Private code is shown to boys | A page's code can always be read by whoever opens it. The connect screen must say so | Wording needed |
+| Code is shown to boys | A page's code can always be read by whoever opens it. The connect screen must say so | Wording needed |
 | Password left in the code | Import warns about things that look like keys. It cannot find them all | Not built |
 | Bad scripts in the page | Same box as today: no internet, no sign-in, no other boys' work | Existing |
+| A repository is made private later | Refused at the next import or update check | Tested |
+| Something harmful in a first import | The owner looks before the first publish. He sees the same locked preview and the exact version | Tested |
+| A teacher who is no longer a builder keeps access | Connection deleted at once; every step checks again | Tested |
 | Flooding | One import every 10 seconds, 20 an hour per teacher. GitHub allows at least 5,000 requests an hour per connection | Tested |
 
 A prototype test shows the rules are right on paper. It does not show that the real GitHub, database or page behave this way.
@@ -91,8 +94,13 @@ If the GitHub part is a new public function, the owner must make its first deplo
 Connect screen (what SOLS can and cannot see), choosing repository, branch and folder, draft and published labels, update available, go back,
 disconnect, and the refusals in plain words. 1366x768, nothing overlapping.
 
-## Questions for the owner
+## Direction given on 2026-12-29
 
-1. Private repositories from the start, or public ones first?
-2. When a teacher stops being a builder: delete his connection at once? (Suggested: yes.)
-3. May the teacher publish by himself, as with uploads today, or do you want to see the first import of each tool?
+- **Public repositories first**, with the pretend GitHub. Private ones need a separate OK. In the prototype a private repository is refused.
+- **When a teacher stops being a builder, his connection is deleted at once** and unpublished drafts can no longer be used. His tools stop showing, as today.
+  If he becomes a builder again, he must connect again.
+- **The teacher previews and publishes himself**, only to his own classes, and can go back to an older version.
+- **Recommended for now: the owner looks at the first import of each tool** before its first publish. Later versions of that tool do not wait.
+  This stays until the risk and who may allow what are clear. The prototype works this way; one setting turns it off.
+
+Still open: whether that first look stays, and who may do it besides the owner.

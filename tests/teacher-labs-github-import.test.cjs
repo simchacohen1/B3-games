@@ -14,13 +14,15 @@ async function setup() {
   const data = { teachers: { t1: { builder: true, classIds: ['c1', 'c2'] }, t2: { builder: true, classIds: ['c3'] }, t3: { builder: false, classIds: ['c1'] } }, links: {}, states: {}, tools: {}, log: [], hits: {} };
   gh.repo(11, 'one/tool'); gh.repo(12, 'one/other'); gh.repo(22, 'two/tool');
   gh.install(1, [11]); gh.install(2, [22]);
-  const labs = create({ github: gh, data, now, random: () => ('r' + ++n).padStart(16, '0') });
+  const labs = create({ github: gh, data, now, random: () => ('r' + ++n).padStart(16, '0'), ownerUid: 'owner' });
   const connect = async (uid, code, id) => { gh.person(code, [id]); await labs.finish(uid, { state: labs.begin(uid).state, code, installationId: id }); };
   await connect('t1', 'code1', 1); await connect('t2', 'code2', 2);
   const later = ms => { time += ms; };
   const add = async (files, extra = {}, commitExtra) => { later(LIMITS.gapMs); const sha = gh.commit(11, 'main', files, commitExtra); return labs.importDraft('t1', { repoId: 11, branch: 'main', sha, ...extra }); };
-  const go = (d, more = {}) => labs.publish('t1', { id: d.id, version: d.version, hash: labs.preview('t1', d.id, d.version).hash, classIds: ['c1'], seenLive: data.tools[d.id].live, ...more });
-  return { gh, data, labs, later, add, go };
+  const look = d => labs.ownerApprove('owner', { id: d.id, version: d.version, hash: labs.ownerPreview('owner', d.id, d.version).hash });
+  const go = (d, more = {}) => { if (!data.tools[d.id].live) look(d); return publish(d, more); };
+  const publish = (d, more = {}) => labs.publish('t1', { id: d.id, version: d.version, hash: labs.preview('t1', d.id, d.version).hash, classIds: ['c1'], seenLive: data.tools[d.id].live, ...more });
+  return { gh, data, labs, later, add, go, publish, look };
 }
 const refused = (p, why) => assert.rejects(async () => p(), e => { assert.match(e.message, why); return true; });
 
@@ -45,7 +47,7 @@ test('connect: all repositories, or any right to write, is refused', async () =>
 test('a teacher reaches only his own connected repository; the token is for that one repository, to read', async () => {
   const { gh, labs, add, later } = await setup();
   gh.commit(22, 'main', tool('two')); gh.commit(12, 'main', tool('x'));
-  assert.deepEqual(await labs.repos('t1'), [{ id: 11, name: 'one/tool' }]);
+  assert.deepEqual(await labs.repos('t1'), [{ id: 11, name: 'one/tool', private: false }]);
   for (const repoId of [22, 12]) { later(LIMITS.gapMs); await refused(() => labs.importDraft('t1', { repoId, branch: 'main' }), /not connected/); }
   await add(tool('a'));
   assert.deepEqual(gh.calls.filter(c => c[0] === 'token').map(c => c[1]), [{ repositoryIds: [11], permissions: { contents: 'read', metadata: 'read' } }]);
@@ -127,6 +129,36 @@ test('a finished folder can be chosen; hidden Git and package folders are left o
   const e = await add({ ...tool('y'), 'node_modules/x/run.exe': '1', '.github/workflows/a.yml': 'x' });
   assert.ok(labs.preview('t1', e.id, 1).html.includes('"y"'));
 });
+test('first import: the owner looks at that exact version before the first publish; later versions do not wait', async () => {
+  const { data, labs, add, publish, look } = await setup(), one = await add(tool('v1'));
+  assert.throws(() => publish(one), /owner looks/);
+  for (const uid of ['t1', 't2', '', undefined]) {
+    assert.throws(() => labs.ownerPreview(uid, one.id, 1), /Only the owner/);
+    assert.throws(() => labs.ownerApprove(uid, { id: one.id, version: 1, hash: data.tools[one.id].versions[1].hash }), /Only the owner/);
+  }
+  assert.throws(() => labs.ownerApprove('owner', { id: one.id, version: 1, hash: 'x' }), /preview again/);
+  look(one);
+  assert.equal(data.tools[one.id].live, 0, 'the owner\'s yes publishes nothing');
+  const two = await add(tool('v2'), { toolId: one.id });
+  assert.throws(() => publish(two), /owner looks/, 'his yes was for version 1 only');
+  publish(one); publish(two);
+  assert.ok(labs.forBoy('c1', one.id).html.includes('v2'));
+});
+test('public repositories only: a private one is refused, also when it becomes private later', async () => {
+  const { gh, labs, add, later } = await setup(), d = await add(tool('a'));
+  gh.repos[11].private = true; later(LIMITS.gapMs);
+  await refused(() => labs.importDraft('t1', { repoId: 11, branch: 'main' }), /Only public/);
+  await refused(() => labs.update('t1', d.id), /Only public/);
+});
+test('builder switched off: connection gone at once, nothing can be imported or published, boys stop getting the tool; back on = connect again', async () => {
+  const { gh, data, labs, add, go, later } = await setup(), d = await add(tool('a')); go(d);
+  const waiting = labs.begin('t1').state; labs.builderRemoved('t1');
+  assert.equal(data.links.t1, undefined); assert.ok(data.links.t2, 'the other teacher is not touched');
+  assert.throws(() => labs.preview('t1', d.id, 1), /not set up/); assert.throws(() => labs.forBoy('c1', d.id), /not available/);
+  data.teachers.t1.builder = true; later(LIMITS.gapMs); gh.person('w', [1]);
+  await refused(() => labs.finish('t1', { state: waiting, code: 'w', installationId: 1 }), /not valid/);
+  await refused(() => labs.importDraft('t1', { repoId: 11, branch: 'main' }), /Connect GitHub first/);
+});
 test('too many imports are slowed down', async () => {
   const { labs, add, later } = await setup(); await add(tool('a'));
   await refused(() => labs.importDraft('t1', { repoId: 11, branch: 'main' }), /few seconds/);
@@ -139,7 +171,7 @@ test('no token is kept, logged or given to anyone; a boy gets no word about the 
   assert.ok(!/ghs_|code1/.test(JSON.stringify([data, d, labs.preview('t1', d.id, 1)])));
   assert.deepEqual(Object.keys(labs.forBoy('c1', d.id)).sort(), ['html', 'id', 'name']);
   assert.ok(!/one\/tool|aaaa/.test(JSON.stringify(labs.forBoy('c1', d.id))));
-  assert.deepEqual(data.log.map(l => l.what), ['connect', 'connect', 'import', 'publish']);
+  assert.deepEqual(data.log.map(l => l.what), ['connect', 'connect', 'import', 'ownerApprove', 'publish']);
 });
 test('it is only a prototype: no page or function loads it', () => {
   const root = path.join(__dirname, '..');
