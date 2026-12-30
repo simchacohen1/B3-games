@@ -28,8 +28,8 @@ The page sends `{action:'chayus-report', protocol:2, windowId, sessionId, sessio
 - `others` = how much the boy's day total grew since this session's last report (another tab, device or class). The same stretch of saying is not paid again: the claim is `new - others`, never below 0. This matches today, where pages adopt the saved total and the larger number wins.
 - Credit = the smallest of:
   1. the claim above;
-  2. 2 x (`until` minus this session's last report) + 4 s (2 = the existing strong-voice weight);
-  3. 2 x (`until` minus the boy's first join of this window) + 4 s, minus all he was given for it (the 4 s counts once, however many requests are sent);
+  2. (`until` minus this session's last report) + 4 s (real time: the pages count one second for each second heard);
+  3. (`until` minus the boy's first join of this window) + 4 s, minus all he was given for it (the 4 s counts once, however many requests are sent);
   4. the existing day limit.
 - Credit is added to the same day record (`studentRewards/chayusDaily/<boy>/<day>`), in one transaction. Levels still pay once under `chayus_<boy>_<day>_L<n>`.
 - Old pages and old-style requests get **no new time** in a controlled class. They still receive the saved total, so nothing earned is lost.
@@ -65,7 +65,7 @@ So, with class A controlled and class B not:
 **Owner decision:** B stays unrestricted, so a boy can earn there while A's window is closed. That is what keeps one teacher from changing another's class. The stricter choice (A's rule limits him everywhere) breaks that, and is not recommended.
 
 ## An existing gap to close in the same change
-Each request today gets `2 x elapsed + 4` seconds. Rapid hand-made requests collect the 4 s again and again: with pretend data against the current `chayus-points-core.cjs`, 500 requests in 50 seconds reached the top level and all 10 points. A window cannot be trusted while this is open in an uncontrolled class. Fix: count the 4 s of slack once per stretch of reports (for example, keep a per-day `slackUsed` and limit the day total to `2 x (now - firstAt) + 184 + 4`). This is a server change on its own and needs its own approval.
+Each request today gets `2 x elapsed + 4` seconds. (The pages count one second per second; the server still allows two, from an earlier strong-voice bonus.) Rapid hand-made requests collect the 4 s again and again: with pretend data against the current `chayus-points-core.cjs`, 500 requests in 50 seconds reached the top level and all 10 points. A window cannot be trusted while this is open in an uncontrolled class. Fix: count the 4 s of slack once per stretch of reports (allow no more than the real time since the last report, with the 4 s slack counted once per stretch of reports). This is a server change on its own and needs its own approval.
 
 ## What this does not prove
 As today, the server cannot know that a voice was really heard. A boy who writes his own requests can claim up to the length of the window he joined, and no more.
