@@ -60,6 +60,7 @@ async function browserFor(browser: Browser, owner = false) {
       calls.push(where + ' from ' + new URL(req.frame().page().url()).pathname);
       if (where === '/health') return json({ ok: true });
       if (where === '/nigri-login') return json({ saved: true, hint: '123' });
+      if (where === '/nigri-mark-subjects') return json({ class_section: new URL(req.url()).searchParams.get('class_section'), subjects: [{ id: '903', label: 'Chumash Comprehension' }] });
       if (where === '/sync-marks') { const b = JSON.parse(req.postData() || '{}'); sent.push(b); return json({ status: 'success', test_id: '9001', results: (b.students || []).map((s: any) => s.name + ' ok') }); }
       return json({ saved: false });
     });
@@ -109,6 +110,7 @@ for (const [cls, label] of [['et', 'the older B3 address'], [CLASS_ID, 'a class 
     }
     await expect(page.locator('#nigriMarksBtn')).toHaveText('Send marks to Nigri (1)', { timeout: 15000 });
     await page.locator('#nigriMarksBtn').click();
+    if (cls !== 'et') await page.locator('#fttNigriTopicDialog').getByRole('button', { name: 'Use this subject' }).click();   // B3 is not asked
     await expect(page.locator('#nigriLastSent')).toContainText('9001', { timeout: 60000 });
     expect(s.sent).toHaveLength(1); expect(s.sent[0].students).toHaveLength(1); expect(Number(s.sent[0].students[0].mark)).toBe(100);
     if (cls === 'et') expect(s.sent[0].class_section).toBe('B3 ET');

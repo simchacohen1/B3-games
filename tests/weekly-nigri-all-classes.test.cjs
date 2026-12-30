@@ -343,6 +343,9 @@ test('NigriConnect.markSubjects: his sign-in only, a plain read, kept for the pa
   assert.match((await ask(200, { class_section: 'B8 WT', subjects: B7 })).error, /no subjects/, 'another class\'s list is never used');
   assert.match((await ask(200, { class_section: 'B7 ET 1', subjects: [{ id: '0', label: 'All' }] })).error, /no subjects/);
   assert.deepEqual(JSON.parse(JSON.stringify((await ask(200, { class_section: 'B7 ET 1', subjects: B7 })).subjects)), B7);
+  const real = box.fetch, down = m => { box.NigriAuth.fetchWhenAwake = async () => { throw new Error(m); }; return box.NigriConnect.markSubjects('B8 WT'); };
+  assert.match((await down('The Nigri sync service is not answering. Nothing was sent to Nigri.')).error, /not answering/);
+  assert.match((await down('It may have arrived')).error, /^Could not reach/); delete box.NigriAuth.fetchWhenAwake; assert.equal(box.fetch, real);
   const n = calls.length; assert.equal((await ask(502, {})).subjects.length, 2); assert.equal(calls.length, n);
   assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), { url: 'https://stand-in.test/nigri-mark-subjects?class_section=B7%20ET%201', method: 'GET', headers: { Authorization: 'Bearer his-token' } });
 });

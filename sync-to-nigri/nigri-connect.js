@@ -274,7 +274,10 @@
     const A = window.NigriAuth, url = base() + '/nigri-mark-subjects?class_section=' + encodeURIComponent(section);
     const init = { method: 'GET', cache: 'no-store', credentials: 'omit', headers: { Authorization: 'Bearer ' + token } };
     let res, body = null;
-    try { res = await (A.fetchWhenAwake ? A.fetchWhenAwake(url, init, onWaiting) : fetch(url, init)); } catch (e) { return { error: 'Could not reach the Nigri sync service. Try again in a few minutes.' }; }
+    try { res = await (A.fetchWhenAwake ? A.fetchWhenAwake(url, init, onWaiting) : fetch(url, init)); } catch (e) {
+      // Asleep and did not wake up: the service's own clear words. Any other break is plain here, because a read changes nothing.
+      return { error: /is not answering/.test(String((e && e.message) || '')) ? e.message : 'Could not reach the Nigri sync service. Try again in a few minutes.' };
+    }
     try { body = await res.json(); } catch (e) { body = null; }
     if (res.status === 404) return { error: 'Reading the subjects of ' + section + ' from Nigri is not turned on yet. Ask the owner.' };
     if (body && body.code === 'not_your_class') return { error: 'Your Nigri login does not have the class ' + section + '. Use the Nigri login of a teacher of this class.' };

@@ -483,7 +483,7 @@
         for (const g of live) {
           say('Reading the subjects of ' + g.section + ' from Nigri… this can take up to a minute.');
           const r = await window.NigriConnect.markSubjects(g.section, () => say('Waking up the Nigri sync service… it sleeps when not in use. This can take up to 2 minutes; keep this page open.'));
-          if (!r.subjects) { const m = r.error + ' Nothing was sent.'; say(m, 'err'); alert(m); return; }
+          if (!r.subjects) { const m = r.error + (/Nothing was sent/.test(r.error) ? '' : ' Nothing was sent.'); say(m, 'err'); alert(m); return; }
           const used = String((root.nigriTopics || {})[topicKey(g.section)] || '');
           g.subject = used && g.followUp ? r.subjects.find(s => s.label === used) : null;
           if (!g.subject) asks.push({ g, section: g.section, subjects: r.subjects, want: used || topicFor(snap.skillType) });
