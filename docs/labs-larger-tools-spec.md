@@ -21,7 +21,7 @@ files (pictures, sounds) are kept apart from the page and loaded only when a boy
 
 ## What the owner sees
 
-- A small count on Teacher Labs in Owner Admin. No pop-up. Email is a later choice; no email is sent in this design.
+- A small count on Teacher Labs in Owner Admin. No pop-up. No email, unless the owner decides on it later.
 - Each request: teacher, tool, sizes, reason, how much space this teacher uses now, and the estimated download for a class of 25.
 - **Approve** (may choose a smaller size) or **Not now**, with an optional note. Only the owner, not other admins.
 - A list of approved tools with **Stop larger uploads** and the existing off switch.
@@ -140,8 +140,10 @@ second open downloads nothing again · a boy of the other class gets no file · 
 These would be new actions in the existing `teacherLabs` function, so no new public function for C. D also changes `classActivityServe` or adds one action.
 **Order:** #1649 and #1653 first. #1657 (GitHub) uses the same cap and the same upload.
 
-## Questions for the owner
+## Direction given on 2026-12-29
 
-1. Is 50 MB the most, or start with 25 MB?
-2. Only you approve, or also active admins? (The spec says only you.)
-3. Is a count in Owner Admin enough, or also an email?
+- 5 MB stays the normal limit. Requests are for one tool, and only the owner approves.
+- The most is 50 MB. **Recommended:** offer 10 and 25 MB at first, and add 50 MB when real download numbers are known.
+- The owner is told by a count in Owner Admin.
+
+Still open: an email to the owner. Nothing is built for it until he decides.
