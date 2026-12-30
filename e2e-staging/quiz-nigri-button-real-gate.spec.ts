@@ -223,9 +223,11 @@ for (const [who, name] of [[teacher, 'teacher'], [owner, 'owner']] as const) tes
       await expect(page.locator('#resultsNigriBtn')).toBeDisabled(); await expect(page.locator('#resultsNigriInfo')).toContainText('is not linked to a Nigri class');
       await page.screenshot({ path: path.join(SHOTS, `10-not-linked-${name}-results-${w}.png`) });
     }
-    // B3 ET, in the same browser, is linked and stays as it was.
-    const b3 = await openQuizCenter(s, 'same', 'legacy'); await showLive(b3);
-    await expect(b3.locator('#nigriMarksBtn')).toBeEnabled({ timeout: 15000 }); await expect(b3.locator('#nigriMarksBtn')).not.toContainText('link class first');
+    // B3 ET, in the same browser, is linked and stays as it was. The owner only: the fictional teacher is not a teacher of B3 ET.
+    if (name === 'owner') {
+      const b3 = await openQuizCenter(s, 'same', 'legacy'); await showLive(b3);
+      await expect(b3.locator('#nigriMarksBtn')).toBeEnabled({ timeout: 15000 }); await expect(b3.locator('#nigriMarksBtn')).not.toContainText('link class first');
+    }
     expect(s.posts, 'nothing was sent').toEqual([]); expect(s.errors, 'page errors').toEqual([]);
   } finally { await s.ctx.close(); }
 });
