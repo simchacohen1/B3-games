@@ -13,6 +13,26 @@ export function wordKey(s) {
   return stripNikud(String(s || "").normalize("NFC").replace(/[\uFB1D-\uFB4F]/g, c => c.normalize("NFKD")))
     .replace(/[\u05BE\-–—]/g, " ").replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
 }
+const hasVowels = s => /[\u05B0-\u05BB\u05C7]|\u05D5\u05BC/.test(String(s || "").normalize("NFKD"));
+/** A Hebrew word with its vowels. Two spellings are equal only when they are two ways to STORE the same letters and vowels; every vowel, dagesh and the shin/sin dot count. */
+export function exactKey(s) {
+  if (!hasHebrew(String(s || "").normalize("NFKD"))) return wordKey(s);
+  return stripTrop(String(s).replace(/[\uFB1D-\uFB4F]/g, c => c.normalize("NFKD")).normalize("NFD")).replace(/\u05C7/g, "\u05B8").replace(/\u05BA/g, "\u05B9")
+    .replace(/[\u05BE\-–—]/g, " ").replace(/[^\p{L}\p{N}\p{M}\s]/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+/** "same" = the same vowels · "plain" = the same letters, and one of the two has no vowels · "other" = the same letters with other vowels, so it may be another word · "" = different letters */
+export function compareWords(a, b) {
+  const k = wordKey(a);
+  if (!k || k !== wordKey(b)) return "";
+  return exactKey(a) === exactKey(b) ? "same" : hasVowels(a) && hasVowels(b) ? "other" : "plain";
+}
+/** The card a word of a text belongs to. other = there is a card with the same letters, but which word it is cannot be told from the vowels. */
+export function findCard(cards, clean) {
+  const like = cards.map(card => ({card, how: compareWords(card.term, clean)})).filter(x => x.how), exact = like.find(x => x.how === "same");
+  if (exact) return {card: exact.card, other: false};
+  const plain = like.filter(x => x.how === "plain");
+  return plain.length === 1 && like.length === 1 ? {card: plain[0].card, other: false} : {card: null, other: like.length > 0};
+}
 const letters = s => wordKey(s).replace(/\s/g, "").replace(/[ךםןףץ]/g, c => FINALS[c]);
 
 /** Text → tokens [{text, word, clean}] keeping the spaces, so a passage can be shown exactly and each word tapped. */
@@ -85,23 +105,31 @@ export const toText = cards => cards.map(c => `${c.term}\t${c.def}`).join("\n");
 
 // ───────── Dictionary: fills in translations with no AI ─────────
 const PREFIXES = "והבכלמש", VERB_PREFIX = "יתנאמוהבלכש", ENDINGS = ["תיהם", "ותיו", "יהם", "ותי", "תיו", "תים", "תמ", "ימ", "ות", "תי", "נו", "יו", "הו", "ו", "ה", "ת", "י", "כ", "מ", "נ"];
-/** Entries: [{term, def, kind:"word"|"root", from}]. An earlier entry wins over a later one. */
+const meanings = list => { const seen = new Set(); return list.filter(e => { const k = wordKey(e.def) || e.def; return !seen.has(k) && seen.add(k); }); };
+/** Entries: [{term, def, kind:"word"|"root", from}]. */
 export function makeDictionary(entries) {
-  const words = new Map(), roots = new Map();
+  const words = new Map(), roots = new Map(), put = (map, k, e) => { if (map.has(k)) map.get(k).push(e); else map.set(k, [e]); };
   for (const e of entries) {
     if (!e || !e.term || !e.def) continue;
-    if (e.kind === "root") { const k = letters(e.term); if (k.length >= 2 && !roots.has(k)) roots.set(k, e); }
-    else { const k = wordKey(e.term); if (k && !words.has(k)) words.set(k, e); }
+    if (e.kind === "root") { const k = letters(e.term); if (k.length >= 2) put(roots, k, e); }
+    else { const k = wordKey(e.term); if (k) put(words, k, e); }
   }
-  /** → {def, sure, from} or null. sure = the same word is in the lists; otherwise it is only the root's meaning. */
+  /** One meaning → it. More than one → the teacher chooses; the tool never picks for him. */
+  const answer = (list, sure, from) => { const m = meanings(list); return m.length > 1 ? {senses: m.map(e => ({term: e.term, def: e.def}))} : {def: m[0].def, sure, from: from || m[0].from || "word list"}; };
+  /** → {def, sure, from}, {senses: [{term, def}]} or null. The exact vowels come first; then the letters alone.
+   *  sure = the same word is in the lists; otherwise (other vowels, or only the root) the teacher is asked to check it. */
   function look(term) {
     const k = wordKey(term);
     if (!k) return null;
-    const hit = words.get(k);
-    if (hit) return {def: hit.def, sure: true, from: hit.from || "word list"};
+    const like = words.get(k);
+    if (like) {
+      if (!hasVowels(term)) return answer(like, true);
+      const exact = like.filter(e => compareWords(e.term, term) === "same");
+      return exact.length ? answer(exact, true) : answer(like, false);
+    }
     if (!hasHebrew(k) || k.includes(" ")) return null;
     const l = letters(k), direct = roots.get(l);
-    if (direct) return {def: direct.def, sure: false, from: "root " + direct.term};
+    if (direct) return answer(direct, false, "root " + direct[0].term);
     const seen = new Set(), queue = [l];
     let best = null;
     for (let depth = 0; depth < 3 && queue.length; depth++) {
@@ -114,7 +142,7 @@ export function makeDictionary(entries) {
           if (c.length < 3 || seen.has(c)) continue;
           seen.add(c); next.push(c);
           const r = roots.get(c);
-          if (r && !best) best = {def: r.def, sure: false, from: "root " + r.term};
+          if (r && !best) best = answer(r, false, "root " + r[0].term);
         }
       }
       if (best) return best;
@@ -131,18 +159,19 @@ export function shuffle(list, rng = Math.random) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-const same = s => wordKey(s) || String(s || "").trim();
-/** Cards ready to play: both sides filled, no two with the same question or the same answer. */
+const sameText = (a, b) => (wordKey(a) || String(a).trim()) === (wordKey(b) || String(b).trim()) && compareWords(a, b) !== "other";
+/** Cards ready to play: both sides filled, no two with the same question or the same answer. Two words with the same letters and other vowels both stay;
+ *  a card without vowels that could be either of them does not. */
 export function playable(cards, dir = "term") {
-  const asks = new Set(), answers = new Set(), out = [];
-  for (const c of cards || []) {
-    if (!c || !String(c.term || "").trim() || !String(c.def || "").trim()) continue;
-    const ask = dir === "term" ? c.term : c.def, answer = dir === "term" ? c.def : c.term;
-    if (asks.has(same(ask)) || answers.has(same(answer))) continue;
-    asks.add(same(ask)); answers.add(same(answer));
-    out.push({id: c.id, ask, answer});
+  const full = (cards || []).filter(c => c && String(c.term || "").trim() && String(c.def || "").trim()), keep = new Set(), kept = [], buckets = new Map();
+  const near = c => ["term", "def"].flatMap(k => buckets.get(k + (wordKey(c[k]) || c[k].trim())) || []);
+  for (const c of [...full.filter(c => hasVowels(c.term)), ...full.filter(c => !hasVowels(c.term))]) {
+    if (near(c).some(o => sameText(o.term, c.term) || sameText(o.def, c.def))) continue;
+    keep.add(c);
+    for (const k of ["term", "def"]) { const b = k + (wordKey(c[k]) || c[k].trim()); if (buckets.has(b)) buckets.get(b).push(c); else buckets.set(b, [c]); }
   }
-  return out;
+  for (const c of full) if (keep.has(c)) kept.push(dir === "term" ? {id: c.id, ask: c.term, answer: c.def} : {id: c.id, ask: c.def, answer: c.term});
+  return kept;
 }
 /** Multiple choice: [{id, ask, answer, options}] with up to 4 options, one of them right. */
 export function makeQuestions(cards, count = 10, dir = "term", rng = Math.random, only = null) {
@@ -154,6 +183,26 @@ export function makeBoard(cards, pairs = 6, rng = Math.random) {
   const chosen = shuffle(playable(cards), rng).slice(0, pairs);
   return shuffle(chosen.flatMap(c => [{key: c.id + "-a", id: c.id, text: c.ask}, {key: c.id + "-b", id: c.id, text: c.answer}]), rng);
 }
+
+// ───────── Help with the English: approved pictures and the voice ─────────
+/** entries: the Shorashim words {id, he, en}; approved: {id: {url}} as the owner approved them; parse: address → {emoji} | {src} | null.
+ *  → card => picture or null. A card gets one only when it is that very word: the same Hebrew AND the same English, with one picture for that English. Never a guess. */
+export function makePictures(entries, approved, parse) {
+  const by = new Map();
+  for (const e of entries || []) { const url = approved?.[e.id]?.url, k = wordKey(e.en); if (url && k && parse(url)) { if (by.has(k)) by.get(k).push({...e, url}); else by.set(k, [{...e, url}]); } }
+  return card => {
+    const list = by.get(wordKey(card?.def)) || [];
+    if (!list.length || new Set(list.map(e => e.url)).size > 1 || !list.some(e => ["same", "plain"].includes(compareWords(e.he, card.term)))) return null;
+    return parse(list[0].url);
+  };
+}
+/** Pictures for the answers of one question: every answer has its own, or none is shown, so a picture never gives the answer away. */
+export function allPictures(items, pictureOf) {
+  const pics = items.map(pictureOf);
+  return pics.length > 1 && pics.every(Boolean) && new Set(pics.map(p => p.emoji || p.src)).size === pics.length ? pics : null;
+}
+/** The site's voice reads English only. */
+export const canSay = s => /[a-z]/i.test(String(s || "")) && !hasHebrew(s) && String(s).length <= 300;
 
 // ───────── SOLS Live ─────────
 // The teacher's page runs the game. A question goes to a team; its answers are spread over the teammates' screens and only one

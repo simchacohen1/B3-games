@@ -1,7 +1,7 @@
 # SOLS Cards (#1658)
 
 Card sets a teacher makes (typed, pasted, or picked from a text), with Flashcards, Multiple choice, Matching and SOLS Live (teams, run from the
-teacher's page). A separate tool: SOLS Shoroshim, Shas Milim and Shorashim are not changed. Their word lists are only read, to fill in translations.
+teacher's page). A separate tool: SOLS Shoroshim, Shas Milim and Shorashim are not changed. Their word lists are only read, to fill in translations, and Shorashim's approved pictures are only shown.
 
 **Credit:** written by a SOLS teacher, who allowed the reviewed source to be public (issue comment 8204615294). Their name is not in the supplied files; add it here once they confirm how they want to be named.
 
@@ -41,11 +41,11 @@ Each boy can read only his own answers. The rules take one tap a round, only fro
 
 ## Known limits
 
-- The lock closes the page, as for every tool; the rules do not know about it. See "Proposal: the lock on direct reads".
+- The lock closes the page, as for every tool; the rules do not know about it. See "Candidate: the lock on direct reads".
 - A boy who has the set can study it, so in SOLS Live he may already know the answers.
 - Every class needs its school set in Owner Admin, or it is not offered.
 
-## Proposal: the lock on direct reads (design only: NOT built, NOT in the proposed rules)
+## Candidate: the lock on direct reads (tests only: NOT a function, NOT in the proposed rules)
 
 Today a boy could still read his own class's sets straight from the database while the tool is closed. He can never read another class's.
 Rules cannot work out the lock themselves: it depends on New York time, class times, days off, all of a boy's classes and his daily minutes.
@@ -64,21 +64,45 @@ The 14 values: the newest line of the class's lock log (`oneLock/<class>/log/0/a
 
 **No live updates after the lock.** Everything a boy sees in a live game is written by the host teacher's page. The same check, on a pass for the host, goes on the one rule that publishes the game. So with the tool closed nothing new can be published, even to a page already listening. Ending a game is always allowed. The rest of a teacher's page (sets, library, results) works as before.
 
-**Size of the change, if approved later:** one new function, `solsCardsPass` (a 13th besides the 12 above); one added "and" on the boys' 9 rules and on the host's publish rule. It can only refuse more. The tool's rules text grows from 64 to 96 KB, so the total size must be checked before staging. No lock file and no existing function changes.
-The boys' page asks for a new pass every 45 seconds and when its lock check says something changed. If the function fails, everything stays closed.
+**Where it is now.** `tests/fixtures/sols-cards-pass-candidate.cjs`, used only by the emulator tests. It asks the site's real lock code, for the lock of today and for the new one. Nothing deploys it.
 
-**What C still leaves:** up to 60 seconds for changes outside those values: a boy's other class, the school-wide default, edited class times, his daily minutes, his own on/off switch. Any lock change in the class, even for another tool on the new lock page, voids the passes and each page asks again (a pause of a second or so). What a boy has already seen cannot be taken back.
+**Size of the change, if approved later:** one new function, `solsCardsPass` (a 13th besides the 12 above); one added "and" on the boys' 9 rules and on the host's publish rule. It can only refuse more. The tool's rules text grows from 58 to 89 KB (compact), so the total size must be checked before staging. No lock file and no existing function changes. The real function must also check who is asking (sign-in, class, role), which the candidate leaves out.
 
-**Tried on the emulator only** (rules part; the function is not written), on each of the three rules files: all 14 kinds of close refused every read at once, cut off a page that was listening, and stopped the host from publishing. A pass that ended by the clock stopped the host too; without the host check, updates went on. The real server must still be shown to do the same on staging.
+**Renewal and cost.** During a live game a page asks every 45 seconds. In practice it asks only when it is about to read or save and its pass is nearly over, because the cards are already on the page. If asking fails, everything stays closed.
+For 25 boys and the host in a 45-minute live lesson: about 1,560 calls, each with 24 to 26 small reads (measured) and one write. Practice alone needs far fewer. Prices were not looked up.
+
+**What can still take up to 60 seconds.** Each was tested on the emulator unless it says otherwise: the old pass works until it ends, never longer, and no new one is given.
+
+| Change | Until it counts |
+|---|---|
+| The school-wide default is changed | up to 60 seconds |
+| Daily minutes are set lower, for the class or the school | up to 60 seconds |
+| A boy's daily minutes run out, or extra minutes are taken back | up to 60 seconds |
+| A boy's own switch is turned off | up to 60 seconds |
+| A boy's other class starts to decide (new lock) | up to 60 seconds |
+| Class times are edited, or a game group is changed on the new lock (not tested separately) | up to 60 seconds |
+| A tool is switched off in the older site settings (the candidate does not ask about this one yet) | not covered |
+
+**What counts at once:** every close by the class's teacher, the emergency lock, turning the new lock on or off, and leaving the class. A close in the very moment a pass is made also voids it. The bell and timers: the pass ends with them.
+Also: any change on the new lock page, even for another tool, voids the class's passes, and each page asks again. What a boy has already seen cannot be taken back.
+
+**Tried on the emulator only.** The real server must still be shown to do the same on staging, above all that it cuts off a page that is listening.
 
 ## Words with the same letters and different vowels
 
-Picking from a text, the games and the word lists compare letters only. Two different words such as זָכָר (male) and זָכַר (remembered) count as one: tapping one takes the other out, and a game uses only the first.
+Dot's direction of 30 December 2026, built and tested:
 
-**Not changed, because vowels alone cannot decide it.** The same change of vowels is sometimes another word and sometimes the same one: זָכָר / זָכַר are two words, שָׁמָיִם / שָׁמַיִם are one (a word changes at the end of a pasuk, or before another word). In the school's own two lists, 35 sets of letters have more than one vowelling: 33 are different words and 2 mean the same. In the Torah text 1,849 do.
-`tests/sols-cards-core.test.mjs` holds the matches that must not be lost, for any later change.
+- **Filling in a translation** looks for the exact vowels first. Two spellings are equal only when they are two ways to store the same letters and vowels; dagesh and the dot of shin and sin count.
+- **Only then by letters**, and only when one meaning is possible. If the vowels differ, it is marked "Please check". More than one meaning: nothing is filled in, and the teacher chooses on the card. The two Shas Milim lists sometimes explain the same word differently; that is a choice too.
+- **Picking from a text:** a word with the same letters as a card and other vowels gets a dotted frame. Tapping it adds its own card. "Add every new word" leaves these for the teacher and says how many. Both cards stay, each with a small ≈ mark.
+- **Games** use both. A card with no vowels that could be either one is left out of the games.
 
-**Two ideas that need no guess, each for its own review:** (1) a word with the same letters but other vowels gets a lighter mark, and tapping it adds its own card instead of taking the other one out; this is a design change. (2) Filling in a translation takes the exact vowels first, and only then goes by letters as today; now זָכַר is filled in as "Male", marked to be checked.
+A word at the end of a pasuk (שָׁמָיִם) also counts as other vowels, because vowels alone cannot tell it from another word. So it gets the dotted frame, and the teacher decides.
+
+## Help with the English
+
+- **Speaker:** beside every English word in the games. It speaks only when pressed. It is the site's own voice (`shared/natural-voice.js`, as in Shorashim), and Hebrew is never sent. **To know:** pressing it sends that English text to the site's existing live voice function, also from a staging or preview page. A text it has not read before counts against the school's monthly speech allowance.
+- **Pictures:** only one the owner approved in Shorashim, and only when both the Hebrew and the English of the card are that very word, with one picture for that English. In multiple choice every answer has a picture or none has. SOLS Live shows none, because a boy's page there gets only the English of his answers. Pictures are only read, under the existing rule.
 
 ## Two made-up schools for the staging test
 
@@ -88,7 +112,7 @@ It needs four new made-up teacher accounts (three in school A, one in school B) 
 ## Tests
 
 - **L** `tests/sols-cards-lock.test.mjs`: the lock lists and the tiles. **P** `tests/sols-cards-core.test.mjs`, `tests/sols-cards-pages.test.mjs`: logic and page safety.
-- **R** `tests/sols-cards-rules-emulator.test.cjs`: the real storage and live code against the proposed rules, joined to each of the site's three rules files.
+- **R** `tests/sols-cards-rules-emulator.test.cjs`: the real storage and live code against the proposed rules, joined to each of the site's three rules files. The second half tests the 60-second candidate.
 - **B** `tests/sols-cards-browser-check.mjs`: real browsers on one computer. Sign-in, gate and lock are stand-ins there.
 - **G** `e2e/arcade-closed-all-tools.spec.ts` (GitHub): a boy's real sign-in and the real gate, with emulators.
 

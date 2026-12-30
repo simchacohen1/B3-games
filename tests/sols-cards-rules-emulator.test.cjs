@@ -199,3 +199,74 @@ suite('the two-school test data: each school apart, then removed with everything
     await admin((db) => db.ref().update(f.remove)); assert.deepEqual(await all(), before);
   } finally { await env.cleanup(); }
 });
+
+// ── CANDIDATE ONLY (tests/fixtures/sols-cards-pass-candidate.cjs): the 60-second pass for the lock on direct reads. Not in the proposed rules, not a function. ──
+// The passes here are made by the candidate with the site's REAL lock code, reading the emulator. Shorter passes stand in for the 60 seconds.
+for (const file of ['firebase-rules.json', 'firebase-rules.hardened.json', 'staging/database.rules.json']) suite(`SOLS Cards 60-second pass, candidate only, with ${file}`, async (t) => {
+  const P = require('./fixtures/sols-cards-pass-candidate.cjs'), site = read(file), made = P.candidateRules(read('security/proposed/sols-cards.rules.json').rules.solsCards);
+  assert.deepEqual(made.count, { boys: 9, host: 1 }); site.rules.solsCards = made.rules;
+  const env = await initializeTestEnvironment({ projectId: 'demo-sols-pass-' + file.replace(/[^a-z]+/g, '-'), database: { host: '127.0.0.1', port, rules: JSON.stringify(site) } });
+  try {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.database(), store = { get: async (p) => (await db.ref(p).once('value')).val(), set: (p, v) => db.ref(p).set(v) }, reads = { n: 0 }, counted = { get: (p) => { reads.n++; return store.get(p); }, set: store.set };
+      const M = `multiplayerCenter/workspaces/${WS}`, MC = `${M}/classes/n5`, K = `${W}/classes/n5`, AT = Date.parse('2026-12-30T10:00:00-05:00'), DAY = { a: { start: '09:00', end: '15:00' } };
+      const member = { active: true, name: 'Real a' }, base = { [W]: { schools: { north: { name: 'North' } }, classes: { n5: { active: true, name: 'B5', schoolId: 'north', members: { a: member } }, n6: { active: true, name: 'B6', schoolId: 'north', members: { a: member } } },
+        teachers: { t1: { active: true, accountType: 'teacher', displayName: 'T', classIds: { n5: true }, inviteId: 'i' } }, teacherInvites: { i: { active: true, claimedUid: 't1', classIds: { n5: true }, schoolId: 'north' } } } };
+      const clear = async () => { await env.clearDatabase(); for (const [p, v] of Object.entries(base)) await store.set(p, v); await store.set(`${N}/classSets/n5`, { list: { s: { title: 'x' } } }); await store.set(`${MC}/itemAccess/defaultOn/sols-cards`, true); };
+      const boy = env.authenticatedContext('u_a', { b3StudentRole: 'student', b3StudentId: 'a', b3ClassId: 'n5' }).database(), host = env.authenticatedContext('t1', {}).database();
+      const readSet = () => boy.ref(`${N}/classSets/n5`).once('value'), game = (n) => host.ref(`${N}/live/n5`).set({ host: { uid: 't1', name: 'T', tab: 'x', at: NOW }, view: { status: 'play', n }, private: '{}' });
+      const pass = (studentId = 'a', more = {}) => P.issuePass(counted, { ws: WS, classId: 'n5', studentId, at: AT, ...more });
+
+      await t.test('no pass, no reading; open gives one of at most 60 seconds; nobody but the server touches passes', async () => {
+        await clear(); await no(readSet(), 'without a pass'); await no(game(0), 'host without a pass');
+        reads.n = 0; const p = await pass(); console.log(`INFO reads for one pass, lock of today: ${reads.n}`); assert.ok(p.until <= Date.now() + 60000); await readSet(); await pass(''); await game(1);
+        for (const who of [boy, host]) for (const q of ['passes', 'passes/n5', 'passes/n5/a', 'passes/n5/_host']) { await no(who.ref(`${N}/${q}`).once('value'), 'reads ' + q); await no(who.ref(`${N}/${q}`).set({ until: 9e15 }), 'writes ' + q); }
+        await store.set(`${MC}/itemAccess/defaultOn/sols-cards`, null); assert.equal(await pass(), null, 'closed by default'); await no(readSet(), 'closed');
+      });
+      // A teacher's own close: void at once, for the boy, for a page that is listening, and for the host's publishing; and no new pass is given.
+      const closes = { 'Lock Games': [`${MC}/gamesLocked`, true], 'closed for today': [`${MC}/itemAccess/closedUntil/sols-cards`, AT + 9e6], 'closed for the class': [`${MC}/itemAccess/defaultOn/sols-cards`, false], 'the class is locked': [`${K}/access`, { mode: 'locked' }], 'the tool\'s own lock': [`${K}/locks/features/sols-cards`, { locked: true, by: 't1', at: 9 }], 'emergency lock': ['b3Games/siteSettings/siteEnabled', false] };
+      await t.test('a teacher closes it: refused at once, no live updates, no new pass', async () => {
+        for (const [name, [path, v]] of Object.entries(closes)) {
+          await clear(); await pass(); await pass(''); await game(1); const got = [], ref = boy.ref(`${N}/live/n5/view`), f = ref.on('value', (s) => got.push(s.val()?.n), () => {}); await until('listening', () => got.length);
+          await store.set(path, v); await no(readSet(), name); await no(game(2), name + ': host'); await wait(60); assert.deepEqual(got.filter((x) => x > 1), [], name); ref.off('value', f);
+          assert.equal(await pass(), null, name + ': a new pass'); assert.equal(await pass(''), null, name + ': a new host pass'); await host.ref(`${N}/live/n5`).remove(); // ending the game is always possible
+        }
+      });
+      await t.test('a close in the very moment the pass is made: the pass is already void', async () => {
+        await clear(); let hit = false; const racing = { set: store.set, get: async (p) => { const v = await store.get(p); if (!hit && p === `${MC}/schedule`) { hit = true; await store.set(`${MC}/gamesLocked`, true); } return v; } };
+        const p = await P.issuePass(racing, { ws: WS, classId: 'n5', studentId: 'a', at: AT }); assert.ok(hit && p, 'the pass was written'); await no(readSet(), 'the race');
+      });
+      await t.test('the bell and timers: the pass ends with them, not up to 60 seconds later', async () => {
+        await clear(); await store.set(`${MC}/itemAccess`, { openUntil: { 'sols-cards': AT + 20000 } }); const now = Date.now(), p = await pass('a', { real: now }); assert.ok(p.until > now + 18000 && p.until <= now + 20000, String(p.until - now));
+      });
+      // What is NOT in the copy. Each: the old pass still reads until it ends, then nothing; and no new pass is given.
+      const later = {
+        'the school-wide default': [{ [`${MC}/itemAccess`]: null, [`${M}/schoolDefaults/defaultOn/sols-cards`]: true }, `${M}/schoolDefaults/defaultOn/sols-cards`, false],
+        'the class\'s daily minutes, set lower': [{ [`${MC}/gameTime/2026-12-30/a/sols-cards`]: 600 }, `${MC}/itemAccess/dailyMinutes/sols-cards`, 5],
+        'the school\'s daily minutes, set lower': [{ [`${MC}/gameTime/2026-12-30/a/sols-cards`]: 600 }, `${M}/schoolDefaults/dailyMinutes/sols-cards`, 5],
+        'his daily minutes ran out': [{ [`${MC}/itemAccess/dailyMinutes/sols-cards`]: 5 }, `${MC}/gameTime/2026-12-30/a/sols-cards`, 300],
+        'his extra minutes taken back': [{ [`${MC}/itemAccess/dailyMinutes/sols-cards`]: 5, [`${MC}/gameTime/2026-12-30/a/sols-cards`]: 300, [`${MC}/itemAccess/extraMinutes/2026-12-30/a/sols-cards`]: 10 }, `${MC}/itemAccess/extraMinutes/2026-12-30/a/sols-cards`, null],
+        'his own switch': [{}, `${K}/members/a/toolAccess/sols-cards`, false]
+      };
+      await t.test('the changes that can take up to 60 seconds: the old pass works until it ends, never longer, and there is no new one', async () => {
+        for (const [name, [before, path, v]] of Object.entries(later)) {
+          await clear(); for (const [p, x] of Object.entries(before)) await store.set(p, x);
+          const p = await pass('a', { ms: 1200 }); assert.ok(p, name + ': open before'); await store.set(path, v); await readSet(); assert.equal(await P.isOpen(store, { ws: WS, classId: 'n5', studentId: 'a', at: AT }), false, name + ': closed now');
+          await wait(Math.max(0, p.until - Date.now()) + 60); await no(readSet(), name + ': after it ended'); assert.equal(await pass(), null, name + ': a new pass');
+        }
+      });
+      await t.test('leaving the class works at once, without waiting for the pass', async () => { await clear(); await pass(); await store.set(`${K}/members/a/active`, false); await no(readSet(), 'not in the class'); });
+      await t.test('the new lock page: open now, close now and end each void the passes; his other class can take up to 60 seconds', async () => {
+        const { saveOneLock } = require('../backend/functions/one-lock-save-core.cjs'); assert.equal(typeof saveOneLock, 'function');
+        await clear(); const rec = (on, who = {}) => ({ now: { n1: { who: 'class', items: { 'sols-cards': on }, at: AT - 1000, until: AT + 6e5, by: 'T', ...who } }, log: [{ at: AT - 1000, by: 'T', did: on ? 'open' : 'close' }] });
+        await store.set(`${W}/oneLockSwitch`, { on: true, at: 1 }); await store.set(`${W}/oneLock/n5`, rec(true)); await store.set('b3Games/students/a/memberships', { m1: { workspaceId: WS, classId: 'n5', active: true } });
+        reads.n = 0; assert.ok(await pass(), 'open now'); console.log(`INFO reads for one pass, new lock: ${reads.n}`); await readSet(); await store.set(`${W}/oneLock/n5`, { ...rec(false), log: [{ at: AT, by: 'T', did: 'close' }] }); await no(readSet(), 'close now'); assert.equal(await pass(), null);
+        // His other class is in class time now and closes it: that class decides.
+        await store.set(`${W}/oneLock/n5`, rec(true)); const p = await pass('a', { ms: 1200 }); assert.ok(p); await store.set('b3Games/students/a/memberships/m2', { workspaceId: WS, classId: 'n6', active: true }); await store.set(`${M}/classes/n6/schedule`, { days: Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri'].map((d) => [d, DAY])) }); await store.set(`${W}/oneLock/n6`, rec(false));
+        if (await pass('b_check_only', { ms: 1 })) assert.fail('a boy who is not in the class'); const still = await P.isOpen(store, { ws: WS, classId: 'n5', studentId: 'a', at: AT }); console.log('INFO other class decides:', still ? 'still open' : 'closed');
+        if (!still) { await readSet(); await wait(Math.max(0, p.until - Date.now()) + 60); await no(readSet(), 'other class, after the pass ended'); }
+        assert.equal(still, false);
+      });
+    });
+  } finally { await env.cleanup(); }
+});

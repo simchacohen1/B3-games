@@ -119,3 +119,60 @@ test("why vowels alone cannot part two words: the same change of vowels is one w
     assert.notEqual(change(...same), ""); assert.equal(change(...same), change(...two));
   }
 });
+
+// ── Vowels (Dot's direction, 30 Dec 2026): exact vowels first; letters only when one meaning is possible; different vowels stay different cards ──
+test("exact spelling: only another way to store the same letters and vowels is equal; shin and sin, dagesh and every vowel count", () => {
+  const same = (a, b) => assert.equal(C.exactKey(a), C.exactKey(b), a + " " + b), not = (a, b) => assert.notEqual(C.exactKey(a), C.exactKey(b), a + " " + b);
+  same("\uFB2A\u05B8\u05DD", "\u05E9\u05C1\u05B8\u05DD"); same("\u05E9\u05B8\u05C1\u05DD", "\u05E9\u05C1\u05B8\u05DD"); // one sign or two, and the marks in either order
+  same("\uFB31\u05B5\u05DF", "\u05D1\u05BC\u05B5\u05DF"); same("כׇּל", "כָּל"); same("בְּרֵאשִׁ֖ית", "בְּרֵאשִׁית"); same("לֶךְ־לְךָ", "לֶךְ לְךָ");
+  not("שָׁם", "שָׂם"); not("זָכָר", "זָכַר"); not("לֶךְ", "לְךָ"); not("סֵפֶר", "סַפֵּר"); not("זכר", "זָכָר");
+});
+test("a card and a word of a text: same, other vowels, or nothing to do with each other", () => {
+  assert.equal(C.compareWords("זָכָר", "זָכָר"), "same"); assert.equal(C.compareWords("זכר", "זָכָר"), "plain"); assert.equal(C.compareWords("זָכָר", "זָכַר"), "other"); assert.equal(C.compareWords("זָכָר", "אָדָם"), "");
+  const c = (id, term) => ({id, term, def: ""}), male = c("1", "זָכָר"), remembered = c("2", "זָכַר"), plain = c("3", "זכר");
+  assert.deepEqual(C.findCard([male], "זָכָר"), {card: male, other: false}); assert.deepEqual(C.findCard([male], "זָכַר"), {card: null, other: true});
+  assert.deepEqual(C.findCard([male, remembered], "זָכַר"), {card: remembered, other: false}); assert.deepEqual(C.findCard([plain], "זָכַר"), {card: plain, other: false}); // typed without vowels: the same card, as before
+  assert.deepEqual(C.findCard([male, remembered], "זכר"), {card: null, other: true}); // no vowels in the text and two cards: never take one of them out by a guess
+  assert.deepEqual(C.findCard([male], "אָדָם"), {card: null, other: false});
+});
+test("filling in: the exact vowels win; letters only when just one meaning is possible, and then to check; otherwise the teacher chooses", () => {
+  const male = {term: "זָכָר", def: "Male", from: "A"}, rem = {term: "זָכַר", def: "Remembered", from: "A"}, d = C.makeDictionary([male, rem, {term: "אָדָם", def: "Man"}, {term: "אִידָךְ", def: "the other one", from: "A"}, {term: "אִידָךְ", def: "another", from: "B"}, {term: "אֲבָל", def: "But"}, {term: "אֲבָל", def: "but"}, {term: "שָׁם", def: "There"}, {term: "שָׂם", def: "He put"}]);
+  assert.deepEqual([d.look("זָכַר").def, d.look("זָכַר").sure], ["Remembered", true]); assert.deepEqual([d.look("זָכָר").def, d.look("זָכָר").sure], ["Male", true]); assert.equal(d.look("שָׂם").def, "He put");
+  assert.deepEqual(d.look("זכר").senses, [{term: "זָכָר", def: "Male"}, {term: "זָכַר", def: "Remembered"}]); assert.equal(d.look("זכר").def, undefined); // no vowels typed
+  assert.deepEqual(d.look("זֵכֶר").senses.map(x => x.def), ["Male", "Remembered"]); // vowels that are in no list
+  assert.deepEqual(d.look("אִידָךְ").senses.map(x => x.def), ["the other one", "another"]); // the two lists explain it differently
+  assert.deepEqual([d.look("אֲבָל").def, d.look("אֲבָל").sure], ["But", true]); // the same meaning twice is one meaning
+  assert.deepEqual([d.look("אדם").def, d.look("אדם").sure], ["Man", true]); assert.deepEqual([d.look("אָדֹם").def, d.look("אָדֹם").sure], ["Man", false]); // red, not man: only offered, to check
+});
+test("two roots with the same letters: the teacher chooses", () => {
+  const d = C.makeDictionary([{term: "ע.ר.ב", def: "mix", kind: "root"}, {term: "ע.ר.ב", def: "guarantee", kind: "root"}, {term: "א.מ.ר", def: "say", kind: "root"}]);
+  assert.deepEqual(d.look("ערב").senses.map(x => x.def), ["mix", "guarantee"]); assert.deepEqual([d.look("אמר").def, d.look("אמר").sure], ["say", false]);
+});
+test("games keep both of two words with other vowels, and still never ask the same word twice", () => {
+  const c = (id, term, def) => ({id, term, def}), go = c("1", "לֶךְ", "go"), you = c("2", "לְךָ", "for you"), ask = (cards, dir) => C.playable(cards, dir).map(x => x.id).sort().join();
+  assert.equal(ask([go, you]), "1,2"); assert.equal(ask([go, you], "def"), "1,2"); assert.equal(ask([go, c("3", "לֶךְ", "walk")]), "1"); assert.equal(ask([c("4", "לך", "go away"), go, you]), "1,2"); // the one without vowels could be either
+  assert.equal(ask([go, c("5", "לך", "walk")]), "1"); assert.equal(ask([go, c("6", "הלך", "GO")]), "1");
+  const q = C.makeQuestions([go, you, c("7", "אָב", "father"), c("8", "אֵם", "mother")], 9, "term", rng); assert.equal(q.length, 4); assert.equal(q.find(x => x.id === "2").answer, "for you");
+  assert.equal(new Set(C.makeBoard([go, you], 6, rng).map(t => t.id)).size, 2);
+});
+test("no word of the school's own lists is lost: each is found, with its own meaning or as a choice", async () => {
+  const fs = await import("node:fs"), J = f => JSON.parse(fs.readFileSync(new URL("../sols-shoroshim/" + f, import.meta.url), "utf8")), flat = w => (w || []).flatMap(x => x.words || []);
+  const all = [...Object.values(J("sols-shas-milim.json").lists).flatMap(l => flat(l.weeks)), ...flat(J("sols-shoroshim.json").weeks)].map(w => ({term: w.hebrew, def: w.english, ...(/^\S+\.\S+\.\S+$/.test(w.hebrew) ? {kind: "root"} : {})}));
+  const d = C.makeDictionary(all); let one = 0, choose = 0;
+  for (const w of all) { const hit = d.look(w.term); assert.ok(hit, w.term); if (w.kind) continue; if (hit.senses) { choose++; assert.ok(hit.senses.some(s => C.wordKey(s.def) === C.wordKey(w.def)), w.term); } else { one++; if (hit.sure) assert.equal(C.wordKey(hit.def), C.wordKey(w.def), w.term); } }
+  assert.ok(one > 700 && choose > 50, one + " " + choose);
+});
+
+// ── Approved pictures: only when the card IS the word the picture was approved for ──
+test("a picture needs the same Hebrew and the same English, one picture only, and an approved one", () => {
+  const e = (id, he, en) => ({id, he, en}), url = {a: "u:lion", b: "u:male", c: "u:to", d: "u:not", x: "u:one", y: "u:two"}, bank = [e("a", "אַרְיֵה", "Lion"), e("b", "זָכָר", "Male"), e("n", "כֶּלֶב", "Dog"), e("x", "עַיִן", "Eye"), e("y", "עַיִן", "Eye"), e("c", "אֶל", "To"), e("d", "אַל", "To")];
+  const pic = C.makePictures(bank, Object.fromEntries(Object.entries(url).map(([k, u]) => [k, {url: u}])), u => ({src: u}));
+  assert.deepEqual(pic({term: "אַרְיֵה", def: "lion"}), {src: "u:lion"}); assert.deepEqual(pic({term: "אריה", def: "Lion"}), {src: "u:lion"});
+  for (const [term, def, why] of [["אַרְיֵה", "a big cat", "another meaning"], ["זָכַר", "male", "other vowels"], ["כֶּלֶב", "dog", "none approved"], ["עַיִן", "eye", "two pictures"], ["אֶל", "to", "the English has two pictures"], ["", "lion", "no Hebrew"], ["אַרְיֵה", "", "no English"]]) assert.equal(pic({term, def}), null, why);
+  assert.equal(C.makePictures(bank, {a: {url: "bad"}}, () => null)({term: "אַרְיֵה", def: "lion"}), null);
+});
+test("pictures on answers are all or none, and never the same one twice", () => {
+  const pic = x => ({l: {emoji: "1"}, m: {emoji: "2"}, z: {emoji: "1"}}[x] || null);
+  assert.deepEqual(C.allPictures(["l", "m"], pic), [{emoji: "1"}, {emoji: "2"}]); assert.equal(C.allPictures(["l", "q"], pic), null); assert.equal(C.allPictures(["l", "z"], pic), null); assert.equal(C.allPictures(["l"], pic), null);
+});
+test("only English is offered to the voice", () => { assert.equal(C.canSay("lion"), true); for (const s of ["אַרְיֵה", "lion אריה", "", "…", "x".repeat(301)]) assert.equal(C.canSay(s), false); });

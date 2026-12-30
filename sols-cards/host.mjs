@@ -1,7 +1,7 @@
 // Connects SOLS Cards to sols.tools: the normal sign-in, the person's real classes and school, and the database.
 // Nothing here decides who may do what: the database rules do. A missing school or class is a clear "no", never a guess.
 import {mountCards} from "./app.mjs";
-import {gradeOfClass} from "./core.mjs";
+import {gradeOfClass, makePictures} from "./core.mjs";
 import {makeStore, SAFE} from "./store.mjs";
 
 const WS = window.B3_WORKSPACE_ID || window.B3SiteSettings?.workspaceId || "b3-2026", BASE = `b3Games/workspaces/${WS}`;
@@ -59,13 +59,23 @@ async function words() {
     ...flat(roots.weeks).map(w => ({term: w.hebrew, def: w.english, from: "Shoroshim", kind: w.hebrew.includes(".") ? "root" : "word"}))];
 }
 
+/** The pictures the owner approved in Shorashim, only read. A word without one shows none. */
+async function pictures(db) {
+  const P = window.ShorashimPics;
+  if (!P) return null;
+  const [bank, approved] = await Promise.all([fetch("../shorashim/revamp/bank.json").then(r => (r.ok ? r.json() : {})), maybe(db, "shorashimPictures/approved")]);
+  return makePictures(bank.entries, approved, P.parse);
+}
+/** The site's own English voice (shared/natural-voice.js, as in Shorashim). It is asked only when someone presses the speaker. */
+const voice = () => { const V = window.SolsVoice; return V ? {say: text => V.speak(text), hush: () => V.stop()} : {}; };
+
 async function start() {
   if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
   const db = firebase.database(), {me, school} = await (page === "teacher" ? teacher(db) : student(db));
   const store = makeStore({db, stamp: firebase.database.ServerValue.TIMESTAMP, ws: WS, me, schoolId: school});
   const names = async classId => Object.fromEntries(Object.entries(await val(db, `${BASE}/classes/${classId}/members`) || {}).filter(([id, m]) => SAFE.test(id) && m && m.active === true).map(([id, m]) => [id, String(m.name || id).slice(0, 60)]));
   mountCards(el, {
-    me, school, grades: GRADES, words, live: store.live, names, startSet: new URLSearchParams(location.search).get("set"),
+    me, school, grades: GRADES, words, ...voice(), pictures: () => pictures(db), live: store.live, names, startSet: new URLSearchParams(location.search).get("set"),
     library: store.library, getSet: store.getSet, saveSet: s => store.saveSet(s), savePlaces: store.saveSet, deleteSet: store.deleteSet,
     saveScore: (set, game, value) => store.saveScore(me.classes[0].id, set, game, value),
     results: async (classId, setId) => store.results(classId, setId, Object.entries(await names(classId)).map(([id, name]) => ({id, name})).sort((a, b) => a.name.localeCompare(b.name)))
