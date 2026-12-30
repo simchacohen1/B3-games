@@ -3,7 +3,7 @@
 Card sets a teacher makes (typed, pasted, or picked from a text), with Flashcards, Multiple choice, Matching and SOLS Live (teams, run from the
 teacher's page). A separate tool: SOLS Shoroshim, Shas Milim and Shorashim are not changed. Their word lists are only read, to fill in translations.
 
-**Credit:** written by a SOLS teacher, who allowed the reviewed source to be public (issue comment 8204615294). His name is not in the files he gave; add it here once he confirms how he wants to be named.
+**Credit:** written by a SOLS teacher, who allowed the reviewed source to be public (issue comment 8204615294). Their name is not in the supplied files; add it here once they confirm how they want to be named.
 
 **Status: draft.** No rules, functions, staging or live change has been made.
 
@@ -25,7 +25,7 @@ Each boy can read only his own answers. The rules take one tap a round, only fro
 
 **Practice results** come from the boys' own browsers. They are for practice: no points, prizes or marks.
 
-## Changed from the source he gave
+## Changed from the supplied source
 
 - Sets could be read by any signed-in person with the id, and grade and school libraries were open across schools: replaced by the table above. Boys' grade and school libraries are left out for now.
 - The default school, the AI translation and its live address are removed. `translateCards.js` is not included.
