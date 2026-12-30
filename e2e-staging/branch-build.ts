@@ -2,6 +2,7 @@ import { test as base, type Browser, type BrowserContext, type Page, type Route 
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 
 // Staging allows about 50 preview channels. When they are all taken, a spec can still test ITS OWN branch: give the run the main staging
 // address as preview_url, and this test's browsers get every page file from this checkout's own staging build (the same packaging as a
@@ -36,12 +37,12 @@ export async function fetchBranchFirst(route: Route): Promise<{ status: number; 
 
 export async function branchBuild(browser: Browser, site: string): Promise<Browser> {
   if (site !== MAIN) return browser;   // a preview: it already is the branch
-  const root = path.resolve('staging-build');
   const text = await (await fetch(MAIN + '/staging/firebase-config.generated.js')).text(), m = /Object\.freeze\((\{.*?\})\)/.exec(text);
   const cfg = m && JSON.parse(m[1]);
   if (!cfg || cfg.projectId !== 'fun-torah-tools-staging') throw new Error('could not read the staging settings');
-  if (!ROOT) {   // one build per worker
-    fs.rmSync(root, { recursive: true, force: true });
+  if (!ROOT) {   // one build per worker, each in its own folder: workers building into one shared folder broke each other
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ftt-branch-build-'));
+    process.on('exit', () => { try { fs.rmSync(root, { recursive: true, force: true }); } catch { /* best effort */ } });
     execFileSync(process.execPath, ['staging/package-site.cjs', process.cwd(), root], { env: { ...process.env, B3_STAGING_FIREBASE_API_KEY: cfg.apiKey, B3_STAGING_FIREBASE_AUTH_DOMAIN: cfg.authDomain, B3_STAGING_FIREBASE_DATABASE_URL: cfg.databaseURL, B3_STAGING_FIREBASE_PROJECT_ID: cfg.projectId, B3_STAGING_FIREBASE_STORAGE_BUCKET: cfg.storageBucket, B3_STAGING_FIREBASE_MESSAGING_SENDER_ID: cfg.messagingSenderId, B3_STAGING_FIREBASE_APP_ID: cfg.appId } });
     if (/b3-games/i.test(fs.readFileSync(path.join(root, 'firebase-config.js'), 'utf8'))) throw new Error('the build does not point at staging');
     ROOT = root;
