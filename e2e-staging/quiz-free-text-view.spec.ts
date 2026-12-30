@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, acceptNigriSubject } from './staging-common';
 
 // Quiz Center: "Free text" question + the View button on quiz cards, on a staging PREVIEW channel, with a teacher and two
 // fictional boys in YOUR OWN temporary class (never the shared TEST-ALEF / TEST-BEIS):
@@ -54,6 +54,7 @@ async function newPage(browser: Browser, isTeacher = false) {
       (window as any).NigriConnect = {
         ready: Promise.resolve({ role: 'teacher', saved: true }), state: { role: 'teacher', saved: true, ready: true },
         cannotSync: async () => null, onChange: () => {},
+        markSubjects: async () => ({ subjects: [{ id: '901', label: 'Gemara' }, { id: '902', label: 'Chumash' }, { id: '903', label: 'Chumash Comprehension' }] }),
         sendMarks: async (body: any) => { (window as any).__nigriSent.push(JSON.parse(JSON.stringify(body))); return { via: 'teacher', response: { ok: true, status: 200, json: async () => ({ status: 'success', test_id: 'MOCK-' + (window as any).__nigriSent.length, results: [] }) } }; },
       };
     });
@@ -61,6 +62,7 @@ async function newPage(browser: Browser, isTeacher = false) {
   contexts.push(ctx);
   const page = await ctx.newPage();
   page.on('dialog', d => { console.log('DIALOG:', d.message().slice(0, 300)); d.accept().catch(() => undefined); });
+  await acceptNigriSubject(page);
   page.on('pageerror', e => console.log('PAGE-JS-ERROR', String(e).slice(0, 300)));
   return page;
 }

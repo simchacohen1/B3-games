@@ -208,6 +208,13 @@ export async function readClassRecord(page: Page, classId: string) {
   }, classId);
 }
 
+/** Made-up subjects of a Nigri class, as the sync service answers them. The teacher is asked once per send (every class but B3). */
+export const NIGRI_SUBJECTS = [{ id: '901', label: 'Gemara' }, { id: '902', label: 'Chumash' }, { id: '903', label: 'Chumash Comprehension' }];
+/** For specs that are not about the subject: when the subject box opens, take the one the quiz already points to. */
+export async function acceptNigriSubject(page: Page) {
+  await page.addLocatorHandler(page.locator('#fttNigriTopicDialog'), async box => { await box.getByRole('button', { name: /^Use th(is|ese) subjects?$/ }).click(); });
+}
+
 /** Takes back every Posuk Practice recording of the signed-in fictional boy that still waits for a teacher. Recordings are saved under
  *  the boy, not the class, so one failed test leaves some behind and the next test (in its own class) cannot grade them ("belongs to
  *  another class"). The page's own Delete button has no server address on staging, so this asks the staging function directly. */

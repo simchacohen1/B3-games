@@ -60,6 +60,8 @@ async function newPage(browser: Browser, isTeacher = false) {
       (window as any).NigriConnect = {
         ready: Promise.resolve({ role: 'teacher', saved: true }), state: { role: 'teacher', saved: true, ready: true },
         cannotSync: async () => null, ensureConnected: async () => null, onChange: () => {},
+        // Each Nigri class has its own subjects; B4 ET 2 has no "Chumash".
+        markSubjects: async (section: string) => ({ subjects: section === 'B4 ET 1' ? [{ id: '10', label: 'Chumash' }, { id: '11', label: 'Mishnah' }] : [{ id: '21', label: 'Mishnah' }, { id: '22', label: 'Chumash B4' }] }),
         sendMarks: async (body: any) => { (window as any).__nigriSent.push(JSON.parse(JSON.stringify(body))); return { via: 'teacher', response: { ok: true, status: 200, json: async () => ({ status: 'success', test_id: 'MOCK-' + (window as any).__nigriSent.length, results: [] }) } }; },
       };
     });
@@ -126,7 +128,16 @@ test('the Send marks screen shows each boy under his own Nigri class, lists the 
   await expect(btn).toBeEnabled({ timeout: 20000 });
   // Cancel first: nothing may be sent.
   await btn.click();
-  const dlg = teacher.locator('#fttNigriSplitDialog');
+  const dlg = teacher.locator('#fttNigriSplitDialog'), topics = teacher.locator('#fttNigriTopicDialog');
+  await expect(topics).toBeVisible({ timeout: 10000 });
+  await expect(topics.locator('#fttNigriTopicSelect')).toHaveValue('Chumash');
+  await expect(topics.locator('#fttNigriTopicSelect2')).toHaveValue('');
+  await expect(topics).toContainText('B4 ET 2: Nigri has no “Chumash” in this class.');
+  await topics.getByRole('button', { name: 'Use these subjects' }).click();
+  await expect(topics).toContainText('Choose a subject for B4 ET 2 first.');
+  await topics.locator('#fttNigriTopicSelect2').selectOption('Chumash B4');
+  await shot(teacher, 'subject-box-each-nigri-class-has-its-own-list');
+  await topics.getByRole('button', { name: 'Use these subjects' }).click();
   await expect(dlg).toBeVisible({ timeout: 10000 });
   const text = await teacher.locator('#fttNigriSplitText').innerText();
   expect(text).toMatch(/▶ B4 ET 1 · “B4 split quiz” · 1 boy\s*\n\s*Test Student A1/);
@@ -138,6 +149,8 @@ test('the Send marks screen shows each boy under his own Nigri class, lists the 
   expect(await teacherEval(() => (window as any).__nigriSent.length)).toBe(0);
   // Now send.
   await btn.click();
+  await topics.locator('#fttNigriTopicSelect2').selectOption('Chumash B4');
+  await topics.getByRole('button', { name: 'Use these subjects' }).click();
   await expect(dlg).toBeVisible({ timeout: 10000 });
   await teacher.locator('#fttNigriSplitSend').click();
   await expect(teacher.locator('#nigriMarksStatus')).toContainText('B4 ET 1: Sent 1 mark', { timeout: 25000 });
@@ -148,6 +161,7 @@ test('the Send marks screen shows each boy under his own Nigri class, lists the 
   expect(Object.keys(by).sort()).toEqual(['B4 ET 1', 'B4 ET 2']);
   expect(by['B4 ET 1'].students.map((s: any) => s.name)).toEqual([lastFirst(students[0].name)]);
   expect(by['B4 ET 2'].students.map((s: any) => s.name)).toEqual([lastFirst(students[1].name)]);
+  expect([by['B4 ET 1'].topic, by['B4 ET 1'].topic_id, by['B4 ET 2'].topic, by['B4 ET 2'].topic_id]).toEqual(['Chumash', '10', 'Chumash B4', '22']);
   expect(JSON.stringify(sent)).not.toContain('A3');
   await shot(teacher, 'after-sending-one-mark-per-nigri-class-status-line');
 });

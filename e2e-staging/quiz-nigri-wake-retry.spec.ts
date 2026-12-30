@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, NIGRI_SUBJECTS, acceptNigriSubject } from './staging-common';
 
 // Bug 18 Dec 2026 (B3 ET Shoroshim Week 12): "Send marks to Nigri" said "Could not send: Failed to fetch".
 // Render could not wake the sleeping sync service; every request failed at the network ("Failed to fetch").
@@ -69,6 +69,7 @@ async function newPage(browser: Browser, isTeacher = false) {
       if (isHealth) return json(200, { ok: true });
       arrived.push({ method: req.method(), path: url.pathname, body: req.postData() || '' });
       if (url.pathname === '/nigri-login') return json(200, { saved: true, hint: 'her' });   // already connected (fictional login)
+      if (url.pathname === '/nigri-mark-subjects') return json(200, { class_section: url.searchParams.get('class_section'), subjects: NIGRI_SUBJECTS });
       if (url.pathname === '/sync-marks') { const b = JSON.parse(req.postData() || '{}'); return json(200, { status: 'success', test_id: 'FAKE-WAKE-1', results: (b.students || []).map((s: any) => s.name + ' ok') }); }
       return json(404, {});
     });
@@ -76,6 +77,7 @@ async function newPage(browser: Browser, isTeacher = false) {
   contexts.push(ctx);
   const page = await ctx.newPage();
   page.on('dialog', d => { console.log('DIALOG:', d.message().slice(0, 300)); d.accept().catch(() => undefined); });
+  await acceptNigriSubject(page);
   page.on('pageerror', e => console.log('PAGE-JS-ERROR', String(e).slice(0, 300)));
   return page;
 }
