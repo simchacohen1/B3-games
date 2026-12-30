@@ -282,6 +282,16 @@
   window.ClassPointerDashboard={
   ready,
   pulse(){return beatNow?beatNow():Promise.resolve()},
+  // Is there a lesson of this teacher whose page went silent, and no live one? (The same rules as when a lesson opens. A lesson that was ended
+  // leaves no record, so it is never called abandoned.) Only reads.
+  async abandonedLesson(){
+    const context=await ready;
+    if(firebase.auth().currentUser?.uid!==context.user.uid)return false;
+    let offset=0;try{offset=Number((await context.db.ref('.info/serverTimeOffset').once('value')).val())||0}catch{}
+    const now=Date.now()+offset,rows=Object.entries((await context.ref.child('classPointerSessions').once('value')).val()||{});
+    const silent=row=>stale(row,now)||Number.isFinite(row?.teacherOfflineAt)&&now-row.teacherOfflineAt>=GRACE_MS;
+    return !rows.some(([key,row])=>liveRow(row,key,now))&&rows.some(([key,row])=>row?.roomId===key&&row.teacherUid===context.user.uid&&silent(row));
+  },
   async students(){
     const context=await ready;
     const members=context.row.members||{};

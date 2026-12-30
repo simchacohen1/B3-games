@@ -67,7 +67,7 @@
       if(run!==mine||line!==on||!send)return;   // switched off, or a new connection: the rest is of no use
       // A newer whole picture is waiting: the rest of this one would only hold it up. (Not for ever: the third one is always finished.)
       if(fulls!==was&&i<n*.7&&skipped<2){skipped++;return}
-      send({type:'mirror-part',id,i,n,c:message.c,t:message.t,q:message.q,k:1,d:d.slice(i*PART,(i+1)*PART)});
+      send({type:'mirror-part',id,i,n,c:message.c,t:message.t,q:message.q,d:d.slice(i*PART,(i+1)*PART)});
     }
     skipped=0;
   }
@@ -98,20 +98,10 @@
     if(buf.length>MAX_BUFFER||bytes>MAX_BUFFERED_BYTES){restart();return}
     flushing=true;
     const events=thin(buf),from=since;buf=[];bytes=0;since=0;
-    // t = when it was sent, q = how long its oldest change waited here, k = this page also says when nothing changed (see still): the teacher's page works out how many seconds behind his tile is.
-    try{const message=await pack(events);if(level!=='off'&&send){const now=Date.now();message.t=now;message.q=from?now-from:0;message.k=1;if(parts&&message.d.length>PART)await sendInParts(message);else send(message);if(stopFn)sentAt=Date.now()}}catch{}
+    // t = when it was sent, q = how long its oldest change waited here: the teacher's page works out how many seconds behind his tile is.
+    try{const message=await pack(events);if(level!=='off'&&send){const now=Date.now();message.t=now;message.q=from?now-from:0;if(parts&&message.d.length>PART)await sendInParts(message);else send(message)}}catch{}
     flushing=false;
     if(buf.length||redo)schedule();
-  }
-  // "The picture you have is still right." When nothing changed on his page, nothing is sent, and a boy who sits still looked the same as a boy whose
-  // line is dead until his next "I am here" was missed: an old picture had no label for up to 8 seconds (28 Dec 2026). So a page that is being
-  // watched and has nothing new to send says so every 2 seconds. Never while a change still waits here or the line is backed up: then the
-  // teacher's picture is NOT the newest one, and the silence tells her so.
-  const STILL_MS=2000,STILL_ROOM=4000;let stillTimer=0,sentAt=0;
-  function still(){
-    if(level==='off'||!stopFn||!send||!sentAt||flushing||holding||redo||buf.length||Date.now()-sentAt<STILL_MS-200)return;
-    if(connAlive&&connAlive(STILL_ROOM)===false)return;
-    sentAt=Date.now();try{send({type:'mirror-still',t:sentAt})}catch{}
   }
   function schedule(){if(!timer)timer=setTimeout(flush,slow&&level==='light'?SLOW_MS:FLUSH_MS[level]||500)}
   // A frame's own file (srcdoc) is never sent: an Interactive workbook of 4 MB made the picture too big, so it started over for ever and
@@ -342,7 +332,6 @@
     // This page's full picture is already queued, so a frame's picture (sent after this) always lands after it.
     askFrames(true);
     clearInterval(frameTimer);frameTimer=setInterval(()=>askFrames(false),5000);
-    clearInterval(stillTimer);stillTimer=setInterval(still,STILL_MS);
     try{document.addEventListener('load',onFrameLoad,true)}catch{}
   }
   function stopRecording(){
@@ -350,7 +339,7 @@
     picsStop();
     try{if(stopFn)stopFn()}catch{}
     if(stopFn){const was=level;level='off';askFrames(false);level=was}
-    clearInterval(frameTimer);frameTimer=0;clearInterval(stillTimer);stillTimer=0;sentAt=0;
+    clearInterval(frameTimer);frameTimer=0;
     try{document.removeEventListener('load',onFrameLoad,true)}catch{}
     listen(false);
     left=[];closed=new Set();dropped=new Set();redo=false;

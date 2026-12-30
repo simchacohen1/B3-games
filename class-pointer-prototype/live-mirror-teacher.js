@@ -163,15 +163,6 @@
     s.minOff=Math.min(s.minOff,off);
     s.lag=Math.min(120000,Math.max(off-s.minOff,num(m.rtt,0,60000)/2)+q);s.lagAt=now;
   }
-  // How long ago his picture was last KNOWN to be his page of that moment: when a change, or his page's "nothing changed" (mirror-still, every 2
-  // seconds), arrived, less the time it was on the way. 0 = not known: a page from before 28 Dec 2026 does not say it.
-  function noteKnown(s,m,message){
-    if(message.type==='mirror-still'||message.k===1)s.stillId=m.id;   // (a page that never sits still sends only pictures)
-    if(!Number.isFinite(message.t)||s.lagId!==m.id)return;
-    const at=Date.now()-Math.max(0,s.lag-num(message.q,0,120000));
-    s.knownAt=s.knownId===m.id?Math.max(s.knownAt||0,at):at;s.knownId=m.id;
-  }
-  function unknownMs(m){const s=sessionOf(m,false);return s&&s.stillId===m.id&&s.knownId===m.id?Math.max(0,Date.now()-s.knownAt):0}
   function lagMs(m){const s=sessionOf(m,false);return s&&s.lagAt&&s.lagId===m.id&&Date.now()-s.lagAt<LAG_FRESH_MS+s.lag?s.lag:0}
   // A big picture comes in small parts (see sendInParts in live-mirror-student.js). Gives the whole message back when its last part is here,
   // otherwise null. m.mirrorIn = how far it is, so his tile can say that his new screen is on the way.
@@ -187,7 +178,7 @@
     m.mirrorIn=null;
     let d;
     if(p.c===1){d=new Uint8Array(x.list.reduce((a,y)=>a+y.length,0));let at=0;for(const y of x.list){d.set(y,at);at+=y.length}}else d=x.list.join('');
-    return{type:'mirror-data',c:p.c===1?1:0,d,t:p.t,q:p.q,k:p.k};
+    return{type:'mirror-data',c:p.c===1?1:0,d,t:p.t,q:p.q};
   }
   // His replay broke: ask his page for a whole picture now, instead of an empty tile until the next one is due (45 seconds to 3 minutes).
   // A page whose picture breaks every time is asked at most 3 times.
@@ -197,13 +188,8 @@
   }
   function fromStudent(m,message){
     if(message&&(message.type==='mirror-ptr'||message.type==='mirror-menu')&&m){overlayFromStudent(m,message);return}
-    if(message&&message.type==='mirror-still'&&m){
-      // It proves something only about a page whose picture is already here.
-      const s=sessionOf(m,false);if(!s||foreign(s,m)||s.connId!==m.id)return;
-      noteLag(s,m,message);noteKnown(s,m,message);return;
-    }
     if(!message||message.type!=='mirror-data'||!m)return;
-    const s=sessionOf(m,true);if(foreign(s,m))return;s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;noteLag(s,m,message);noteKnown(s,m,message);
+    const s=sessionOf(m,true);if(foreign(s,m))return;s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;noteLag(s,m,message);
     // A boy's page reconnected or moved to another page: keep his last picture on screen until his new page sends a fresh
     // full picture (the tile must never go blank or vanish for a blip). Anything older than that picture is thrown away.
     if(s.connId!==m.id){s.connId=m.id;s.pending=[];s.awaitFull=true;s.pics=null}
@@ -349,5 +335,5 @@
   function forgetAll(){for(const s of Array.from(sessions.values())){if(s.ro)s.ro.disconnect();reset(s);clearTimeout(s.timer)}sessions.clear()}
   // Start loading the library as soon as Live Screens is about to be used.
   function preload(){return loadLib().catch(()=>{})}
-  window.ClassPointerLiveMirror={fromStudent,join,wantsFresh,setRep,attach,detach,ready,pictureFrom,lagMs,unknownMs,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
+  window.ClassPointerLiveMirror={fromStudent,join,wantsFresh,setRep,attach,detach,ready,pictureFrom,lagMs,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
 })();

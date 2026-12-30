@@ -2469,7 +2469,7 @@
   }
   // How old is the picture on this tile? '' = it is the page he is looking at now. Otherwise the tile says why it is not, and how old it is.
   const agoText=ms=>ms<60000?Math.max(5,Math.floor(ms/5000)*5)+' sec ago':ms<3600000?Math.floor(ms/60000)+' min ago':Math.floor(ms/3600000)+' hr ago';
-  const OLD_MS=5000,LATE_MS=3000,LEAVING_MS=8000,SILENT_MS=8500,PART_MS=15000,UNKNOWN_MS=4000;
+  const OLD_MS=5000,LATE_MS=3000,LEAVING_MS=8000,SILENT_MS=8500,PART_MS=15000;
   function pictureAge(tile,m,now){
     const LM=window.ClassPointerLiveMirror;
     if(!m||isBlocked(m)||excluded(m,'screens')||streamOf(m)){tile.goodAt=now;return ''}
@@ -2477,11 +2477,8 @@
     // His page answers every 4 seconds. Nothing for longer than that, a big picture still arriving, or a page that says it stopped sending:
     // the picture may be old, and the tile never passes it off as live (27 Dec 2026).
     const silent=m.lastPing?now-m.lastPing:0,coming=m.mirrorIn&&now-m.mirrorIn.at<PART_MS?m.mirrorIn:null,stopped=m.recOff>0&&now-m.recOff>6000;
-    // His page says every 2 seconds that this picture is still right. Not heard for 4 seconds: it may be old (28 Dec 2026).
-    // (After her computer slept this is large for a moment; more than 12 seconds of silence is "Reconnecting" anyway.)
-    const unknown=LM?.unknownMs?LM.unknownMs(m):0;
     const onWay=coming?'📥 New screen coming · '+Math.round(coming.got/coming.n*100)+'%':'';
-    if(from&&from===m.id&&!held&&!quiet&&!away&&!stopped){tile.goodAt=now;const late=Math.max(LM.lagMs?LM.lagMs(m):0,silent>SILENT_MS?silent:0,coming?now-coming.since:0,unknown>=UNKNOWN_MS?Math.min(unknown,STALE_PING_MS):0);return late>=LATE_MS?'⏳ '+Math.round(late/1000)+' sec behind':''}
+    if(from&&from===m.id&&!held&&!quiet&&!away&&!stopped){tile.goodAt=now;const late=Math.max(LM.lagMs?LM.lagMs(m):0,silent>SILENT_MS?silent:0,coming?now-coming.since:0);return late>=LATE_MS?'⏳ '+Math.round(late/1000)+' sec behind':''}
     if(!from)return held?'🔄 Reconnecting…':coming&&now-coming.since>1500?onWay:'';                      // nothing on show yet: the tile says "Connecting to their page…"
     const age=now-(away&&from===m.id&&m.lookedAt?m.lookedAt:tile.goodAt||now);
     if(!tile.goodAt)tile.goodAt=now;

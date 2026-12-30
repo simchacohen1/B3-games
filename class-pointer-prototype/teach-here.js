@@ -8,6 +8,7 @@
    - The other tab is showing something (or has the boys' whiteboards open): it stays in charge, and he is asked first.
    The tab that gave the lesson away becomes the Student Screens window. The boys' pages follow by themselves in a few seconds, and what he
    opened is sent to each boy as he arrives. A tab that only watches never asks for the lesson.
+   - One exception (30 Dec 2026): the teaching tab fell asleep and its lesson no longer counts for the boys. The tab in front goes on (goOn).
    The tabs talk over a same-computer BroadcastChannel. Nothing leaves this computer and nothing is stored. */
 (function(){
   if(window.ClassPointerTeachHere)return;
@@ -26,7 +27,7 @@
   const until=async(done,ms)=>{const end=Date.now()+ms;while(!done()&&Date.now()<end)await sleep(50);return done()};
   // A Student Screens window replaces a few of these with "ask the other tab"; a tab that takes the lesson needs its own back.
   const dash=window.ClassPointerDashboard,ownDash=dash?{...dash}:null;
-  let chan=null,veil=null,busy=false,hear=null;
+  let chan=null,veil=null,busy=false,hear=null,lateFrom='';
   const post=m=>{try{chan?.postMessage({...m,from:tab})}catch{}};
   // Waits for one answer to this tab: its message, or null when no tab answered.
   const answer=(type,ms)=>new Promise(resolve=>{const timer=setTimeout(()=>{hear=null;resolve(null)},ms);hear=m=>{if(m.t!==type)return;clearTimeout(timer);hear=null;resolve(m)}});
@@ -56,6 +57,8 @@
     if(!m||typeof m!=='object'||m.from===tab)return;
     if(m.t==='used?'){if(teaching())post({t:'used',to:m.from,used:used()})}
     else if(m.t==='take')void give(m.from);
+    // A tab that was asleep gives the lesson away only when it wakes: it is told that this tab teaches, so it goes on watching.
+    else if(m.to===tab&&m.t==='given'&&!hear){if(teaching())post({t:'teaching',to:m.from});else lateFrom=m.from}
     else if(m.to===tab)hear?.(m);
   }
   if(classId&&typeof BroadcastChannel==='function'){try{chan=new BroadcastChannel(NAME);chan.onmessage=event=>onMessage(event.data)}catch{chan=null}}
@@ -78,7 +81,9 @@
     const started=until(teaching,START_MS);
     await (needsLesson?started:wait(started,Math.max(0,RUN_MS-(Date.now()-clicked))));
     if(!companion())try{run?.()}catch{}
-    if(await started&&from)post({t:'teaching',to:from});
+    const ok=await started;
+    if(ok&&(from||lateFrom))post({t:'teaching',to:from||lateFrom});
+    lateFrom='';return ok;
   }
   async function want(run,needsLesson){
     if(busy||veil)return;
@@ -89,6 +94,21 @@
       if(other?other.used===false:tabs()?.ownerClosed?.()===true)await take(run,needsLesson,!other);
       else if(await question(!other))await take(run,needsLesson,!other);
     }finally{busy=false}
+  }
+  // The lesson tab is asleep and its lesson is over for the boys (teacher-tabs.js checked both). Of several watching tabs only one goes on.
+  async function goOn(still){
+    if(busy||veil||!companion())return;
+    const go=async()=>{
+      if(busy||veil||!still()||await tabs().probe()||!still())return;
+      busy=true;
+      try{
+        const screens=window.ClassPointerBoards?.workspace?.()==='screens';
+        if(!await take(null,true,true)||!screens)return;
+        await until(()=>{if(window.ClassPointerBoards.workspace()==='screens')return true;document.querySelector('.cp-workspace-tab[data-workspace="screens"]')?.click();return false},10000);
+      }finally{busy=false}
+    };
+    const locks=typeof navigator==='object'&&navigator.locks;
+    if(locks?.request)await locks.request(NAME+':go-on',{ifAvailable:true},lock=>lock?go():null);else await go();
   }
   function question(silent){
     return new Promise(resolve=>{
@@ -121,5 +141,5 @@
   document.addEventListener('class-pointer-document-presentation',event=>{if(event.detail?.stream)ask(null)});
   // Sharing a screen is off until a lesson runs; here the click moves the lesson first.
   document.addEventListener('classpointer:companion',()=>{for(const id of ['shareScreen','openBrowserTab'])if($(id))$(id).disabled=false});
-  window.ClassPointerTeachHere={ask};
+  window.ClassPointerTeachHere={ask,goOn};
 })();

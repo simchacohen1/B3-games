@@ -437,7 +437,6 @@ function receiveStudent(connection){
       if(message.type==='present-request'||message.type==='present-cancel')return;
       if(message.type==='present-need'){window.ClassPointerPresent?.fromStudent(member,message);return}
       if(message.type==='mirror-data'||message.type==='mirror-ptr'||message.type==='mirror-menu'){try{window.ClassPointerPresent?.relay(member,message)}catch{}try{window.ClassPointerWatchers?.relay(member,message)}catch{}window.ClassPointerLiveMirror?.fromStudent(member,message);return}
-      if(message.type==='mirror-still'){window.ClassPointerLiveMirror?.fromStudent(member,message);return}   // his picture is still right: only his tile's label uses it
       // Interactive: a tap, typing or a scroll from the boy holding control (interactive-mode.js checks that it is his turn), or a request to resend the picture.
       if(message.type==='ia-tap'||message.type==='ia-text'||message.type==='ia-key'||message.type==='ia-wheel'||message.type==='ia-resync'||message.type==='ia-page'||message.type==='ia-shown'){window.ClassPointerInteractive?.fromStudent(member,message);return}
       if(typeof message.type==='string'&&message.type.startsWith('board-')){window.ClassPointerBoards?.fromStudent(member,message);return}
