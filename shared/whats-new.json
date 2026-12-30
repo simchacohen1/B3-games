@@ -10,6 +10,7 @@
           "icon": "🎓",
           "items": [
             "Davening player: the list of davening parts now folds away, so you can see the player and the boys' live meters together. Press Edit to open it.",
+            "Posuk Practice: your recorded example now has a bar to go back or skip ahead, and a speed: 0.5×, 0.75×, 1×, 1.25× or 1.5×.",
             "Homework: after you press Mark done, the assignment shows one clear Done, with no extra Mark done on its parts. The pages he really sent still show."
           ]
         }
