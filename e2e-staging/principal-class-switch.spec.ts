@@ -139,7 +139,8 @@ test('principal: his classes only, nothing left after a switch, a recording play
   // ---- 4. his teacher: the same page and the same actions, a grade is saved
   await tp.goto(`${SITE}/record_pesukim/teacher.html?class=${CLASS}&student=${mine.id}`, { waitUntil: 'domcontentloaded' });
   await expect(tp.locator('.student-head h2')).toHaveText(mine.name, { timeout: 60000 }); await expect(tp.locator('.pp-top h1')).toHaveText('Posuk Practice — Teacher');
-  await expect(tp.locator('#ppWhere')).toBeHidden(); await expect(tp.locator('.pp-boy-scroll')).toHaveCount(0); await expect(tp.locator('.student-head #resetStudentBtn, .student-head #removeStudentBtn')).toHaveCount(2); await shot(tp, 'pswitch-8-teacher-as-before');
+  await expect(tp.locator('#ppWhere')).toBeHidden(); await expect(tp.locator('.pp-boy-scroll')).toHaveCount(0); await expect(tp.locator('#mainContent > details.admin-more').locator('#resetStudentBtn, #removeStudentBtn')).toHaveCount(2);   // a boy with a recording: in the box under his report, as before
+  await shot(tp, 'pswitch-8-teacher-as-before');
   await tp.locator('#gradeTabBtn').click(); await tp.locator(`#whoRecordedStrip [data-wr-sid="${mine.id}"]`).click({ timeout: 60000 }); await expect(tp.locator('#gradeBoyName')).toHaveText(mine.name, { timeout: 60000 });
   await tp.locator('#gradeBoyList .gb-row').first().click(); const card = tp.locator('#gradeBoyOne .grade-card'); await card.locator('.gm-play').click(); expect(await playing(tp, '#gradeBoyOne'), 'plays for his teacher').toBe(true);
   await card.locator('[data-pts="7"]').click(); await expect(card.locator('[data-field="msg"]')).toContainText(/Saved 7\/10/, { timeout: 30000 });
