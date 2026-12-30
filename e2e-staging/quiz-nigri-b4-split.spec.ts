@@ -129,8 +129,8 @@ test('the Send marks screen shows each boy under his own Nigri class, lists the 
   const dlg = teacher.locator('#fttNigriSplitDialog');
   await expect(dlg).toBeVisible({ timeout: 10000 });
   const text = await teacher.locator('#fttNigriSplitText').innerText();
-  expect(text).toMatch(/▶ B4 ET 1 · “B4 split quiz” · 1 boy\s*\n\s*Test Student A1/);
-  expect(text).toMatch(/▶ B4 ET 2 · “B4 split quiz” · 1 boy\s*\n\s*Test Student A2/);
+  expect(text).toMatch(/▶ B4 ET 1 · “B4 split quiz” · 1 boy\s*\n\s*Nigri subject: Chumash\s*\n\s*Date in Nigri: [^\n]+ \(the day the quiz was given\)\s*\n\s*Test Student A1/);
+  expect(text).toMatch(/▶ B4 ET 2 · “B4 split quiz” · 1 boy\s*\n\s*Nigri subject: Chumash\s*\n\s*Date in Nigri: [^\n]+ \(the day the quiz was given\)\s*\n\s*Test Student A2/);
   expect(text).toMatch(/could not be found, so he is NOT sent[^\n]*Test Student A3/);
   await shot(teacher, 'send-marks-screen-split-b4-et-1-and-b4-et-2-with-unplaced-boy-listed');
   await teacher.locator('#fttNigriSplitCancel').click();
