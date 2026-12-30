@@ -99,6 +99,7 @@ test('Who did it?: a quick class switch during a slow sign-in shows, asks for an
     made.push({ cls: C2, id: B2 });
 
     await openTeacher(C1);
+    expect(await t.evaluate(() => fetch('/assignment-center/teacher.html', { cache: 'no-store' }).then(r => r.text()))).toContain('id="viewMatrix"');   // this branch's page
     await t.locator('#openAssignments').click();
     await expect(t.locator('#viewMatrix')).toHaveAttribute('aria-pressed', 'true');
     await expect(cell(A1, ONLY1)).toBeVisible({ timeout: 30000 });
