@@ -2,6 +2,19 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-29",
+      "label": "Dec 29–Jan 4",
+      "groups": [
+        {
+          "title": "For every class",
+          "icon": "🎓",
+          "items": [
+            "Homework: after you press Mark done, the assignment shows one clear Done, with no extra Mark done on its parts. The pages he really sent still show."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-22",
       "label": "Dec 22–28",
       "groups": [
@@ -9,6 +22,7 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "Yiddish teacher page: a new chart shows which boy knows which word, for both stories. Filter by story, step or status, and click a word, a boy or a box to see more.",
             "Daily points and Attendance reports: a day with points but no attendance now says it was not recorded, instead of present.",
             "Activity History: work of a boy who is in two classes is now counted once, not twice, and “?” shows when something could not be read.",
             "Hebrew tiles: Match the Meaning and Find the Shoresh now work with several pesukim, and each whole pasuk is written on top. Choose My Whiteboard to move the words in front of the class.",
@@ -150,7 +164,8 @@
             "Your Chazara tile on Teacher Home now opens the new Chazara class report (with Choose perakim). A small \"Old Chazara Chart\" link there still opens the old chart.",
             "Chazara: boys can show one pasuk or many at once, Next goes round the cycle without stopping, and after a session they tap just the first and last pasuk they reviewed (or All pesukim).",
             "Chazara class report: a new Live now bar shows, while boys review, whose mic hears him, who is quiet or paused, and who is not reviewing. No sound is sent.",
-            "Chazara: new Hands-free view. A boy reads aloud from his Chumash without pressing anything. At the end he may tap where he finished; the next session starts after it."
+            "Chazara: new Hands-free view. A boy reads aloud from his Chumash without pressing anything. At the end he may tap where he finished; the next session starts after it.",
+            "Chazara: while a teacher watches a boy's screen, his pesukim lists keep their full size and nothing hides under the small line at the bottom."
           ]
         },
         {
