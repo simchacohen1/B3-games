@@ -1,6 +1,6 @@
 'use strict';
 // Class Pointer "🔤 Hebrew tiles": the words of one perek that the Shorashim bank does not have, each with its literal English and its
-// shoresh or base word. Every line is for the pesukim it names and nowhere else, so no other perek ever changes.
+// shoresh or base word. Every line is for the pesukim it names and nowhere else, so no other sefer ever changes.
 // Only the teacher's page loads this file (student-boards.js). board-posuk-core.js reads it. No DOM and no network here.
 //
 //   word | pesukim | literal English | shoresh or base word
@@ -10,6 +10,10 @@
 //   shoresh   plain letters = a shoresh (קבר). With nekudos = the base word of a noun (שָׂדֶה), which is not called a shoresh.
 //             Empty = the bank already has it. Otherwise why there is nothing to match:
 //             @name  a name     @number  a number     @small  a small word     @ask  the teacher decides, so nothing is offered
+// The last part has no perek: its words are for the whole sefer. There the second place says where:
+//   *               everywhere in the sefer
+//   * -9:23,48:22   everywhere but these pesukim (it means something else there, or the teacher decides)
+//   26:33,30:34     only these pesukim, and there it comes before the line with *
 // The English and the base words are our own, never copied from a translation.
 (function(root,factory){
   const api=factory();
@@ -561,6 +565,380 @@
 אִמּוֹ|67|his mother|אֵם
 לְאִשָּׁה|67|for a wife|אִשָּׁה
 וַיֶּאֱהָבֶהָ|67|and he loved her|אהב
-וַיִּנָּחֵם|67|and he was comforted|נחם`}
+וַיִּנָּחֵם|67|and he was comforted|נחם`},
+    // The commonest words of the sefer, for every perek. A perek above always comes first.
+    {book:'Bereishis',words:`
+אֱלֹהִים|* -32:29,32:31,33:10|G-d|@name
+יַעֲקֹב|*|Yaakov|@name
+ה׳|*|Hashem|@name
+אַבְרָהָם|*|Avraham|@name
+פַרְעֹה|*|Paroh|@name
+לִּי|*|to me|@small
+לִּי|15:9,20:6,31:13|to Me|@small
+בְנֵי|*|the sons of|בֵּן
+עֵשָׂו|*|Eisav|@name
+אֹתוֹ|*|him|@small
+אֹתוֹ|2:3,18:7,37:9,40:8,41:15,43:21|it|@small
+יִצְחָק|*|Yitzchak|@name
+אָבִיו|*|his father|אָב
+בֶּן|*|the son of|בֵּן
+בֶּן|19:38,35:18|Ben|@name
+בְּאֶרֶץ|*|in the land of|
+אֵלָיו|*|to him|@small
+אֵלָיו|18:29|to Him|@small
+אַבְרָם|*|Avram|@name
+לְךָ|*|to you|@small
+הַזֶּה|*|this|@small
+פְּנֵי|*|the face of|פנה
+לָהֶם|*|to them|@small
+הִוא|*|she|@small
+אֶחָיו|*|his brothers|אָח
+וַיֹּאמְרוּ|*|and they said|אמר
+יִשְׂרָאֵל|*|Yisrael|@name
+וַיּוֹלֶד|*|and he fathered|ילד
+נֹחַ|*|Noach|@name
+שֶׁבַע|*|seven|@number
+שֶׁבַע|26:33|Sheva|@name
+מִצְרַיִם|*|Mitzrayim|@name
+שְׁמוֹ|*|his name|שֵׁם
+אַחֲרֵי|*|after|@small
+מֵאוֹת|*|hundreds of|@number
+מֵאוֹת|14:14|hundreds|@number
+אַלּוּף|*|the chief of|אַלּוּף
+אָבִי|*|my father|אָב
+אֹתָם|*|them|@small
+לָכֶם|*|to you|@small
+אָחִיו|*|his brother|אָח
+רָחֵל|*|Rachel|@name
+בְּנִי|*|my son|בֵּן
+בְּנִי|49:11|the son of|בֵּן
+בָנִים|*|sons|בֵּן
+בְּנוֹ|*|his son|בֵּן
+לֵאָה|*|Leah|@name
+לָּנוּ|*|to us|@small
+יְמֵי|*|the days of|יום
+לָךְ|*|to you|@small
+וּבְנֵי|*|and the sons of|בֵּן
+יְהוּדָה|*|Yehudah|@name
+אֹתָהּ|*|her|@small
+אֹתָהּ|6:14,6:15,26:33,28:18,34:21,41:42,47:26,48:17|it|@small
+וּבֵין|*|and between|
+וְהָיָה|*|and it will be|
+וְהָיָה|2:10,30:41,30:42,38:9|and it was|
+וְהָיָה|38:5|and he was|
+וְהָיָה|28:21,48:21|and He will be|
+הָאֱלֹהִים|* -6:2,6:4|G-d|@name
+כְנָעַן|*|Canaan|@name
+כְנַעַן|*|Canaan|@name
+לוֹט|*|Lot|@name
+לְיַעֲקֹב|*|to Yaakov|@name
+אִשְׁתּוֹ|*|his wife|אִשָּׁה
+אֹתִי|*|me|@small
+בָנָיו|*|his sons|בֵּן
+אֵשֶׁת|*|the wife of|אִשָּׁה
+אֵל|* -12:8,13:3,28:19,31:13,35:1,35:3,35:6,35:7,35:8,35:15,35:16|G-d|@name
+אֵל|12:8,13:3,28:19,31:13,35:1,35:3,35:6,35:8,35:15,35:16|Eil|@name
+שָׂרָה|*|Sarah|@name
+אֲלֵהֶם|*|to them|@small
+מֵעַל|*|from on|@small
+מֵעַל|1:7|above|@small
+אֲבִימֶלֶךְ|*|Avimelech|@name
+הַשָּׂדֶה|*|the field|שָׂדֶה
+אֵלַי|*|to me|@small
+אֵלַי|4:10,18:21|to Me|@small
+אֵלֶיךָ|*|to you|@small
+מִצְרָיִם|*|Mitzrayim|@name
+אֲדֹנִי|*|my master|אָדוֹן
+וַיִּהְיוּ|*|and they were|היה
+יָלְדָה|*|she bore|ילד
+עִמּוֹ|*|with him|@small
+וַיֹּאמַר|*|and he said|אמר
+וַיֹּאמַר|28:13|and He said|אמר
+כֹּל|*|all|כָּל
+מִשָּׁם|*|from there|@small
+וּבָנוֹת|*|and daughters|בַּת
+וַיָּבֹאוּ|*|and they came|בוא
+הַזֹּאת|*|this|@small
+הָאֵלֶּה|*|these|@small
+מִכֹּל|*|from all|כָּל
+הוֹלִידוֹ|*|his fathering|ילד
+בְּכׇל|*|in all|כָּל
+אָבִיךָ|*|your father|אָב
+שְׁכֶם|* -9:23,48:22|Shechem|@name
+שְׁכֶם|9:23|the shoulder of|שֶׁכֶם
+אֲבִיהֶם|*|their father|אָב
+בֵּיתוֹ|*|his house|בַּיִת
+סְדֹם|*|Sedom|@name
+בֵּינִי|*|between me|@small
+בֵּינִי|9:12,9:13,9:15,9:17,17:2,17:7,17:10,17:11|between Me|@small
+לָהּ|*|to her|@small
+הַהוּא|*|that|@small
+אֲחִיכֶם|*|your brother|אָח
+וַיָּבֵא|*|and he brought|בוא
+וַיָּבֵא|2:19|and He brought|בוא
+לְאִשָּׁה|*|for a wife|אִשָּׁה
+לְאִשָּׁה|2:22|for a woman|אִשָּׁה
+עִמָּדִי|*|with me|@small
+אֲבִי|*|the father of|אָב
+הָיוּ|*|they were|היה
+בְּעֵינֵי|*|in the eyes of|
+אַרְצָה|*|to the land of|ארץ
+אַרְצָה|28:12,33:3,38:9|to the ground|ארץ
+שָׁמָּה|*|to there|@small
+זַרְעֲךָ|*|your offspring|זרע
+אָחִיךָ|*|your brother|אָח
+חָמֵשׁ|*|five|@number
+אֱלֹהֵי|* -31:53,35:2,35:4|G-d of|@name
+אֱלֹהֵי|35:2,35:4|the gods of|@ask
+שָׂרַי|*|Sarai|@name
+יִשְׁמָעֵאל|*|Yishmael|@name
+לְאַבְרָהָם|*|to Avraham|@name
+לְפַרְעֹה|*|to Paroh|@name
+הֵן|*|look|@small
+הֵן|30:34|yes|@small
+קַיִן|*|Kayin|@name
+עֶשְׂרֵה|*|ten|@number
+אַנְשֵׁי|*|the people of|אִישׁ
+עָשָׂר|*|ten|@number
+אֲרָם|*|Aram|@name
+הָגָר|*|Hagar|@name
+אֵלֶיהָ|*|to her|@small
+רִבְקָה|*|Rivkah|@name
+אֱדוֹם|*|Edom|@name
+רְאוּבֵן|*|Reuven|@name
+אֵינֶנּוּ|* -31:2,31:5|he is not|@small
+אֵינֶנּוּ|30:33|it is not|@small
+מִכׇּל|*|from all|כָּל
+וְכֹל|*|and all|כָּל
+הַהִוא|*|that|@small
+אִמּוֹ|*|his mother|אֵם
+אָחִי|*|my brother|אָח
+אֲחִי|*|the brother of|אָח
+עָלָיו|*|on him|@small
+עֲבָדָיו|*|his servants|עבד
+עֹשֶׂה|*|doing|עשה
+עֹשֶׂה|1:11,1:12|making|עשה
+יָדוֹ|*|his hand|יָד
+שְׁתֵּי|*|two|@number
+וּמְאַת|*|and a hundred|@number
+אִתְּכֶם|*|with you|@small
+וַיִּתֶּן|*|and he gave|נתן
+וַיִּתֶּן|29:33,30:6,31:9|and He gave|נתן
+הַדְּבָרִים|*|the things|
+הַדְּבָרִים|20:8,43:7,44:6|the words|
+עַבְדְּךָ|*|your servant|עבד
+שָׁבַע|*|Sheva|@name
+יֶשׁ|*|there is|@small
+חַיַּת|*|the animal of|חיה
+מִמֶּנּוּ|2:17,3:3,3:5,3:11,3:17|from it|@small
+מִמֶּנּוּ|26:16|from us|@small
+מִמֶּנּוּ|48:19|from him|@small
+לְכׇל|*|to all|כָּל
+שְׁנֵיהֶם|*|the two of them|@number
+פָּנָיו|*|his face|פנה
+חֲנוֹךְ|*|Chanoch|@name
+וַיָּמֹת|*|and he died|מות
+וַיִּקְחוּ|*|and they took|לקח
+וַיֵּלְכוּ|*|and they went|הלך
+נָחוֹר|*|Nachor|@name
+מִצְרַיְמָה|*|to Mitzrayim|@name
+מִצְרָיְמָה|*|to Mitzrayim|@name
+אִתִּי|*|with me|@small
+בְּיָדוֹ|*|in his hand|יָד
+עָלַי|*|on me|@small
+וְיַעֲקֹב|*|and Yaakov|@name
+אֵלָי|*|to me|@small
+עִמָּךְ|*|with you|@small
+בִּתּוֹ|*|his daughter|בַּת
+בִּלְהָה|*|Bilhah|@name
+אֲבִיכֶם|*|your father|אָב
+אִתָּנוּ|*|with us|@small
+אַלּוּפֵי|*|the chiefs of|אַלּוּף
+מְנַשֶּׁה|*|Menasheh|@name
+עֲבָדֶיךָ|*|your servants|עבד
+לְמִינֵהוּ|*|to its kind|מין
+וּבְכׇל|*|and in all|כָּל
+בְּיוֹם|*|on the day of|
+אֶעֱשֶׂה|*|I will do|עשה
+אֶעֱשֶׂה|2:18|I will make|עשה
+לִרְאוֹת|*|to see|ראה
+הֲלוֹא|*|is it not?|@small
+עָדָה|*|Adah|@name
+וַיִּרְאוּ|*|and they saw|ראה
+מִיַּד|*|from the hand of|יָד
+פְּלִשְׁתִּים|*|the Plishtim|@name
+תֶּרַח|*|Terach|@name
+אֲחֹתִי|*|my sister|אָחוֹת
+וּבֵינֶךָ|*|and between you|@small
+עֵינָיו|*|his eyes|עין
+הַחִתִּי|*|the Chiti|@name
+אַחֲרֶיךָ|*|after you|@small
+אַחֲרֶיךָ|19:17|behind you|@small
+אָרְצָה|*|to the ground|ארץ
+בְּעֵינֶיךָ|*|in your eyes|עין
+אֲלֵיהֶם|*|to them|@small
+אָבִינוּ|*|our father|אָב
+מֵאֶרֶץ|*|from the land of|
+פִּי|* -45:12|the mouth of|פֶּה
+פִּי|45:12|my mouth|פֶּה
+שְׁלֹשֶׁת|*|three|@number
+לְפָנָיו|*|before him|פנה
+לְפָנָיו|48:15|before Him|פנה
+וַיִּמְלֹךְ|*|and he was king|מלך
+הַסֹּהַר|*|the prison|סֹהַר
+גֹּשֶׁן|*|Goshen|@name
+לְמִינָהּ|*|to its kind|
+הַשְּׁלִישִׁי|*|the third|@number
+וְאִשְׁתּוֹ|*|and his wife|אִשָּׁה
+לַה׳|*|to Hashem|@name
+לֶמֶךְ|*|Lemech|@name
+יֻלַּד|*|was born|ילד
+חֲמִשִּׁים|*|fifty|@number
+אִתָּךְ|*|with you|@small
+שְׁנַיִם|*|two|@number
+אֹתְךָ|*|you|@small
+עָשִׂיתִי|*|I did|עשה
+עָשִׂיתִי|7:4|I made|עשה
+אִתָּם|*|with them|@small
+הָבָה|11:3,11:4,11:7,38:16|come on!|יהב
+הָבָה|29:21,30:1,47:15|give!|יהב
+שְׁמָהּ|*|her name|שֵׁם
+נַפְשִׁי|*|my soul|נפש
+לְפָנֶיךָ|*|before you|פנה
+מַמְרֵא|*|Mamre|@name
+שֵׂעִיר|*|Se'ir|@name
+דָּן|*|Dan|@name
+דָּן|15:14|judging|דין
+אֲדֹנָי|* -18:3|Hashem|@name
+שִׁפְחַת|*|the maid of|שִׁפְחָה
+וְאַבְרָהָם|*|and Avraham|@name
+אֵלֵינוּ|*|to us|@small
+בְנֹתָיו|*|his daughters|בַּת
+בְּנָהּ|*|her son|בֵּן
+עַבְדֵי|*|the servants of|עבד
+בִּנְךָ|*|your son|בֵּן
+לְעֵשָׂו|*|to Eisav|@name
+עָלֶיהָ|26:9|on her|@small
+עָלֶיהָ|26:21,26:22,28:13,29:2,35:14|on it|@small
+זִלְפָּה|*|Zilpah|@name
+שִׁמְעוֹן|*|Shimon|@name
+דִּינָה|*|Dinah|@name
+לַאדֹנִי|*|to my master|אָדוֹן
+בִנְיָמִין|*|Binyamin|@name
+עֲנָה|*|Anah|@name
+תַּחְתָּיו|*|in his place|@small
+אַחֶיךָ|*|your brothers|אָח
+אֲדֹנָיו|*|his master|אָדוֹן
+אֶתְכֶם|*|you|@small
+יְהִי|1:3,1:6,1:14|let there be|היה
+יְהִי|30:34,33:9|let it be|היה
+יְהִי|49:17|he will be|היה
+הֶבֶל|*|Hevel|@name
+בַּשָּׂדֶה|*|in the field|שָׂדֶה
+שֵׁת|*|Sheis|@name
+וְשִׁשִּׁים|*|and sixty|@number
+שְׁלֹשׁ|*|three|@number
+חָם|*|Cham|@name
+לְפָנַי|*|before me|פנה
+לְפָנַי|6:13,7:1,17:1|before Me|פנה
+תַּעֲשֶׂה|*|you will do|עשה
+תַּעֲשֶׂה|6:14,6:15,6:16|you will make|עשה
+תִּקַּח|*|you will take|לקח
+תִּקַּח|38:23|she will take|לקח
+הָאֱמֹרִי|*|the Emori|@name
+וַיֵּט|12:8,35:21|and he pitched|נטה
+וַיֵּט|38:1,38:16|and he turned aside|נטה
+וַיֵּט|39:21|and He turned|נטה
+וַיֵּט|49:15|and he bent|נטה
+דְּבַר|12:17,20:11,20:18,43:18|the matter of|דבר
+דְּבַר|15:1,15:4|the word of|דבר
+לְאַבְרָם|*|to Avram|@name
+אִשְׁתְּךָ|*|your wife|אִשָּׁה
+מִקְנֵה|* -31:18,49:32|the livestock of|
+מִקְנֵה|49:32|the purchase of|
+וּלְזַרְעֲךָ|*|and to your offspring|זרע
+בִּימֵי|*|in the days of|יום
+תָּבוֹא|* -30:33|you will come|בוא
+תָּבוֹא|41:50|it will come|בוא
+שַׁדַּי|*|Shakkai|@name
+שְׁנֵים|*|two|@number
+לְדַבֵּר|*|to speak|
+הָאֵל|19:8,19:25,26:3,26:4|these|@small
+הָאֵל|31:13,46:3|the G-d|@name
+וַתֵּשֶׁב|21:16,31:34,38:14|and she sat|ישב
+וַתֵּשֶׁב|38:11|and she stayed|ישב
+וַתֵּשֶׁב|49:24|and it stayed|ישב
+עִמְּךָ|*|with you|@small
+הִנֵּנִי|*|here I am|@small
+מְאוּמָה|*|anything|@small
+בִּי|* -43:20,44:18|in me|@small
+בִּי|22:16|in Me|@small
+בְּקֹלִי|*|to my voice|קול
+בְּקֹלִי|22:18,26:5|to My voice|קול
+בְּיַד|*|in the hand of|יָד
+דִּבְרֵי|*|the words of|דבר
+מִבְּנוֹת|*|from the daughters of|בַּת
+בֵּיתָה|*|to the house of|בַּיִת
+בֵּיתָה|39:14|her house|בַּיִת
+וֵאלֹהֵי|* -31:53|and G-d of|@name
+וֵאלֹהֵי|31:53|and the god of|@ask
+מַצֵּבָה|*|a monument|מַצֵּבָה
+בְּבֵית|*|in the house of|בַּיִת
+בֵּית|*||בַּיִת
+בָּיִת|*||בַּיִת
+מִבַּיִת|*|from inside|בַּיִת
+וּמִבֵּית|*|and from the house of|בַּיִת
+לְבֵית|*|to the house of|בַּיִת
+מִבֵּית|*|from the house of|בַּיִת
+וּבֵית|*|and the house of|בַּיִת
+הַבַּיִת|*||בַּיִת
+הַבָּיִת|*||בַּיִת
+בַּבָּיִת|*||בַּיִת
+בַּבַּיִת|*||בַּיִת
+הַטַּבָּחִים|*|the butchers|טבח
+הַמַּשְׁקִים|*|the cupbearers|שקה
+הַפָּרוֹת|*|the cows|פָּרָה
+הַשִּׁבֳּלִים|*|the ears of grain|שִׁבֹּלֶת
+בְּפִי|*|in the mouth of|פֶּה
+בִּנְיָמִן|*|Binyamin|@name
+אֶפְרַיִם|*|Efrayim|@name
+הַגָּדֹל|*|the big|גדל
+הַגָּדֹל|27:1,27:15,27:42|the older|גדל
+רֶמֶשׂ|*|crawling things|רמש
+רֶמֶשׂ|1:25,6:20|the crawling things of|רמש
+הַשֵּׁנִי|*|the second|@number
+וַיַּעֲשׂוּ|*|and they did|עשה
+וַיַּעֲשׂוּ|3:7,31:46|and they made|עשה
+מִמֶּנָּה|*|from her|@small
+מִמֶּנָּה|3:19|from it|@small
+פָנֶיךָ|*|your face|פנה
+וַיֵּדַע|*|and he knew|ידע
+שִׁבְעִים|*|seventy|@number
+בְּשֵׁם|*|in the name of|שֵׁם
+וּשְׁמֹנֶה|*|and eight|@number
+וּתְשַׁע|*|and nine|@number
+קֵינָן|*|Keinan|@name
+מַהֲלַלְאֵל|*|Mahalalel|@name
+שְׁתַּיִם|*|two|@number
+בְּנוֹת|*|the daughters of|בַּת
+וַהֲקִמֹתִי|*|and I will set up|קום
+וַיִּשְׂאוּ|*|and they lifted|נשא
+וַיִּשְׂאוּ|46:5,50:13|and they carried|נשא
+וַיִּגְוַע|*|and he passed away|גוע
+וַיָּשֻׁבוּ|*|and they returned|שוב
+וַיְשַׁלַּח|*|and he sent|שלח
+וַיְשַׁלַּח|19:29|and He sent|שלח
+בָהּ|*|in it|@small
+לְאֶחָיו|*|to his brothers|אָח
+לִהְיוֹת|*|to be|היה
+חֵת|*|Cheis|@name
+בֹּאֲכָה|*|as you come to|בוא
+וַעֲמֹרָה|*|and Amorah|@name
+מְאַת|*|a hundred|@number
+וְאַרְבַּע|*|and four|@number
+רְעוּ|* -29:7|Re'u|@name
+רְעוּ|29:7|graze!|רעה
+הָרָן|*|Haran|@name
+אֶתֵּן|*|I will give|נתן`}
   ];
 });

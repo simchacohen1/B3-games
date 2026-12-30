@@ -44,12 +44,18 @@
   const bare=gloss=>gloss.replace(/^(a|an|the) /i,'');
 
   // bank = ShorashimBank (shoresh-bank.js), vocab = FTT_CHUMASH_VOCAB (chumash-vocab.js).
-  // list = ClassPointerWordList (board-word-list.js): reviewed words of one perek, each only for its own pesukim. May be left out.
+  // list = ClassPointerWordList (board-word-list.js): reviewed words of one perek or one sefer, each only for its own pesukim. May be left out.
   function lookup(bank,vocab,list){
-    const listed=new Map();
-    for(const part of list||[])for(const line of part.words.trim().split('\n')){
-      const [word,pesukim,english,root]=line.trim().split('|'),why=root.startsWith('@')?root.slice(1):'';
-      for(const pasuk of pesukim.split(','))listed.set([part.book,part.perek,pasuk,norm(word)].join(' '),{meaning:english,shoresh:why?'':root,why});
+    // The lines of one perek, then the ones for a whole sefer: those for single pesukim, and those for everywhere (but not where "-" says).
+    const listed=new Map(),sefer=new Map(),placeKey=(book,at,key)=>[book,at,key].join(' ');
+    for(const part of [...(list||[])].sort((a,b)=>!a.perek-!b.perek))for(const line of part.words.trim().split('\n')){
+      const [word,where,english,root]=line.trim().split('|'),why=root.startsWith('@')?root.slice(1):'',key=norm(word),entry={meaning:english,shoresh:why?'':root,why};
+      if(where[0]==='*'){sefer.set(part.book+' '+key,{entry,not:new Set(where.slice(1).trim().replace(/^-/,'').split(','))});continue}
+      for(const n of where.split(',')){const at=placeKey(part.book,part.perek?part.perek+':'+n:n,key);if(!listed.has(at))listed.set(at,entry)}
+    }
+    function reviewed(word,place){
+      const key=norm(word),at=place.perek+':'+place.pasuk,own=listed.get(placeKey(place.book,at,key));if(own)return own;
+      const all=sefer.get(place.book+' '+key);return all&&!all.not.has(at)?all.entry:undefined;
     }
     const meanings=new Map(),roots=new Map(),mixed=new Set();
     const setRoot=(key,id)=>{if(mixed.has(key))return;if(roots.has(key)&&roots.get(key)!==id){roots.delete(key);mixed.add(key);return}roots.set(key,id)};
@@ -103,7 +109,7 @@
     }
     return{
       // What the reviewed list says about a word in this pasuk: {meaning,shoresh,why}, or nothing.
-      at:(word,place)=>place?listed.get([place.book,place.perek,place.pasuk,norm(word)].join(' ')):undefined,
+      at:(word,place)=>place?reviewed(word,place):undefined,
       meaning:word=>meaningOf(norm(word),false)?.text||'',
       shoresh:word=>{const id=rootOf(norm(word)),r=id&&bank.BY_ID.get(id);return r?r.disp.replace(new RegExp(MAQAF,'g'),''):''}
     };

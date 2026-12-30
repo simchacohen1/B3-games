@@ -22,7 +22,9 @@ const placeOf=p=>({book:'Bereishis',perek:p.perek,pasuk:p.pasuk}),textOf=p=>p.wo
 const passage=(p,place=placeOf(p))=>({text:textOf(p),mark:'',part:null,place});
 const got=(kind,p,place)=>P.passageRows(kind,[passage(p,place)],find,T.sourceWords);
 const pointed=text=>/[\u05b0-\u05bb]/.test(text);
-const entries=LIST.flatMap(part=>part.words.trim().split('\n').flatMap(line=>{const [word,pesukim,english,root]=line.trim().split('|');return pesukim.split(',').map(n=>({perek:part.perek,pasuk:+n,word,english,root}))}));
+// The words of one perek, and the ones for the whole sefer.
+const PEREK=LIST.filter(part=>part.perek),SEFER=LIST.filter(part=>!part.perek);
+const entries=PEREK.flatMap(part=>part.words.trim().split('\n').flatMap(line=>{const [word,pesukim,english,root]=line.trim().split('|');return pesukim.split(',').map(n=>({perek:part.perek,pasuk:+n,word,english,root}))}));
 
 test('all 14 words of 6:19, 275 of perek 23 and 919 of perek 24 give exactly the reviewed English and shoresh or base word',()=>{
   const count=n=>PESUKIM.filter(p=>p.perek===n).reduce((sum,p)=>sum+p.words.length,0);
@@ -89,7 +91,7 @@ test('every line of the list is really used in its pasuk, once, and fits a box',
 });
 
 test('nowhere else changes: the same words in another pasuk, perek or sefer, or pasted, are read by the bank alone',()=>{
-  const bank=(kind,word)=>plain[kind](word);
+  const bank=(kind,word)=>plain[kind](word),find=P.lookup(Bank,vocab,PEREK),got=(kind,p,place)=>P.passageRows(kind,[passage(p,place)],find,T.sourceWords);
   for(const p of PESUKIM)for(const place of [null,{book:'Shemos',perek:p.perek,pasuk:p.pasuk},{book:'Bereishis',perek:p.perek+20,pasuk:p.pasuk},{book:'Bereishis',perek:p.perek,pasuk:p.pasuk+100}])for(const kind of ['meaning','shoresh'])
     for(const r of got(kind,p,place))if(!['the years of','its border'].includes(r.label))assert.equal(r.label,bank(kind,r.word),r.word);
   for(const item of vocab)for(const kind of ['meaning','shoresh'])assert.equal(find[kind](item.front),plain[kind](item.front));
@@ -138,4 +140,55 @@ test('every pasuk of perek 24 now makes boards that fit, with each word on one o
     assert.equal(boards.reduce((n,b)=>n+b.activity.tiles.length,0),rows.filter(r=>r.label).length,p.pasuk+' '+kind);
     for(const b of boards)assert.ok(T.cleanActivity(b.activity)&&T.fitsBoard(b.activity),p.pasuk+' '+kind);
   }
+});
+
+// ---- The commonest words, for the whole of Bereishis ----
+const Count=require('../scripts/hebrew-tiles-coverage.cjs'),TORAH=JSON.parse(read('weekly-quiz/torah-pointed.json')).books.Genesis;
+const ALL=TORAH.flatMap((pesukim,i)=>pesukim.map((_,j)=>({at:(i+1)+':'+(j+1),words:Count.pasuk('Bereishis',i+1,j+1)}))),AT=new Map(ALL.map(p=>[p.at,p.words]));
+const lines=SEFER.flatMap(part=>part.words.trim().split('\n').map(line=>{const [word,where,english,root]=line.split('|');return{word,where,english,root,key:P.norm(word),all:where[0]==='*',refs:where.replace(/^\*\s*-?/,'').split(',').filter(Boolean)}}));
+
+test('sefer list: every place it names has that word, no place is named twice, and every line is used',()=>{
+  const named=new Set(),everywhere=new Set();
+  for(const l of lines){
+    assert.match(l.where,/^(\*( -\d+:\d+(,\d+:\d+)*)?|\d+:\d+(,\d+:\d+)*)$/,l.word+' '+l.where);
+    for(const at of l.refs)assert.ok(AT.get(at)?.some(w=>P.norm(w.word)===l.key),l.word+' '+at);
+    if(l.all){assert.ok(!everywhere.has(l.key),l.word+' twice');everywhere.add(l.key);assert.ok(ALL.some(p=>p.words.some(w=>P.norm(w.word)===l.key)),l.word)}
+    else for(const at of l.refs){const k=l.key+' '+at;assert.ok(!named.has(k),l.word+' '+at+' twice');named.add(k);assert.ok(AT.get(at).some(w=>P.norm(w.word)===l.key&&(!l.english||w.english===l.english)),l.word+' '+at)}
+    assert.ok(l.english.length<=T.LIMITS.label);
+    if(l.root&&l.root[0]==='@')assert.match(l.root,/^@(name|number|small|ask)$/);else if(l.root&&!pointed(l.root))assert.match(l.root,/^[א-ת]{3}$/,l.word);
+  }
+});
+
+test('sefer list: a word that means something else in one pasuk has its own English there, or none',()=>{
+  const says=(at,word,k='english')=>AT.get(at).find(w=>P.norm(w.word)===P.norm(word))[k];
+  for(const [at,word,english] of [
+    ['5:7','שֶׁבַע','seven'],['26:33','שֶׁבַע','Sheva'],['14:18','אֵל','G-d'],['28:19','אֵל','Eil'],['19:8','הָאֵל','these'],['31:13','הָאֵל','the G-d'],
+    ['34:2','שְׁכֶם','Shechem'],['9:23','שְׁכֶם','the shoulder of'],['48:22','שְׁכֶם',''],['30:6','דָּן','Dan'],['15:14','דָּן','judging'],['11:18','רְעוּ','Re\'u'],['29:7','רְעוּ','graze!'],
+    ['12:12','וְהָיָה','and it will be'],['38:9','וְהָיָה','and it was'],['28:12','אַרְצָה','to the ground'],['12:5','אַרְצָה','to the land of'],
+    ['3:3','מִמֶּנּוּ','from it'],['26:16','מִמֶּנּוּ','from us'],['48:19','מִמֶּנּוּ','from him'],['23:6','מִמֶּנּוּ','from us'],['43:20','בִּי',''],['6:2','הָאֱלֹהִים',''],['5:22','הָאֱלֹהִים','G-d'],
+    ['13:7','מִקְנֵה','the livestock of'],['49:32','מִקְנֵה','the purchase of'],['28:2','בֵּיתָה','to the house of'],['39:14','בֵּיתָה','her house'],['45:12','פִּי','my mouth']
+  ].filter(x=>AT.get(x[0]).some(w=>P.norm(w.word)===P.norm(x[1]))))assert.equal(says(at,word),english,at+' '+word);
+  // The gods of other people are not called by the same name.
+  assert.equal(says('35:2','אֱלֹהֵי'),'the gods of');assert.equal(says('31:53','אֱלֹהֵי'),'');
+});
+
+test('sefer list: only Bereishis changes; pasted words and the other sefarim are read by the bank alone',()=>{
+  for(const l of lines){
+    for(const place of [undefined,null,{book:'Shemos',perek:1,pasuk:1},{book:'Devarim',perek:24,pasuk:1}])assert.equal(find.at(l.word,place),undefined,l.word);
+    if(l.all)for(const at of l.refs)if(!lines.some(x=>!x.all&&x.key===l.key&&x.refs.includes(at)))assert.equal(find.at(l.word,{book:'Bereishis',perek:+at.split(':')[0],pasuk:+at.split(':')[1]}),undefined,l.word+' '+at);
+  }
+});
+
+test('all of Bereishis: no pasuk has two spellings of one base word, and more than two thirds of the words have English',()=>{
+  for(const p of ALL){const by=new Map();for(const w of p.words)if(w.shoresh){const bare=w.shoresh.replace(/[^א-ת]/g,'');assert.equal(by.get(bare)??w.shoresh,w.shoresh,p.at+' '+w.word);by.set(bare,w.shoresh)}}
+  const c=Count.count(ALL.flatMap(p=>p.words));assert.ok(c.english/c.words>.69,JSON.stringify(c));
+});
+
+test('all of Bereishis: every pasuk still makes boards that fit',()=>{
+  TORAH.forEach((pesukim,i)=>pesukim.forEach((_,j)=>{const at=(i+1)+':'+(j+1),place={book:'Bereishis',perek:i+1,pasuk:j+1},one={text:AT.get(at).map(w=>w.word).join(' ').replace(/־ /g,'־'),mark:'',part:null,place};
+    for(const kind of ['meaning','shoresh']){
+      const rows=P.passageRows(kind,[one],find,T.sourceWords),known=rows.filter(r=>r.label).length;if(known<2)continue; // one word alone is no activity
+      const {boards,skipped}=P.boardsFrom(kind,[one],rows,{limits:T.LIMITS,fits:T.fitsBoard});
+      assert.deepEqual(skipped,[],at+' '+kind);assert.equal(boards.reduce((n,b)=>n+b.activity.tiles.length,0),known,at+' '+kind);
+    }}));
 });
