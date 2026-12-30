@@ -212,7 +212,13 @@ export async function readClassRecord(page: Page, classId: string) {
 export const NIGRI_SUBJECTS = [{ id: '901', label: 'Gemara' }, { id: '902', label: 'Chumash' }, { id: '903', label: 'Chumash Comprehension' }];
 /** For specs that are not about the subject: when the subject box opens, take the one the quiz already points to. */
 export async function acceptNigriSubject(page: Page) {
-  await page.addLocatorHandler(page.locator('#fttNigriTopicDialog'), async box => { await box.getByRole('button', { name: /^Use th(is|ese) subjects?$/ }).click(); });
+  // In the page itself, so it also works while a test only counts what was sent. Call it before the page is opened.
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const use = Array.from(document.querySelectorAll('#fttNigriTopicDialog button')).find(b => /^Use th(is|ese) subjects?$/.test(b.textContent || '')) as HTMLElement | undefined;
+      if (use && !use.dataset.pressed) { use.dataset.pressed = '1'; use.click(); }
+    }).observe(document, { childList: true, subtree: true });
+  });
 }
 
 /** Takes back every Posuk Practice recording of the signed-in fictional boy that still waits for a teacher. Recordings are saved under
