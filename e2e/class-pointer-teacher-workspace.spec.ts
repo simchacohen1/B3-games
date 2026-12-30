@@ -948,6 +948,7 @@ const TROP_MARK = /[\u0591-\u05af]/, TROP_BLUE = '#1d4ed8';
 const keep = async (page: Page, name: string) => { await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' }); };
 async function wireTrop(context: BrowserContext) {
   await wire(context);
+  await context.route('**/trop-test-page', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>' }));
   await context.route(/sefaria\.org\/api\/texts\//, route => route.fulfill({ json: { he: TROP_TEXT }, headers: { 'access-control-allow-origin': '*' } }));
 }
 // Dots of the blue trop, and dark dots (letters and nekudos), on a canvas.
@@ -991,7 +992,7 @@ for (const zoom of [1, 1.25, 2]) test(`trop: all 41 words of 24:1-3 keep every l
   await context.close();
 });
 
-for (const [width, height] of [[1366, 768], [1024, 700]]) test(`trop: Style has Show trop and its color, off at first, and My Whiteboard gets what the preview showed (${width}x${height})`, async ({ browser }) => {
+for (const [width, height] of [[1366, 768], [1024, 768]]) test(`trop: Style has Show trop and its color, off at first, and My Whiteboard gets what the preview showed (${width}x${height})`, async ({ browser }) => {
   test.setTimeout(150000);
   const context = await browser.newContext(); await wireTrop(context); const page = await context.newPage();
   const fonts: string[] = []; page.on('request', r => { if (/NotoSerifHebrew/.test(r.url())) fonts.push(r.url()); });
@@ -1044,13 +1045,13 @@ test('trop: each boy gets his own copy with it, moves words, and it is the same 
     await page.evaluate(teacher => {
       document.body.innerHTML = '<div id="tbStudentsMenu"></div><button id="studentBoards">Student boards</button><button id="openWhiteboard">Whiteboard</button><select id="teacherTool"><option value="pen">Pen</option></select><select id="teacherColor"><option value="#1f2937">Black</option></select><div id="stage" style="width:1240px;height:640px;position:relative"></div>';
       const w = window as any, members = new Map(); w.__out = [];
-      if (teacher) for (const [id, name] of [['a', 'Test Boy One'], ['b', 'Test Boy Two']]) members.set(id, { id, studentId: id, name, admitted: true, peerId: id, connection: { id } });
+      if (teacher) for (const [id, name] of [['pt1', 'Pointer Test Student One'], ['pt2', 'Pointer Test Student Two']]) members.set(id, { id, studentId: id, name, admitted: true, peerId: id, connection: { id } });
       w.ClassPointerBridge = { isTeacher: teacher, started: () => true, members: () => members, send: (c: any, message: any) => w.__out.push({ id: c.id, message }), sendTeacher: (message: any) => w.__out.push(message), status: () => {}, fail: () => {} };
     }, teacher);
     for (const f of ['classroom-core', 'annotation-toolbar', 'board-clipboard', 'board-pages-core', 'board-tiles-core', ...(teacher ? ['board-source-core', 'board-source-picker', 'board-posuk-core'] : []), 'student-boards']) await page.addScriptTag({ url: BASE + '/class-pointer-prototype/' + f + '.js' });
     return page;
   };
-  const teacher = await boards(true), one = await boards(false), two = await boards(false), boys: Record<string, Page> = { a: one, b: two };
+  const teacher = await boards(true), one = await boards(false), two = await boards(false), boys: Record<string, Page> = { pt1: one, pt2: two };
   const deliver = async () => { const items: any[] = await teacher.evaluate(() => (window as any).__out.splice(0)); for (const { id, message } of items) await boys[id]?.evaluate(m => (window as any).ClassPointerBoards.fromTeacher(m), message); return items; };
   await teacher.locator('#studentBoards').click(); await teacher.getByRole('button', { name: '📝 Whiteboards', exact: true }).click(); await deliver();
   const W = tilesWindow(teacher); await teacher.evaluate(() => (window as any).ClassPointerBoards.pickWords()); await W.perek(24); await W.tap(1); await W.activity('meaning');
