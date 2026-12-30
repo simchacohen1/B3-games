@@ -68,10 +68,21 @@
   // stand-in Nigri that takes any class.
   const NIGRI_MARK_SECTIONS = Array.from(new Set(['B3 ET', 'B3 WT'].concat(ROSTER && ROSTER.classSections ? Object.values(ROSTER.classSections) : []))).sort();
   const onTestSite = /(^|\.)fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  function whyNotSendable(classId) {
+  // `strict` is only in the made-up class lists of the browser tests: it makes a test site check the class like the live site does.
+  const anyClassGoes = onTestSite && !(ROSTER && ROSTER.strict);
+  // Does this class (the QUIZ's class, not the teacher's first one) have a Nigri class? A split class sends each boy to his own.
+  function isLinked(classId) {
+    if (splitKey(classId)) return true;
     const section = sectionFor(classId);
-    if (splitKey(classId)) return '';   // each boy goes to his own class; the classes are set when the marks are grouped
-    if (!section || (!onTestSite && !NIGRI_MARK_SECTIONS.includes(section))) {
+    return !!section && (anyClassGoes || NIGRI_MARK_SECTIONS.includes(section));
+  }
+  // Said next to the button, before anyone presses it. Only the owner can link a class, so only he is told how.
+  function linkFirstText(classId) {
+    return 'Marks cannot be sent yet: this class (“' + (classLabel(classId) || classId) + '”) is not linked to a Nigri class. '
+      + (((window.B3NigriGate || {}).result || {}).reason === 'owner' ? 'To link it, give the class exactly its Nigri name, for example “B7 ET 1”.' : 'Ask the owner to link it.');
+  }
+  function whyNotSendable(classId) {
+    if (!isLinked(classId)) {
       return 'Nothing was sent. Missing: the Nigri class (Nigri calls it "class_section"). This class (“' + (classLabel(classId) || classId) + '”) is not linked to a Nigri class yet. '
         + 'Right now only these classes can send marks to Nigri: ' + NIGRI_MARK_SECTIONS.join(', ') + '. To fix it: ask the owner to link this class to its Nigri class.';
     }
@@ -250,18 +261,19 @@
   function refreshButton() {
     PLACES.forEach(place => {
       const c = ctxFor(place.launch()), p = c ? plan(c) : { toSend: [], already: [], notDone: [], changed: [], unlisted: [] }, left = unmarkedLeft(c);
-      const title = !c ? '' : left ? WQMarks.pendingText(left) + ': mark them first.'
+      const unlinked = !!c && !isLinked(c.root.classId), linkFirst = unlinked ? linkFirstText(c.root.classId) : '';
+      const title = !c ? '' : unlinked ? linkFirst : left ? WQMarks.pendingText(left) + ': mark them first.'
         : p.toSend.length ? 'Sends the marks of ' + p.toSend.length + ' boy' + (p.toSend.length === 1 ? '' : 's') + ' not sent yet. Boys already in Nigri are never sent twice.'
         : (p.already.length ? 'Every boy with a mark is already in Nigri. ' + lastSentText(c) : 'No boy has answered yet.');
       place.buttons.forEach(bid => {
         const b = byId(bid); if (!b) return;
-        b.disabled = !c || sending || left > 0;
-        b.textContent = p.toSend.length ? 'Send marks to Nigri (' + p.toSend.length + ')' : 'Send marks to Nigri';
+        b.disabled = !c || sending || unlinked || left > 0;
+        b.textContent = unlinked ? 'Send marks to Nigri (link class first)' : p.toSend.length ? 'Send marks to Nigri (' + p.toSend.length + ')' : 'Send marks to Nigri';
         b.title = title;
         if (gateAllowed !== null) b.hidden = !gateAllowed;
       });
       const info = place.info && byId(place.info);
-      if (info) { info.textContent = c && gateAllowed ? lastSentText(c) : ''; info.hidden = !(c && gateAllowed); }
+      if (info) { info.textContent = !(c && gateAllowed) ? '' : unlinked ? linkFirst + (lastSent(c) ? ' ' + lastSentText(c) : '') : lastSentText(c); info.hidden = !(c && gateAllowed); }
       const chBox = place.changes && byId(place.changes);
       if (chBox) {
         const show = !!(c && gateAllowed && p.changed.length);
