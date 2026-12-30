@@ -18,7 +18,7 @@ function world({ launches = {}, responses = {}, completions = {}, live = '' }) {
   const sandbox = {
     window: { WEEKLY_NIGRI_ROSTER: null, B3NigriGate: { ready: Promise.resolve({ allowed: true }) }, B3QuizNigri: { nigriName: () => '', onList: () => true },
       NigriConnect: { ensureConnected: async () => '', sendMarks: async b => { sent.push(b); return { response: { ok: true, json: async () => ({ status: 'success', test_id: '1', results: [] }) } }; } }, NigriAuth: {} },
-    document: { activeElement: null, addEventListener() {}, removeEventListener() {}, createElement: el, body: { appendChild() {} } },
+    document: { activeElement: null, addEventListener() {}, removeEventListener() {}, createElement: el, body: { appendChild(over) { if (over.id === 'fttNigriTopicDialog') made.filter(e => e.textContent === 'Use this subject').pop().onclick(); } } },   // (the B3 subject box of #1688 is answered)
     location: { hostname: 'sols.tools' }, activeLaunchId: live, liveLaunch: live ? L[live] : null, liveResponses: live ? responses[live] || {} : {}, liveQuestions: () => (live ? L[live].quizSnapshot.questions : []),
     allLaunches: L, allResponses: responses, completions, resultsLaunchId: 'R1', openAnswerModal: (...a) => opened.push(a),
     WQMarks: M, rosterRowsForLaunch: () => BOYS, classLabel: id => id, QROOT: 'b3Quiz', TS: () => 0, byId,
