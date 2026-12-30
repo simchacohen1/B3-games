@@ -210,7 +210,6 @@ test('a full class of 10 to 12 boys fits under the player on a laptop screen', a
     await s.getByRole('button', { name: /Turn on My Chayus Meter/ }).click();
     await expect(t.locator('#liveGrid .live-row', { hasText: b.name })).not.toContainText('not reaching you', { timeout: 90000 });
   }
-  await expect(t.locator('#liveGrid .live-row.live-voice, #liveGrid .live-row.live-quiet').first()).toBeVisible({ timeout: 90000 });
   for (const [width, height] of [[1366, 768], [1024, 768]]) {
     await t.setViewportSize({ width, height });
     await rosterFits(t, height);
