@@ -47,6 +47,7 @@ jobs:
           node --check class-pointer-prototype/board-live.js
           node --check class-pointer-prototype/board-tiles-core.js
           node --check class-pointer-prototype/board-posuk-core.js
+          node --check class-pointer-prototype/board-word-list.js
           node --check class-pointer-prototype/board-source-core.js
           node --check class-pointer-prototype/board-source-picker.js
           node --check class-pointer-prototype/student-boards.js
