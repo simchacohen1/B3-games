@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
+import { branchBuild } from './branch-build';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // #1663 Who did it?, on the REAL staging homework server (no mocks), with fresh fictional boys made for this run.
@@ -37,6 +38,7 @@ const LIVE_SERVERS = FORBIDDEN_HOSTS.filter(h => /firebaseio|cloudfunctions|fire
 const namesLiveServer = (text: string) => { const t = text.toLowerCase(); return LIVE_SERVERS.some(h => t.includes(h)); };
 // The main staging address may hold an older build, so every file on it comes from this run's own preview.
 async function serveBranch(page: Page) {
+  if (SITE === HW_SITE) return;   // no free preview place: branchBuild already gives this browser the branch's own pages
   await page.route(u => u.origin === HW_SITE, async r => {
     if (r.request().method() !== 'GET') return r.continue();
     const u = new URL(r.request().url());
@@ -51,7 +53,8 @@ async function serveBranch(page: Page) {
 }
 const READS = ['authorizedClasses', 'teacherList', 'dmUnread', 'dmInbox', 'fileRead', 'instructionVoiceRead'];
 
-test('Who did it? on the real server: opens first, honest marks, real work beside the grid, saved changes after a reload', async ({ browser }) => {
+test('Who did it? on the real server: opens first, honest marks, real work beside the grid, saved changes after a reload', async ({ browser: real }) => {
+  const browser = await branchBuild(real, SITE);   // a preview address: unchanged; the main staging address: this branch's own build
   fs.mkdirSync(SHOTS, { recursive: true });
   const classId = boys!.classId, B = boys!.boys;
   const now = Date.now(), day = 86400000, stamp = now.toString(36).slice(-5);

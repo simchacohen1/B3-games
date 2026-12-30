@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, watchPage, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
+import { branchBuild } from './branch-build';
 
 // #1663 Who did it? with #1662's class fix, on the REAL staging homework server with TWO temporary fictional classes made for
 // this run (class 1: test_student_alef and test_student_alef2; class 2: test_student_alef only). The sign-in token is made slow on
@@ -32,6 +33,7 @@ const shot = async (page: Page, name: string) => { await page.mouse.move(2, 2); 
 const LIVE_SERVERS = FORBIDDEN_HOSTS.filter(h => /firebaseio|cloudfunctions|firebaseapp|firebasestorage/.test(h));
 const namesLiveServer = (text: string) => { const t = text.toLowerCase(); return LIVE_SERVERS.some(h => t.includes(h)); };
 async function serveBranch(page: Page) {
+  if (SITE === HW_SITE) return;   // no free preview place: branchBuild already gives this browser the branch's own pages
   await page.route(u => u.origin === HW_SITE, async r => {
     if (r.request().method() !== 'GET') return r.continue();
     const u = new URL(r.request().url());
@@ -45,7 +47,8 @@ async function serveBranch(page: Page) {
   });
 }
 
-test('Who did it?: a quick class switch during a slow sign-in shows, asks for and saves only the right class', async ({ browser }) => {
+test('Who did it?: a quick class switch during a slow sign-in shows, asks for and saves only the right class', async ({ browser: real }) => {
+  const browser = await branchBuild(real, SITE);   // a preview address: unchanged; the main staging address: this branch's own build
   fs.mkdirSync(SHOTS, { recursive: true });
   const tag = Date.now().toString(36).slice(-5);
   const grants: Record<string, unknown> = {};
