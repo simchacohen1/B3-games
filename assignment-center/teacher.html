@@ -537,7 +537,7 @@ function setHomeClass(t){$('homeClass').textContent=t||'';$('homeClassLine').hid
 function say(box,m,good){box.textContent=m;box.className='msg '+(good?'good':'err')}
 // One notice under the class bar: confirmations fade out, load errors stay with a Try again button.
 var noticeTimer=0;function notice(m,good){var n=$('pageNotice');clearTimeout(noticeTimer);if(!m){n.hidden=true;fitLayout();return}n.replaceChildren(document.createTextNode(m));n.className='page-notice '+(good?'good':'err');n.hidden=false;if(!good){var retry=el('button','Try again','sec');retry.type='button';retry.onclick=function(){notice('');load()};n.append(retry)}else noticeTimer=setTimeout(function(){n.hidden=true;fitLayout()},6000);fitLayout()}
-async function api(body){var t=await auth.currentUser.getIdToken();return H.call(Object.assign({classId:state.classId},body),t)}
+async function api(body){var classId=state.classId,t=await auth.currentUser.getIdToken();return H.call(Object.assign({classId:classId},body),t)} // the class when the call starts, not after the sign-in wait
 function showScreen(id){if(id!=='screenMessages'&&Msgs)Msgs.hide();document.querySelectorAll('#app .screen').forEach(function(s){s.hidden=s.id!==id});window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('.backHome').forEach(function(b){b.onclick=function(){showScreen('screenHome')}});
 $('openCreate').onclick=function(){resetForm();$('formMsg').textContent='';showScreen('screenCreate')};
