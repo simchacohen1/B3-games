@@ -1,7 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { classAccess, freshBoys, signInFreshBoy, stagingDb, stagingSite } from './fresh-boys';
+import { classAccess, freshBoys, openItem, signInFreshBoy, stagingDb, stagingSite } from './fresh-boys';
 import { look, lineProblems, withoutLine } from '../e2e/helpers/steady-line';
 
 // #1590: the real, signed-in screens with and without the permanent line, at 1366x768 and 1366x600. The local sweep
@@ -22,13 +22,14 @@ const PAGES: Record<string, string> = {
   'Practice Quiz': '/weekly-quiz/practice.html', 'Game Show': '/game-show/player.html', 'Multiplayer': '/multiplayer/index.html', 'Class Gallery': '/class-gallery/index.html', 'Yiddish': '/yiddish/index.html',
   'Student Rewards': '/student-rewards/student.html', 'My Files': '/class-pointer-prototype/my-files.html', 'Class Activities': '/class-activities/index.html', 'Sefer HaMitzvos': '/sefer-hamitzvos/index.html',
 };
-const TOOLS = ['posuk-practice-scroll', 'chazara', 'shorashim', 'rashi-letters', 'yiddish', 'gematria', 'halacha', 'sefer-hamitzvos', 'class-gallery', 'class-activities', 'student-rewards', 'my-island', 'daily-checklist', 'weekly-quiz', 'game-show', 'multiplayer-center', 'homework'];
+const TOOLS = ['posuk-practice-scroll', 'chazara', 'shorashim', 'rashi-letters', 'yiddish', 'gematria', 'halacha', 'sefer-hamitzvos', 'class-gallery', 'class-activities', 'student-rewards', 'my-island', 'daily-checklist', 'weekly-quiz', 'game-show', 'multiplayer-center', 'homework', 'sols-shoroshim'];
 const contexts: BrowserContext[] = []; let on: Page, off: Page, sid = '';
 const file = (s: string) => s.toLowerCase().replace(/\W+/g, '-');
 
 test.beforeAll(async ({ browser }) => {
   await stagingDb('PATCH', `b3Games/workspaces/b3-2026/classes/${CLASS}/toolGrants`, Object.fromEntries(TOOLS.map(t => [t, true])));
   await stagingDb('PATCH', `${classAccess(CLASS)}/defaultOn`, Object.fromEntries(TOOLS.map(t => [t, true])));
+  for (const item of ['homework', 'sols-shoroshim']) await openItem(CLASS, item);
   for (const line of [true, false]) {
     const c = await browser.newContext({ viewport: SIZES[0], permissions: ['microphone'], serviceWorkers: 'block' }); contexts.push(c);
     if (!line) await c.route(/\/class-pointer-prototype\/activity-share\.js/, async r => { const a = await r.fetch(); await r.fulfill({ response: a, body: withoutLine(await a.text()) }); });
@@ -45,6 +46,10 @@ test.afterAll(async () => {
   if (sid) await stagingDb('DELETE', `posukPractice/chazara/students/${sid}`).catch(() => undefined);
   for (const c of contexts) await c.close().catch(() => undefined);
 });
+
+// A card that says "closed" or "Checking…" is not the page: measuring it proves nothing (30 Dec 2026, Homework and SOLS Shoroshim).
+const CARD = /closed right now|Checking…|still checking if this is open|not opened? for you/i;
+const reallyOpen = async (what: string) => { for (const p of [on, off]) await expect.poll(async () => (await p.locator('body').innerText()).match(CARD)?.[0] || 'open', { timeout: 60000, message: what + ' is really open' }).toBe('open'); };
 
 // Both pages at one size: what the line changes, and a picture of the page with it.
 async function compare(what: string) {
@@ -66,7 +71,7 @@ async function compare(what: string) {
 for (const [name, at] of Object.entries(PAGES)) test(`${name}: the line takes only its own height`, async () => {
   await Promise.all([on, off].map(p => p.goto(SITE + at, { waitUntil: 'load', timeout: 60000 }))); await on.waitForTimeout(5000);
   for (const p of [on, off]) expect(new URL(p.url()).pathname, 'he stays on the page').toBe(new URL(SITE + at).pathname);
-  await compare(name);
+  await reallyOpen(name); await on.waitForTimeout(1500); await compare(name); await reallyOpen(name);
 });
 
 test('Chazara: the lists keep their room in and after a session, and the timer and mic go on', async () => {
