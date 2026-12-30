@@ -13,11 +13,20 @@
   const script = document.currentScript;
   const base = new URL('../', script && script.src || location.href); // site root
   const panelOnly = !!(script && script.dataset.mode === 'panel');
-  // data-owner-only="1": older pages that still sync with the service's own account; teachers use School Marks instead.
+  // data-owner-only="1": the separate Sync to Nigri pages. Regular teachers send marks from the Quiz Center only (owner, 29 Dec 2026).
   const ownerOnly = !!(script && script.dataset.ownerOnly === '1');
   let settle;
   const ready = new Promise(resolve => { settle = resolve; });
-  window.B3NigriGate = { ready };
+  /* ready: the FIRST answer only. In a new tab that is "signed-out", because the saved teacher sign-in is put back a moment later.
+   * onChange(fn): fn gets the latest answer now (if there is one) and every later one. Use it for anything that must follow the sign-in. */
+  const listeners = [];
+  window.B3NigriGate = { ready, onChange: fn => { listeners.push(fn); if (window.B3NigriGate.result) tell(fn); } };
+  function tell(fn) { try { fn(window.B3NigriGate.result); } catch (e) { console.warn('Nigri school check listener failed:', e); } }
+  function publish(result) {
+    window.B3NigriGate.result = result;
+    settle(result); // only the first call counts
+    listeners.forEach(tell);
+  }
 
   const COVER_ID = 'fttNigriGate';
   if (!panelOnly) {
@@ -76,7 +85,7 @@
     await ensure(() => !!window.firebase.auth, 'firebase-auth-compat.js');
     await ensure(() => !!window.firebase.database, 'firebase-database-compat.js');
     if (!window.firebase.apps.length && !window.B3_FIREBASE_CONFIG) await add(new URL('firebase-config.js', base).href);
-    if (!window.B3SchoolScope) await add(new URL('school-scope.js?v=20261107', base).href);
+    if (!window.B3SchoolScope) await add(new URL('school-scope.js?v=20261228-flag2', base).href);
     return window.firebase.apps.length ? window.firebase.app() : window.firebase.initializeApp(window.B3_FIREBASE_CONFIG);
   }
 
@@ -85,24 +94,30 @@
     const auth = app.auth();
     const db = app.database();
     const workspaceId = (window.B3_APP_CONTEXT && window.B3_APP_CONTEXT.workspaceId) || 'b3-2026';
-    let first = true;
-    auth.onAuthStateChanged(async user => {
+    let turn = 0;
+    const WAITS = [3, 3, 3, 6, 12, 30];   // seconds
+    async function check(user, tried) {
+      const mine = ++turn;
       if (!user) {
         cover(window.B3SchoolScope.message('signed-out'), true);
-        if (first) { first = false; settle({ allowed: false, reason: 'signed-out' }); }
+        publish({ allowed: false, reason: 'signed-out' });
         return;
       }
       let result = await window.B3SchoolScope.checkNigri({ db, user, workspaceId });
+      if (mine !== turn) return; // someone else signed in, or he signed out, while this was being checked
       if (ownerOnly && result.allowed && result.reason !== 'owner') result = Object.assign({}, result, { allowed: false, reason: 'owner-only' });
       if (result.allowed) unlock();
-      else cover(result.reason === 'owner-only' ? 'This older page is for the owner. Use School Marks → Nigri to sync your marks.' : window.B3SchoolScope.message(result.reason), false);
-      window.B3NigriGate.result = result;
-      if (first) { first = false; settle(result); }
-    });
+      else cover(result.reason === 'owner-only' ? 'This page is for the owner. Teachers send marks to Nigri from the Quiz Center.' : window.B3SchoolScope.message(result.reason), false);
+      publish(result);
+      // A read that failed (weak Wi-Fi, or a first sign-in whose invitation is still being linked) is not an answer: ask again for about a
+      // minute, less and less often. Every other "no" stays.
+      if (result.reason === 'check-failed' && tried < WAITS.length) setTimeout(() => { if (mine === turn) check(user, tried + 1); }, WAITS[tried] * 1000);
+    }
+    auth.onAuthStateChanged(user => check(user, 0));
   }
   start().catch(error => {
     console.warn('Nigri school check unavailable:', error);
     cover('Could not check your school right now. Refresh the page to try again.', false);
-    settle({ allowed: false, reason: 'check-failed' });
+    publish({ allowed: false, reason: 'check-failed' });
   });
 })();

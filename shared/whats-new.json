@@ -2,6 +2,22 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-29",
+      "label": "Dec 29–Jan 4",
+      "groups": [
+        {
+          "title": "For every class",
+          "icon": "🎓",
+          "items": [
+            "Posuk Practice: a part a boy finished is kept on his computer until it is saved. If the page loads again or the internet stops, it comes back and saves by itself.",
+            "Posuk Practice: your recorded example now has a bar to go back or skip ahead, and a speed: 0.5×, 0.75×, 1×, 1.25× or 1.5×.",
+            "Homework: after you press Mark done, the assignment shows one clear Done, with no extra Mark done on its parts. The pages he really sent still show.",
+            "Hebrew tiles: the words of Bereishis פרק כ״ג and כ״ד א׳–ג׳ now have their English, names too, and Find the Shoresh has nouns too. Change or remove any word in Check words."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-22",
       "label": "Dec 22–28",
       "groups": [
@@ -9,6 +25,10 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "My lab: you can now upload your tool as one ZIP file. Choosing the files one by one still works.",
+            "Yiddish teacher page: a new chart shows which boy knows which word, for both stories. Filter by story, step or status, and click a word, a boy or a box to see more.",
+            "Daily points and Attendance reports: a day with points but no attendance now says it was not recorded, instead of present.",
+            "Activity History: work of a boy who is in two classes is now counted once, not twice, and “?” shows when something could not be read.",
             "Hebrew tiles: Match the Meaning and Find the Shoresh now work with several pesukim, and each whole pasuk is written on top. Choose My Whiteboard to move the words in front of the class.",
             "Shorashim Print cards: no more 80-card limit. Print a whole list, or a range such as cards 81 to 160. A big list can also be printed in parts of 10 sheets.",
             "Hebrew tiles has a new, larger window with three clear steps: choose pesukim, choose an activity, choose where it goes. You see the whole pasuk and the real tiles before you send.",
@@ -17,6 +37,7 @@
             "Shorashim: no more word check before a boy starts. He goes straight into the class's words, review first. He can still check what he knows if he wants to. Starting levels are gone from your page.",
             "Shorashim: a boy who has it open on two computers or in two tabs keeps the stars from both.",
             "Shorashim is simpler: you choose the class's words (regular path, a perek or your list). Boys review first, then learn new words. New: Dictionary, cards to print. Weekly booklet: SOLS Shoroshim.",
+            "Homework: on the Assignments page, choose This week, Last week or your own days. It says which date counts (open, given or due), and opening a boy or an assignment and going Back keeps your choice.",
             "Principals: reports count Class Pointer only for the teacher who opened it, show how often boys joined, and say “Not known” when something could not be read.",
             "Chazara: on the class report, Choose pesukim your class learned. Every boy's list fills in by itself. Pressing Next saves his place, and you see each session's date and pesukim.",
             "Chazara: boys now get 3 points for every full minute they review aloud (5 minutes = 15 points), up to 20 minutes a day. Points already earned stay as they were.",
@@ -61,6 +82,8 @@
             "A Chossid is a Lamdan: a draft you have not sent now updates by itself when you save new ratings. Marks and comments you changed yourself stay.",
             "A Chossid is a Lamdan: Upload CSV fills in the week's marks and comments. Download blank CSV gives you the file with your boys already in it.",
             "Sync to Nigri: a send that did not go through is now listed on the page, with a short reason and how many boys were not saved. Boys' names are not kept there.",
+            "Quiz Center: “Send marks to Nigri” no longer stays missing when your sign-in is slow to load. Before, you had to refresh the page.",
+            "Teachers in a school that uses Nigri can send quiz marks again: “Send marks to Nigri” is back in the Quiz Center.",
             "Weekly Marks to Nigri: the mark's name now uses the parsha, like Posuk Practice Vayechi, and the description has the Hebrew dates. You can still type your own name.",
             "Sync to Nigri attendance: the class list is now the same one your other marks use, so a new boy shows up. A boy whose Nigri number is not confirmed yet is marked and not sent.",
             "Games: a teacher can start a game, join the boys' games, or play the computer.",
@@ -147,7 +170,9 @@
             "Chazara: boys pick pesukim by tapping big boxes, one per pasuk, instead of long lists and drop-downs. Only the perakim you opened show, starting on the newest one.",
             "Your Chazara tile on Teacher Home now opens the new Chazara class report (with Choose perakim). A small \"Old Chazara Chart\" link there still opens the old chart.",
             "Chazara: boys can show one pasuk or many at once, Next goes round the cycle without stopping, and after a session they tap just the first and last pasuk they reviewed (or All pesukim).",
-            "Chazara class report: a new Live now bar shows, while boys review, whose mic hears him, who is quiet or paused, and who is not reviewing. No sound is sent."
+            "Chazara class report: a new Live now bar shows, while boys review, whose mic hears him, who is quiet or paused, and who is not reviewing. No sound is sent.",
+            "Chazara: new Hands-free view. A boy reads aloud from his Chumash without pressing anything. At the end he may tap where he finished; the next session starts after it.",
+            "Chazara: while a teacher watches a boy's screen, his pesukim lists keep their full size and nothing hides under the small line at the bottom."
           ]
         },
         {
