@@ -101,7 +101,7 @@
     function styleOne(i){
       const b=st.list[i],tiles=!!b.made,has=tiles?b.made.activity.source?.some(s=>s.trop):b.items.some(x=>x.trop);
       o.style({trop:has?async()=>'':null,style:tiles?b.made.activity.style:b.style,text:!tiles,tiles,title:b.title,items:style=>[tiles?{made:o.styledMade(b.made,style)}:{marks:marksOf(pagesOf(dressed(b,style))[0])}],
-        note:style=>[tiles?style.size&&'Large is as large as the boxes have room for.':pagesNote(dressed(b,style)),style.trop?TROP:tiles?CHECKS:LATER].filter(Boolean).join(' '),
+        note:style=>[tiles?style.size&&'Large is as large as the boxes have room for.':pagesNote(dressed(b,style)),...(style.trop?[TROP]:[tiles&&CHECKS,!tiles&&LATER])].filter(Boolean).join(' '),
         done:style=>{st.list[i]=tiles?{...b,made:o.styledMade(b.made,style)}:dressed(b,style);draw()}});
     }
 
