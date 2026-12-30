@@ -36,16 +36,16 @@ const watch = (page: Page) => page.evaluate(() => {
   tick();
 });
 
-test('Class Report: "Report a bug" never stays on the text after the window changes size', async ({ browser }) => {
+for (const settled of [true, false]) test('Class Report: "Report a bug" never stays on the text after the window changes size, ' + (settled ? 'page at rest' : 'right after it opens'), async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: VIEW })).newPage(); await signInAdult(page, teacher(), SITE);
   await page.goto(`${SITE}/record_pesukim/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#gradeList, .cr')).toBeVisible({ timeout: 90000 }); await page.waitForTimeout(3000);
-  await page.locator('#overviewTabBtn').click(); await expect(page.locator('#crTbody tr.cr-row').first()).toBeVisible({ timeout: 90000 }); await page.waitForTimeout(2000);
-  console.log('#cpMirrorNote on this page: ' + await page.locator('#cpMirrorNote').count());
-  await watch(page);
+  await expect(page.locator('#gradeList, .cr')).toBeVisible({ timeout: 90000 }); if (settled) await page.waitForTimeout(3000);
+  await page.locator('#overviewTabBtn').click(); await expect(page.locator('#crTbody tr.cr-row').first()).toBeVisible({ timeout: 90000 }); if (settled) await page.waitForTimeout(2000);
+  if (!settled) await watch(page); else console.log('#cpMirrorNote on this page: ' + await page.locator('#cpMirrorNote').count());
+  if (settled) await watch(page);
   for (let i = 0; i < 2; i++) console.log(`site-wide check, pass ${i + 1}: ${(await overlapsAtEverySize(page)).join(' | ') || 'no overlap'}`);
-  for (const s of [...OVERLAP_SIZES, { name: 'laptop-768', ...VIEW }]) { await page.setViewportSize({ width: s.width, height: s.height }); await page.waitForTimeout(3000); await shot(page, `bugtime-${s.width}x${s.height}`); }
+  for (const s of [...OVERLAP_SIZES, { name: 'laptop-768', ...VIEW }]) { await page.setViewportSize({ width: s.width, height: s.height }); await page.waitForTimeout(3000); await shot(page, `bugtime-${settled ? 'rest' : 'open'}-${s.width}x${s.height}`); }
   const eps = await page.evaluate(() => [...(window as any).__eps, ...((window as any).__still ? [{ ...(window as any).__still, info: 'STILL THERE: ' + (window as any).__still.info }] : [])] as { ms: number; info: string }[]);
-  console.log('times the button was on text:\n' + (eps.map(e => `${e.ms} ms: ${e.info}`).join('\n') || 'none'));
+  console.log((settled ? 'AT REST' : 'JUST OPENED') + ', times the button was on text:\n' + (eps.map(e => `${e.ms} ms: ${e.info}`).join('\n') || 'none'));
   expect(eps.filter(e => e.ms > TOO_LONG), 'it stayed on the text').toEqual([]);
 });
