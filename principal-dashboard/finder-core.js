@@ -67,5 +67,9 @@
     return 'class-reports/index.html?class=' + encodeURIComponent(classId) + (tool ? '&tool=' + encodeURIComponent(tool) : '') + '&boy=' + encodeURIComponent(boy || 'all');
   }
   function posukHref(classId, boy) { return 'record_pesukim/teacher.html?class=' + encodeURIComponent(classId) + (boy ? '&student=' + encodeURIComponent(boy) : ''); }
-  return { NO_GRADE: NO_GRADE, gradeOf: gradeOf, gradeOrder: gradeOrder, safeIds: safeIds, teachersOf: teachersOf, classInfo: classInfo, groups: groups, norm: norm, searchClasses: searchClasses, searchBoys: searchBoys, reportHref: reportHref, posukHref: posukHref };
+  /* The report shortcuts on Principal Home. Each one only turns the class list into "choose a class"; the report itself opens for ONE class
+     (Class Reports, the same page and the same tool switches as everywhere else). */
+  var QUICK = [{ id: 'posuk', title: 'Posuk Practice', icon: '📜' }, { id: 'chazara', title: 'Chazara', icon: '🔁' }, { id: 'shorashim', title: 'Shorashim', icon: '🌳' }, { id: 'homework', title: 'Homework', icon: '📝' }];
+  function quick(id) { return QUICK.filter(function (q) { return q.id === id; })[0] || null; }
+  return { QUICK: QUICK, quick: quick, NO_GRADE: NO_GRADE, gradeOf: gradeOf, gradeOrder: gradeOrder, safeIds: safeIds, teachersOf: teachersOf, classInfo: classInfo, groups: groups, norm: norm, searchClasses: searchClasses, searchBoys: searchBoys, reportHref: reportHref, posukHref: posukHref };
 });
