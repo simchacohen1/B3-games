@@ -60,7 +60,7 @@
       placed.add(b.dataset.id); slot.classList.add('ok'); slot.querySelector('.ddplace').disabled = true;
       slot.querySelector('.dddrop').innerHTML = '<b class="ddcheck" aria-label="Right">✓</b><span class="he" dir="rtl" lang="he">' + esc(get(b.dataset.id).he) + '</span>';
       b.classList.remove('held'); b.style.transform = ''; b.disabled = true; b.classList.add('gone');
-      msg.textContent = '✓ Right!'; if (o.play) o.play(b.dataset.id);
+      msg.textContent = '✓ Right!';
       if (placed.size === q.pairs.length) { done = true; T.set(() => o.onDone({ ok: !missed.has(q.target), pairs: q.pairs.map(p => ({ id: p.id, ok: !missed.has(p.id) })) }), 900); }
     };
     // the meaning under the pointer, else the one the word covers most: he does not have to be exact
