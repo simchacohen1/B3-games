@@ -162,6 +162,9 @@ test('the Send marks screen shows each boy under his own Nigri class, lists the 
   expect(by['B4 ET 1'].students.map((s: any) => s.name)).toEqual([lastFirst(students[0].name)]);
   expect(by['B4 ET 2'].students.map((s: any) => s.name)).toEqual([lastFirst(students[1].name)]);
   expect([by['B4 ET 1'].topic, by['B4 ET 1'].topic_id, by['B4 ET 2'].topic, by['B4 ET 2'].topic_id]).toEqual(['Chumash', '10', 'Chumash B4', '22']);
-  expect(JSON.stringify(sent)).not.toContain('A3');
+  // Without the encoded PDFs: those letters turn up in them by chance.
+  const words = JSON.stringify(sent, (k, v) => (k === 'report_base64' ? undefined : v));
+  for (const no of ['A3', students[2].name, lastFirst(students[2].name)]) expect(words).not.toContain(no);
+  expect(sent.flatMap((b: any) => b.students.map((s: any) => s.student_id))).toHaveLength(2);
   await shot(teacher, 'after-sending-one-mark-per-nigri-class-status-line');
 });
