@@ -2,14 +2,15 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
-      "id": "2026-12-27",
-      "label": "Dec 27–Jan 2",
+      "id": "2026-12-29",
+      "label": "Dec 29–Jan 4",
       "groups": [
         {
           "title": "For every class",
           "icon": "🎓",
           "items": [
-            "Chayus Meter teacher page: you can now choose whether boys see their Chayus level. Untick it and they see only the microphone and whether they are heard."
+            "Chayus Meter teacher page: you can now choose whether boys see their Chayus level. Untick it and they see only the microphone and whether they are heard.",
+            "Homework: after you press Mark done, the assignment shows one clear Done, with no extra Mark done on its parts. The pages he really sent still show."
           ]
         }
       ]
@@ -32,6 +33,7 @@
             "Shorashim: no more word check before a boy starts. He goes straight into the class's words, review first. He can still check what he knows if he wants to. Starting levels are gone from your page.",
             "Shorashim: a boy who has it open on two computers or in two tabs keeps the stars from both.",
             "Shorashim is simpler: you choose the class's words (regular path, a perek or your list). Boys review first, then learn new words. New: Dictionary, cards to print. Weekly booklet: SOLS Shoroshim.",
+            "Homework: on the Assignments page, choose This week, Last week or your own days. It says which date counts (open, given or due), and opening a boy or an assignment and going Back keeps your choice.",
             "Principals: reports count Class Pointer only for the teacher who opened it, show how often boys joined, and say “Not known” when something could not be read.",
             "Chazara: on the class report, Choose pesukim your class learned. Every boy's list fills in by itself. Pressing Next saves his place, and you see each session's date and pesukim.",
             "Chazara: boys now get 3 points for every full minute they review aloud (5 minutes = 15 points), up to 20 minutes a day. Points already earned stay as they were.",
@@ -76,6 +78,7 @@
             "A Chossid is a Lamdan: a draft you have not sent now updates by itself when you save new ratings. Marks and comments you changed yourself stay.",
             "A Chossid is a Lamdan: Upload CSV fills in the week's marks and comments. Download blank CSV gives you the file with your boys already in it.",
             "Sync to Nigri: a send that did not go through is now listed on the page, with a short reason and how many boys were not saved. Boys' names are not kept there.",
+            "Quiz Center: “Send marks to Nigri” no longer stays missing when your sign-in is slow to load. Before, you had to refresh the page.",
             "Weekly Marks to Nigri: the mark's name now uses the parsha, like Posuk Practice Vayechi, and the description has the Hebrew dates. You can still type your own name.",
             "Sync to Nigri attendance: the class list is now the same one your other marks use, so a new boy shows up. A boy whose Nigri number is not confirmed yet is marked and not sent.",
             "Games: a teacher can start a game, join the boys' games, or play the computer.",
