@@ -226,6 +226,9 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     await expect(op.locator('#table-teaching tbody tr', { has: op.locator(`.rowbtn[data-arg='"${CLASS}"']`) }).locator('.clip').last()).toHaveAttribute('title', 'Spec Rabbi One (2), Not recorded (1)');
     await octx.close();
     expect(errors, 'page errors').toEqual([]);
+  } catch (e) {
+    await shot(pp, 'FAILED-before-cleanup.png').catch(() => {});   // the cleanup below takes the classes away, so a later picture shows the page loading again
+    throw e;
   } finally {
     if (undo) await patch(undo);
     await pctx.close();
