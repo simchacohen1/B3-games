@@ -125,7 +125,7 @@ test('Assignments: a quick class switch during a slow sign-in never asks for, sa
     await expect(t.locator('#cls')).toHaveValue(C1);
     await expect(tile(A1, SHARED)).toBeVisible({ timeout: 30000 });
     await t.waitForTimeout(3000);                       // any late answer for class 2 has arrived by now
-    await expect(t.locator('#app')).not.toContainText('Beis class two');
+    await expect(t.locator('[data-assignment-id="' + B2 + '"]')).toHaveCount(0);   // nothing of class 2's homework
     await expect(tile(A1, ONLY1)).toBeVisible();
     await shot(t, '02-after-a-b-a-class-one-only');
 
@@ -141,7 +141,7 @@ test('Assignments: a quick class switch during a slow sign-in never asks for, sa
     await expect(t.locator('#cls')).toHaveValue(C2);
     await expect(tile(B2, SHARED)).toBeVisible({ timeout: 30000 });
     await t.waitForTimeout(3000);
-    await expect(t.locator('#app')).not.toContainText('Alef class one');
+    await expect(t.locator('[data-assignment-id="' + A1 + '"]')).toHaveCount(0);   // class 1's homework is gone (the "Marked ... done" notice may still name it: that is the teacher's own action)
     await shot(t, '03-saved-on-one-showing-two');
     // The server saved it on class 1 only.
     await expect.poll(() => statusOf(C1, A1, SHARED), { timeout: 30000 }).toBe('approved');
