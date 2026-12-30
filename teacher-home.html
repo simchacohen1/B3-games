@@ -261,7 +261,7 @@ function lastWeekStart(iso){const p=iso.split('-').map(Number),t=new Date(Date.U
 let weeklyToken=0;
 async function weeklyMarksReminder(user,ids,snaps){
  const token=++weeklyToken,box=q('weeklyMarksNote');box.classList.add('hidden');box.textContent='';
- if(previewActive)return;
+ if(!isOwnerUser(user))return; // owner only (also not in a read-only preview): it opens Sync to Nigri, and regular teachers send marks from the Quiz Center
  const today=nyToday(),week=lastWeekStart(today.date);
  const stagingOff=!!(window.B3_STAGING_FEATURES&&window.B3_STAGING_FEATURES.nigriSync===false);
  const cls=ids.filter((id,i)=>(stagingOff||id==='et'||id==='wt')&&snaps[i]&&snaps[i].exists()&&(snaps[i].val()||{}).active!==false);
