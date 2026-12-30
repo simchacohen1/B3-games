@@ -60,6 +60,8 @@ async function levelsHidden(page: Page) {
   await expect(page.locator('html')).toHaveClass(/chayus-levels-off/, { timeout: 45000 });
   for (const id of [...LEVEL, '.chayus-level-bar', '#chayusCelebrate']) await expect(page.locator(id)).toBeHidden();
   for (const el of await page.locator('.chayus-level-copy').all()) await expect(el).toBeHidden();
+  // No level, level countdown or point count anywhere in what he can read.
+  expect(await page.locator('.chayus-panel').innerText()).not.toMatch(/Level \d|points today|to go until/i);
   // The microphone, its status and the privacy notice stay.
   for (const id of ['#chayusStatus', '#chayusControls button', '.chayus-privacy', '#chayusCircle']) await expect(page.locator(id).first()).toBeVisible();
 }
