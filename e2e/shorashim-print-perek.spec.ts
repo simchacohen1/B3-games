@@ -17,7 +17,7 @@ async function openAsTeacher(page: Page, context: any) {
   await page.goto(BASE + '/shorashim/revamp/index.html?class=tc&open=cards', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#v-print')).toBeVisible({ timeout: 20_000 });
 }
-for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 1093, height: 614 }]) {
+for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 1093, height: 614 }, { width: 1093, height: 498 }]) {   // 498: a small laptop with the class bar of the real page on top
   test(`a teacher prints only the new words of chosen pesukim, ${size.width}x${size.height}`, async ({ context, page }) => {
     test.setTimeout(60_000); page.setDefaultTimeout(10_000); const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)));
     await page.setViewportSize(size); await openAsTeacher(page, context);
@@ -25,7 +25,7 @@ for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, 
     const count = page.locator('#prCount'), memory = () => page.evaluate(() => JSON.stringify((window as any).__mem)), before = await memory();
     await expect(page.locator('#prPerek')).toBeHidden();
     await page.locator('#prWhat').selectOption('p24'); await expect(page.locator('#prPesukim')).toContainText('all 67'); await expect(page.locator('#prSkip')).toContainText('none');
-    await page.locator('#prAll').click(); await expect(count).toHaveText('170 cards, 22 sheets of paper'); await expect(page.locator('#prSumText')).toHaveText('170 existing vocabulary cards'); await look('0-full-list');
+    await page.locator('#prAll').click(); await expect(count).toHaveText('170 cards, 22 sheets of paper'); await expect(page.locator('#prSumText')).toHaveText('170 existing vocabulary cards'); expect(await page.locator('#prList').evaluate(l => l.clientHeight), 'room for the words, long list').toBeGreaterThan(55); await look('0-full-list');
     // pesukim 1 to 20
     await page.locator('#prPesukim').click(); await expect(page.locator('#prChips .prchip')).toHaveCount(67); await page.locator('#prA').selectOption('1'); await page.locator('#prB').selectOption('20'); await page.locator('#prAB').click();
     await expect(page.locator('#prChips .prchip.on')).toHaveCount(20); await expect(count).toHaveText('100 cards, 13 sheets of paper'); await expect(page.locator('#prPesukim')).toContainText('א׳–כ׳'); await look('1-pesukim');
@@ -35,7 +35,7 @@ for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, 
     // the two ways: other words of the same root left out (9), or only the same cards (11)
     await page.locator('#prRootsOn').uncheck(); await expect(count).toHaveText('11 cards, 2 sheets of paper'); await expect(page.locator('#prSumText')).toHaveText('11 existing vocabulary cards, 89 left out (only the same cards; roots not compared)'); await look('2b-same-cards-only'); await page.locator('#prRootsOn').check(); await expect(count).toHaveText('9 cards, 2 sheets of paper');
     await page.locator('#prDone').click(); await expect(page.locator('#prSumText')).toHaveText('9 existing vocabulary cards, 91 left out'); await expect(page.locator('#prList .prword.on')).toHaveCount(9);
-    await expect(page.locator('#prList .prword').first().locator('.prroot')).toHaveText('Root מ־ש־ל'); expect(await page.locator('#prList').evaluate(l => l.clientHeight), 'room for at least three words').toBeGreaterThan(120); await expect(page.locator('#prList .prword').nth(3).locator('.prroot')).toHaveText('No root listed'); await look('3-selected');
+    await expect(page.locator('#prList .prword').first().locator('.prroot')).toHaveText('Root מ־ש־ל'); expect(await page.locator('#prList').evaluate(l => l.clientHeight), 'room for the words').toBeGreaterThan(size.height > 600 ? 120 : 90); await expect(page.locator('#prList .prword').nth(3).locator('.prroot')).toHaveText('No root listed'); await look('3-selected');
     await page.locator('#prList').evaluate(l => { l.scrollTop = l.scrollHeight; }); await look('3b-selected-end'); await page.locator('#prList').evaluate(l => { l.scrollTop = 0; });
     // the pages: front in order, each English behind its own Hebrew
     const page1 = await page.locator('#prSheets .psheet').evaluateAll(l => l.map(s => [...s.querySelectorAll('.pc')].map(c => (c as HTMLElement).dataset.id || '')));

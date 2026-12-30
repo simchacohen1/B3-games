@@ -750,6 +750,8 @@ a.weeklink{text-decoration:none;margin-left:auto}
 }
 @container stage (max-height:460px){.home.simple .start{gap:8px;padding-top:10px;padding-bottom:10px}.tl{padding:2px 10px}.tl b{font-size:20px}.quick .act{min-height:34px;padding:4px 10px;font-size:14px}}
 @container stage (max-height:300px){.home.simple .start{gap:5px;padding-top:6px;padding-bottom:6px}.tl{display:flex;gap:6px;align-items:center}}
+/* print cards with little height (a small laptop, and the teacher's class bar on top): smaller tools, so the words keep their room */
+@container stage (max-height:560px){.printpick{gap:6px}.printpick>select,.printpick>input{font-size:16px;padding:4px 10px}.prperek .btn{font-size:13px;padding:3px 8px;min-height:0}.prsum{gap:3px 6px}.prsum .btn,.printpick>.prbtns .btn{font-size:12.5px;padding:2px 8px;min-height:0}.printpick.perek>.prrange,.printpick.short>.prbtns,.printpick.viewing>.prperek,.printpick.picking>.prsum{display:none}.printpick>.prpanel{gap:5px}.prpanel h3{font-size:14px}.prpanel .prrange,.prpanel .prroots{font-size:14px}.prpanel select{padding:2px 6px}.prpanel .btn{font-size:12.5px;padding:2px 8px;min-height:0}}
 @media (max-width:600px){.quick .act{font-size:14px;padding:6px 10px}.tl small{font-size:12px}.printcols{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.dictrow{grid-template-columns:36px minmax(0,1fr) minmax(0,1fr) auto}.dictrow .place{display:none}}
 /* the teacher's page: where the weekly booklet is now, and the two tools to show or print */
 .tlinks{display:flex;flex-wrap:wrap;gap:6px}.tlinks a{text-decoration:none;font-size:14px;padding:7px 12px}

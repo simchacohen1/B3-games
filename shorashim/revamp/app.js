@@ -500,11 +500,11 @@
   const pkOn = s => !!(s.pesukim || s.skip.size);
   function pkChanged() { const k = perekPick(); k.s.view = ''; $('prFind').value = ''; st.prMax = PRINT_LIST; st.printPick = new Set(k.r.cards.map(c => c.id)); choicesChanged(); }   // exactly the cards that fit are chosen; he can still tap any word on or off
   function renderPerekPick(k) {
-    $('prPerek').classList.toggle('hidden', !k); $('prPick').classList.toggle('picking', !!(k && k.s.open)); $('prPanel').classList.toggle('hidden', !(k && k.s.open)); if (!k) return;
+    $('prPerek').classList.toggle('hidden', !k); $('prPick').classList.toggle('picking', !!(k && k.s.open)); $('prPick').classList.toggle('perek', !!(k && k.index)); $('prPick').classList.toggle('viewing', !!(k && k.s.view)); $('prPanel').classList.toggle('hidden', !(k && k.s.open)); if (!k) return;
     const s = k.s, total = k.index ? k.index.pesukim : 0, some = s.pesukim ? [...s.pesukim] : [];
     $('prPesukim').disabled = !k.index; $('prPesukim').innerHTML = '<b>Pesukim:</b> ' + (!k.index ? 'all' : !s.pesukim ? 'all ' + total : some.length ? '<bdi>' + WB.heList(some) + '</bdi> (' + some.length + ')' : 'none');
     $('prPesukim').title = k.index ? '' : 'Choosing pesukim is ready for Perek ' + Object.keys((pesukimData || { perakim: {} }).perakim).map(WB.heNum).join(', ') + ' only.';
-    $('prSkip').disabled = s.n < 2; $('prSkip').innerHTML = '<b>Skip words from:</b> ' + (s.skip.size ? 'Perek <bdi>' + WB.heList([...s.skip]) + '</bdi>' : 'none');
+    $('prSkip').disabled = s.n < 2; $('prSkip').innerHTML = '<b>Skip words from:</b> ' + (s.skip.size ? '<bdi>' + WB.heList([...s.skip]) + '</bdi>' : 'none');
     [['prPesukim', 'pesukim'], ['prSkip', 'skip']].forEach(([id, o]) => { $(id).setAttribute('aria-expanded', String(s.open === o)); $(id).classList.toggle('on', s.open === o); });
     $('prSum').classList.toggle('hidden', !pkOn(s) && !k.index); const roots = k.index && !s.cardsOnly, also = k.r.left.filter(x => x.same.length).length; $('prSumText').textContent = num(k.r.cards.length) + ' existing vocabulary ' + (k.r.cards.length === 1 ? 'card' : 'cards') + (s.skip.size ? ', ' + num(k.r.left.length) + ' left out' : '') + (s.skip.size && !roots ? ' (only the same cards; roots not compared)' : '');
     $('prSame').classList.toggle('hidden', !also); $('prSame').textContent = s.view === 'same' ? 'Back to the cards' : num(also) + ' from old roots'; $('prSame').setAttribute('aria-pressed', String(s.view === 'same'));
