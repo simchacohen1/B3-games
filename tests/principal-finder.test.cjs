@@ -127,3 +127,10 @@ test('Posuk Practice: only a principal\'s view is kept between classes, and neve
   assert.match(html, /Posuk Practice is not turned on for /);
   assert.match(html, /who-did-it\.js\?v=20261229-finder1/);
 });
+
+test('report shortcuts: only tools Class Reports has, and each link names one class', () => {
+  const F = require('../principal-dashboard/finder-core.js'), ids = [...require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-reports', 'core.js'), 'utf8').matchAll(/\{ id: '([a-z]+)', title/g)].map(m => m[1]);
+  assert.deepEqual(F.QUICK.map(q => q.id), ['posuk', 'chazara', 'shorashim', 'homework']);
+  F.QUICK.forEach(q => { assert.ok(ids.includes(q.id), q.id); assert.match(F.reportHref('k1', q.id, ''), new RegExp('\\?class=k1&tool=' + q.id + '&boy=all$')); });
+  assert.equal(F.quick('all'), null); assert.equal(F.quick(null), null);
+});

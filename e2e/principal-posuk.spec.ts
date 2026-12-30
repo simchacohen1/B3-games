@@ -34,7 +34,7 @@ test('the tab, the period and the pesukim stay in the next class; the boy does n
 test('a link to a boy opens him, and the next class starts without him', async ({ context }) => {
   const page = await open(context, 'class=k0&student=s0_1');
   await expect(page.locator('#gradeTabBtn')).toHaveClass(/active/, { timeout: 9000 });   // his recordings, nobody else's
-  await expect(page.locator('#mainContent')).toContainText('Berel Pretend', { timeout: 9000 }); await expect(page.locator('#mainContent')).toContainText('Perek 45 · Posuk 1'); await expect(page.locator('#mainContent')).not.toContainText('Avi Example · ');
+  await expect(page.locator('#mainContent')).toContainText('Berel Pretend', { timeout: 9000 }); await expect(page.locator('#gradeBoyName')).toHaveText('Berel Pretend · B3 ET'); await expect(page.locator('#mainContent')).toContainText('Perek 45 · Posuk 1'); await expect(page.locator('#mainContent')).not.toContainText('Avi Example · ');
   await page.waitForTimeout(400); await shot(page, 'p3-boy');
   await pick(page, 'k1'); expect(page.url()).not.toContain('student='); await expect(page.locator('#crTbody tr').first()).toBeVisible({ timeout: 9000 });
 });
@@ -61,7 +61,7 @@ test('a teacher is not changed: opens on Marking when recordings wait', async ({
 // Reset Progress and Remove Student: a principal has exactly what he has today, apart from the report, with the same question first.
 const boyPage = async (page: Page, name: string) => {
   await page.locator('#overviewTabBtn').click(); await page.locator('#crTbody tr', { hasText: name }).first().click();
-  await page.locator('#crViewProgress').click(); await expect(page.locator('#mainContent .student-head h2')).toHaveText(name, { timeout: 9000 });
+  await page.locator('#crViewProgress').click(); await expect(page.locator('#mainContent .student-head h2')).toContainText(name, { timeout: 9000 });
 };
 const writes = (page: Page) => page.evaluate(() => (window as any).__writes.filter((w: string) => /attempts|students|allowedStudents/i.test(w)).sort());
 const press = async (page: Page, button: string, yes: boolean) => {
@@ -77,8 +77,9 @@ test('reset and remove are apart from the report, still ask first, and do exactl
       if (type === 'principal') {
         await expect(page.locator('.student-head #resetStudentBtn, .student-head #removeStudentBtn')).toHaveCount(0); await expect(page.locator('#removeStudentBtn')).toBeHidden();
         await box.locator('summary').click(); await expect(box.locator('#resetStudentBtn')).toBeVisible(); await expect(box.locator('#removeStudentBtn')).toBeVisible();
-        const [report, admin] = [await page.locator(name === 'Avi Example' ? '#studentGridWrap' : '#mainContent .empty-msg').boundingBox(), await box.boundingBox()];
-        expect(admin!.y - (report!.y + report!.height), 'space between the report and the admin box').toBeGreaterThanOrEqual(20);
+        if (name === 'Avi Example') await expect(page.locator('#studentGridWrap .tile-num').first()).toBeVisible({ timeout: 9000 });
+        const gap = await page.evaluate(sel => document.querySelector('details.admin-more')!.getBoundingClientRect().top - document.querySelector(sel)!.getBoundingClientRect().bottom, name === 'Avi Example' ? '#studentGridWrap' : '#mainContent .empty-msg');
+        expect(gap, 'space between the report and the admin box').toBeGreaterThanOrEqual(20);
         for (const [width, height] of [[1366, 768], [1280, 720], [1024, 768]]) { await page.setViewportSize({ width, height }); await box.scrollIntoViewIfNeeded(); expect(await findOverlaps(page), `${name} ${width}`).toEqual([]); }
         await page.setViewportSize({ width: 1366, height: 768 }); await box.scrollIntoViewIfNeeded(); await shot(page, name === 'Avi Example' ? 'p5-admin-apart' : 'p6-admin-apart-no-recordings');
       } else if (await box.count()) await box.locator('summary').click();
@@ -90,6 +91,30 @@ test('reset and remove are apart from the report, still ask first, and do exactl
   expect(did.principal).toEqual(did.teacher);
   expect(did.principal[0][0]).toContain('confirm: Reset all progress for Avi Example?'); expect(did.principal[1][0]).toContain('confirm: Remove Avi Example completely?');
   expect(did.principal.at(-1)).toHaveLength(3);
+});
+
+test('the heading says Principal, with the grade and the class; a teacher sees his own page', async ({ browser }) => {
+  const mine = await browser.newContext(), page = await open(mine, 'class=k0');
+  await expect(page.locator('.pp-top h1')).toHaveText('Posuk Practice — Principal'); await expect(page.locator('#ppWhere')).toHaveText('Grade 3 · B3 ET');
+  await pick(page, 'k3'); await expect(page.locator('#ppWhere')).toHaveText('Grade 4 · B4 ET 2', { timeout: 9000 });
+  await pick(page, 'k6'); await expect(page.locator('#posukNotHere')).toBeVisible({ timeout: 9000 }); await expect(page.locator('#ppWhere')).toHaveText('Grade 5 · B5 WT'); await mine.close();
+  const his = await browser.newContext(), tp = await open(his, 'class=k0', 'teacher');
+  await expect(tp.locator('.pp-top h1')).toHaveText('Posuk Practice — Teacher'); await expect(tp.locator('#ppWhere')).toBeHidden(); await expect(tp.locator('#ppWhere')).toHaveText('');
+  await boyPage(tp, 'Avi Example'); await expect(tp.locator('.student-head h2')).toHaveText('Avi Example'); await expect(tp.locator('.pp-boy-scroll')).toHaveCount(0);   // his page is built as before await his.close();
+});
+
+test('his name and class stay in sight while his long report scrolls', async ({ context }) => {
+  const page = await open(context, 'class=k0'); await boyPage(page, 'Avi Example'); const head = page.locator('.student-head');
+  for (const [width, height] of [[1366, 768], [1280, 720], [1024, 768]]) {
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(200);
+    const scrolled = await page.locator('.pp-boy-scroll').evaluate(e => { e.scrollTop = e.scrollHeight; return e.scrollTop; }); expect(scrolled, 'long enough to scroll').toBeGreaterThan(50); await page.waitForTimeout(100);
+    const [box, top] = [await page.locator('#mainContent').boundingBox(), await head.boundingBox()];
+    expect(top!.y - box!.y, `${width}: his name is at the top`).toBeGreaterThanOrEqual(0); expect(top!.y - box!.y).toBeLessThanOrEqual(20);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight), 'the page does not scroll').toBeLessThanOrEqual(1); await expect(head).toContainText('Avi Example'); await expect(head).toContainText('Grade 3 · B3 ET');
+    expect(await head.locator('h2').evaluate(e => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + 5, r.top + 8)); }), 'nothing is drawn over his name').toBe(true);
+    expect(await findOverlaps(page), String(width)).toEqual([]);
+    if (width !== 1280) await shot(page, `p7-name-stays-${width}`);
+  }
 });
 
 test('nothing overlaps at every window size', async ({ context }) => {
