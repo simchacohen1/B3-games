@@ -234,7 +234,7 @@ test('Show trop: off is the plain board, every color, zoom and full screen, two 
   await A.locator('#myBoard .boards-bar').getByRole('button', { name: /Save/ }).click();
   const status = A.locator('dialog.ftt-saved-dialog .ftt-saved-status'); await expect(status).toContainText('Saved as', { timeout: 60000 });
   const name = (/Saved as "([^"]+)"/.exec(await status.innerText()) || [])[1]; expect(name).toBeTruthy(); await expect(A.locator('dialog.ftt-saved-dialog')).toHaveCount(0, { timeout: 15000 });
-  await A.evaluate(() => (window as any).ClassPointerBoards.newSlides()); await expect.poll(async () => !!(await state(A))?.act, { timeout: 15000 }).toBe(false);
+  await t.getByRole('button', { name: /Blank boards/ }).click(); await expect.poll(async () => !!(await state(A))?.act, { timeout: 45000 }).toBe(false);
   await A.locator('#myBoard .boards-bar').getByRole('button', { name: /My files/ }).click();
   const row = A.locator('dialog.ftt-saved-dialog .ftt-saved-row').filter({ hasText: name + 'Saved ' }); await expect(row).toHaveCount(1, { timeout: 45000 });
   await row.getByRole('button', { name: 'Open', exact: true }).click();
