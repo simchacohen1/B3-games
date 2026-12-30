@@ -6,7 +6,7 @@ import { loadCredentials } from './staging-common';
 import { classAccess, signInFreshBoy, stagingDb } from './fresh-boys';
 import { createRequire } from 'node:module';
 
-// TEST-ONLY (PR 1626 investigation): WHY does a boy on a good line reconnect? Same page, boys and simulated lines as student-screens-reliability.spec.ts.
+// TEST-ONLY (PR 1626 investigation): how long after a dead line does a boy come back, and what was his page doing when the line returned? Same page, boys and simulated lines as student-screens-reliability.spec.ts.
 // Student Screens, measured (owner, 27 Dec 2026: "Reconnecting" often, and old pictures that stay). It MEASURES and reports; it fails only when
 // a tile shows an old picture as if it were live, or a boy does not come back by himself. Fictional boys, own temporary class, staging only.
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="student-screens-reliability.spec.ts" -f students=11
@@ -103,7 +103,7 @@ function watchScript() {
 type Row = { t: number; s: Record<string, [number, string, string, number, number]> };
 const pct = (v: number[], p: number) => (v.length ? Math.round(v.slice().sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * p))] / 100) / 10 : null);
 
-test('why does a boy on a good line reconnect', async ({ browser }) => {
+test('how long after a dead line does a boy come back', async ({ browser }) => {
   const N = boys.length, report: any = { boys: N, problems: [] };
   const say = (k: string, v: any) => { report[k] = v; console.log('RELY ' + k + ' ' + JSON.stringify(v)); fs.writeFileSync(path.join(SHOTS, `reliability-${N}-boys.json`), JSON.stringify(report, null, 1)); };
   const bad = (x: string) => { report.problems.push(x); console.log('RELY PROBLEM ' + x); };
@@ -147,23 +147,30 @@ test('why does a boy on a good line reconnect', async ({ browser }) => {
     await t.waitForTimeout(5000); await t.getByRole('button', { name: /^Student Screens/ }).click();
     await expect.poll(() => t.locator('.board-tile .lm-root').count(), { timeout: 60000 }).toBeGreaterThanOrEqual(N); await t.waitForTimeout(5000);
 
-    // 1. Nothing is broken on purpose for the good lines: four boys load Home on slow and flaky lines beside them, three times.
-    for (const [i, , v] of lines) await set(i, v);
-    for (let round = 1; round <= 3; round++) {
-      const from = Date.now(), p0 = passes; await Promise.all(lines.map(([i]) => pages[i].goto(SITE + '/', { waitUntil: 'domcontentloaded' }))); await t.waitForTimeout(Math.max(0, 100000 - (Date.now() - from)));
-      await measure('round ' + round + ' good lines', from, good); const slow = await measure('round ' + round + ' slow lines', from, lines.map(l => l[0])); say('round ' + round + ' passes', passes - p0);
-      for (const x of slow) if (x.unlabelledOldSec > 5) bad(`round ${round}, boy ${x.boy}: an old picture without a word for ${x.unlabelledOldSec} s`);
-      await t.screenshot({ path: path.join(SHOTS, `why-round-${round}.png`) });
+    // Every boy's line goes dead for 60 to 89 s, four times. The lengths are fixed (the same on every version tested) and differ from boy to boy,
+    // so the line comes back at every point of the page's own retry cycle, not always at the same one.
+    // What his page was doing at that moment is written down: waiting to try again, or already trying.
+    await Promise.all(pages.map(p => p.evaluate(() => { const w = window as any; w.__conn = []; let last = ''; setInterval(() => { const x = w.ClassPointerConn?.state?.(); if (!x) return; const k = JSON.stringify([x.failures, x.retryWaiting, x.delayMs, x.open, x.admitted]); if (k !== last) { last = k; w.__conn.push([Date.now(), ...JSON.parse(k)]); } }, 50); })));
+    const all: any[] = [];
+    for (let round = 1; round <= 4; round++) {
+      const start = Date.now(), secs = boys.map((_, i) => 60 + ((i * 8 + round * 11) % 30));
+      await Promise.all(boys.map((_, i) => set(i, { deadUntil: start + secs[i] * 1000 })));
+      await t.waitForTimeout(Math.max(0, start + 150000 - Date.now()));
+      const list = await rows(start, Date.now());
+      for (let i = 0; i < N; i++) {
+        const back = start + secs[i] * 1000, log = await pages[i].evaluate(f => (window as any).__conn.filter((x: any) => x[0] >= f - 200000), start) as any[];
+        const at = log.filter(x => x[0] <= back).pop(), next = log.find(x => x[0] > back && !x[2]);
+        const fresh = list.find(r => { const x = r.s[name(i)]; return x && r.t >= back && x[0] >= 0 && r.t - x[0] >= back; });
+        const clean = list.find(r => { const x = r.s[name(i)]; return x && r.t >= back && x[0] >= 0 && r.t - x[0] >= back && !/Reconnecting|behind/.test(x[1]); });
+        let unsaid = 0; for (const r of list) { const x = r.s[name(i)]; if (x && x[0] > 6000 && !x[1]) unsaid++; }
+        const row = { round, boy: i, dead: secs[i], fresh: fresh ? Math.round((fresh.t - back) / 100) / 10 : null, clean: clean ? Math.round((clean.t - back) / 100) / 10 : null, waiting: !!at?.[2], failures: at?.[1] ?? null, delay: Math.round((at?.[3] ?? 0) / 1000), tryAfter: at?.[2] && next ? Math.round((next[0] - back) / 100) / 10 : 0, unsaid: unsaid / 4 };
+        all.push(row); console.log('BACK ' + [row.round, row.boy, row.dead, row.fresh, row.clean, row.waiting ? 'waiting' : 'trying', row.failures, row.delay, row.tryAfter, row.unsaid].join(' '));
+        if (row.fresh === null) bad(`round ${round}, boy ${i}: not back 60 s after his line returned`);
+        if (row.unsaid > 5) bad(`round ${round}, boy ${i}: an old picture without a word for ${row.unsaid} s`);
+      }
+      await t.screenshot({ path: path.join(SHOTS, `recovery-round-${round}.png`) });
     }
-    for (const [i] of lines) await set(i, {}); await t.waitForTimeout(10000);
-
-    // 2. Only the connection SERVICE goes, for three boys whose line to the teacher is perfect. The other good lines are the comparison.
-    const cut = good.slice(-3), kept = good.slice(0, -3), from = Date.now();
-    say('sockets cut', await Promise.all(cut.map(i => pages[i].evaluate(() => { const open = (window as any).__sockets.filter((s: WebSocket) => s.readyState === 1); open.forEach((s: WebSocket) => s.close()); return open.length; }))));
-    await t.waitForTimeout(1500); await t.screenshot({ path: path.join(SHOTS, 'why-service-cut.png') }); await t.waitForTimeout(28500);
-    const hit = await measure('service cut, those boys', from, cut); await measure('service cut, the others', from, kept);
-    for (const x of hit) if (x.unlabelledOldSec > 0) bad(`service cut, boy ${x.boy}: an old picture without a word`);
-    const back = await rows(Date.now() - 3000, Date.now()); for (const i of cut) if (!back.some(r => { const x = r.s[name(i)]; return x && x[0] >= 0 && x[0] < 5000 && !/Reconnecting/.test(x[1]); })) bad(`service cut, boy ${i}: not back after 30 s`);
+    say('recovery', all); if (all.length !== N * 4) bad('not every recovery was measured');
   } finally {
     if (!t.isClosed()) await call({ action: 'delete', id: activityId }).catch(() => undefined);
   }
