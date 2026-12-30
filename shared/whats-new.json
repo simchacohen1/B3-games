@@ -13,6 +13,7 @@
             "Posuk Practice: your recorded example now has a bar to go back or skip ahead, and a speed: 0.5×, 0.75×, 1×, 1.25× or 1.5×.",
             "Homework: after you press Mark done, the assignment shows one clear Done, with no extra Mark done on its parts. The pages he really sent still show.",
             "Hebrew tiles: the words of Bereishis פרק כ״ג and כ״ד א׳–ג׳ now have their English, names too, and Find the Shoresh has nouns too. Change or remove any word in Check words.",
+            "Hebrew tiles: under Style you can turn on Show trop for the words of a pasuk, and give the trop its own color. It stays off until you turn it on.",
             "Principals: your home page now opens on Find a class and Find a student, and his reports are one click away. Changing the class keeps your tool and dates.",
             "Principals: in Posuk Practice you can go from class to class with the class button. The tab, the dates and the pesukim you chose stay."
           ]
@@ -88,7 +89,8 @@
             "Weekly Marks to Nigri: the mark's name now uses the parsha, like Posuk Practice Vayechi, and the description has the Hebrew dates. You can still type your own name.",
             "Sync to Nigri attendance: the class list is now the same one your other marks use, so a new boy shows up. A boy whose Nigri number is not confirmed yet is marked and not sent.",
             "Games: a teacher can start a game, join the boys' games, or play the computer.",
-            "▶ Play on a tool's teacher page opens it for you: Shorashim, sample Homework, the Quiz Center, the Game Show buzzer and more."
+            "▶ Play on a tool's teacher page opens it for you: Shorashim, sample Homework, the Quiz Center, the Game Show buzzer and more.",
+            "Student Screens: a boy's page no longer moves when you look. One small line, “Your teacher or principal may view your SOLS Tools screen”, is always at the bottom."
           ]
         },
         {
