@@ -156,8 +156,15 @@
     try{window.ClassPointerBoards?.looked?.()}catch{}
     if(key!==rosterKey){rosterKey=key;document.dispatchEvent(new CustomEvent('classpointer:roster'))}
   }
+  // Two tabs can both think they run the lesson for a moment (one just woke up). This tab keeps to the one it hears from: the other one's
+  // empty list, or its end, must not take the boys away (30 Dec 2026).
+  const OWNER_QUIET_MS=7000;
+  let ownerAt=0;
+  const otherOwner=m=>!!owner&&m.from!==owner&&Date.now()-ownerAt<OWNER_QUIET_MS;
   function onCompanion(m){
-    if(m.t==='roster'){heard();applyRoster(m.list);window.ClassPointerWatchers?.showTag(m.watched===true);return}
+    if(m.t==='roster'){
+      if(otherOwner(m)&&(proxies.size||!(Array.isArray(m.list)&&m.list.length)))return;
+      owner=m.from;ownerAt=Date.now();heard();applyRoster(m.list);window.ClassPointerWatchers?.showTag(m.watched===true);return}
     if(m.t==='from'){
       const p=proxies.get(m.id);if(!p||!m.msg||typeof m.msg!=='object'||!RELAY_UP(m.msg.type))return;
       if(m.msg.type==='poll-vote')window.ClassPointerPoll?.fromStudent(p,m.msg);
@@ -165,7 +172,7 @@
       else window.ClassPointerBoards?.fromStudent(p,m.msg);
       return;
     }
-    if(m.t==='owner-gone')ownerGone();
+    if(m.t==='owner-gone'&&!otherOwner(m)){owner='';ownerGone()}
   }
   // The teaching tab closed or was refreshed. This tab keeps asking (every heartbeat): as soon as a lesson for this class is open again in
   // any tab, it answers with the boys' list and the tiles come back by themselves. Nobody has to refresh this tab.
@@ -182,14 +189,26 @@
   function clearTiles(on){if(cleared===on)return;cleared=on;try{window.ClassPointerBoards?.lessonGone?.(on)}catch{}}
   let lost=false,closed=false,heardAt=0;   // closed: the teaching tab said it was closing, and no lesson was heard since
   function heard(){
-    heardAt=Date.now();goneAt=0;clearTiles(false);if(!lost)return;
+    heardAt=Date.now();goneAt=0;silentSince=0;clearTiles(false);if(!lost)return;
     lost=false;closed=false;const b=B();if(b)b.status('Student Screens window: connected to your lesson again.');
+  }
+  // The lesson tab is silent and never said that it ended: the browser froze or unloaded it in the background, and only going to it would wake
+  // it (30 Dec 2026, live: 0 of 12 until the teacher did). If the lesson record says so too (no sign of life for 3 minutes, or offline for 2:
+  // the boys' pages use the same times), this tab goes on with the lesson by itself. Only while the teacher is looking at it.
+  const RESCUE_EVERY_MS=9000;
+  let silentSince=0,askedAt=0,asking=false;
+  async function rescue(){
+    if(asking||Date.now()-askedAt<RESCUE_EVERY_MS)return;
+    asking=true;askedAt=Date.now();
+    const still=()=>companion&&!leftIt&&lost&&!closed&&silentSince>0&&!document.hidden;
+    try{if(await window.ClassPointerDashboard?.abandonedLesson?.()===true&&still())await window.ClassPointerTeachHere?.goOn?.(still)}catch{}finally{asking=false}
   }
   function beat(){
     if(!companion||leftIt)return;
-    if(!lost&&heardAt&&Date.now()-heardAt>GONE_MS&&!document.hidden){lost=true;applyRoster([]);clearTiles(true);const b=B();if(b)b.status('Your lesson tab is not answering. Reconnecting by itself…')}
+    if(!lost&&heardAt&&Date.now()-heardAt>GONE_MS&&!document.hidden){lost=true;silentSince=Date.now();applyRoster([]);clearTiles(true);const b=B();if(b)b.status('Your lesson tab is not answering. Reconnecting by itself…')}
     if(goneAt&&Date.now()-goneAt>CLEAR_MS)clearTiles(true);
     post({t:'hb'});
+    if(lost&&!closed&&silentSince&&!document.hidden)void rescue();
   }
   // Back on this tab (it was hidden, asleep, or the browser kept it aside): ask for the list now. A browser slows a hidden tab's timers to
   // once a minute, so its list can be a minute old.
