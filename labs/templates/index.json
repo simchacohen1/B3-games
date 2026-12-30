@@ -1,0 +1,14 @@
+{
+  "note": "Tools a builder teacher may copy in My lab (Create a tool, Start from an existing tool). Only pages that work by themselves: no sign-in, no database, no addresses, no keys, no names of boys. Every entry is reviewed in a PR. When a file changes, add 1 to version. See docs/labs-templates-plan.md.",
+  "templates": [
+    {
+      "id": "page-questions",
+      "version": 1,
+      "name": "Page-by-page questions",
+      "icon": "📄",
+      "about": "One question on each page, typed or multiple choice. Saves each boy's answers and works with Follow me.",
+      "change": "The questions are in the PAGES list near the top of the script.",
+      "files": [{ "name": "index.html", "from": "samples/follow-me-sample.html" }]
+    }
+  ]
+}
