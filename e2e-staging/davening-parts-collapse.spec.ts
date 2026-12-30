@@ -2,14 +2,17 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult, watchPage, type PageWatch } from './staging-common';
+import { freshBoys, signInFreshBoy } from './fresh-boys';
 
 // The teacher's Davening parts list folds away (#1646), so the player and the live meter roster fit together.
-// One temporary fictional class on ET and WT. Run on GitHub.
+// One temporary fictional class on ET and WT. Run on GitHub: students=2 for the folding test, then again with
+// students=10 and students=12 (fresh fictional boys) for the full-class roster test.
 const SITE = String(process.env.FTT_PARTS_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_PARTS_PREVIEW must be a fun-torah-tools-staging address.');
 const SHOTS = process.env.FTT_PARTS_SHOTS || path.join('staging-results', 'parts-shots');
 const CLASS = String(process.env.FTT_PARTS_CLASS || '');
 fs.mkdirSync(SHOTS, { recursive: true });
+const fresh = freshBoys(process.env.FTT_PARTS_BOYS); // set only when the run asks for 5 or more boys
 const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const boy = credentials?.studentAccounts.find(a => a.name === 'Test Student A1');
@@ -40,12 +43,12 @@ test.afterAll(async () => {
   for (const w of watches) expect(w.productionRequests, 'requests to production').toEqual([]);
 });
 
-async function openTeacher(t: Page, kind: string) {
+async function openTeacher(t: Page, kind: string, rows = 2) {
   await t.goto(SITE + page_(kind), { waitUntil: 'domcontentloaded' });
   await expect(t.locator('body')).toHaveClass(/role-teacher/, { timeout: 45000 });
   await t.locator('#syncClass').selectOption(CLASS);
   await expect(t.locator('#syncNote')).toContainText('Sharing with', { timeout: 45000 });
-  await expect(t.locator('#liveGrid .live-row')).toHaveCount(2, { timeout: 45000 });
+  await expect(t.locator('#liveGrid .live-row')).toHaveCount(rows, { timeout: 45000 });
 }
 const audio = (t: Page) => t.evaluate(() => { const p = (window as any).__daveningPage; return { paused: p.audio.paused, src: p.audio.getAttribute('src'), at: p.audio.currentTime, index: p.getIndex() }; });
 async function fitsTogether(t: Page) {
@@ -58,6 +61,7 @@ async function fitsTogether(t: Page) {
 const noSideScroll = async (p: Page) => expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
 test('parts fold away without touching playback or the chosen parts, and the live roster stays under the player', async ({ browser }) => {
+  test.skip(!!fresh, 'Needs students=2.');
   const t = await newPage(browser);
   await signInAdult(t, teacher!, SITE);
   await openTeacher(t, 'et');
@@ -154,4 +158,68 @@ test('parts fold away without touching playback or the chosen parts, and the liv
   await w.locator('#partsToggle').click();
   await noSideScroll(w);
   await shot(w, 'wt-teacher-open-phone', true);
+});
+
+// Every boy's row, the player and the class picker are on the first screen, and no name runs into its status.
+async function rosterFits(t: Page, height: number) {
+  await t.evaluate(() => window.scrollTo(0, 0));
+  const found = await t.evaluate(() => {
+    const box = (e: Element) => e.getBoundingClientRect();
+    const rows = [...document.querySelectorAll('#liveGrid .live-row')];
+    return {
+      below: ['#playBtn', '#partsToggle', '#syncClass'].filter(sel => box(document.querySelector(sel)!).bottom > window.innerHeight)
+        .concat(rows.filter(r => box(r).bottom > window.innerHeight || box(r).top < 0).map(r => r.querySelector('.live-name')!.textContent!)),
+      overlapping: rows.filter(r => {
+        const a = box(r.querySelector('.live-name')!), b = box(r.querySelector('.live-label')!), row = box(r);
+        const crossed = a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+        return crossed || b.right > row.right + 1 || b.bottom > row.bottom + 1;
+      }).map(r => r.querySelector('.live-name')!.textContent!),
+      hiddenInList: document.querySelector('#liveGrid')!.scrollHeight - document.querySelector('#liveGrid')!.clientHeight,
+      columns: new Set(rows.map(r => Math.round(box(r).left))).size
+    };
+  });
+  expect(found.overlapping, 'name runs into status').toEqual([]);
+  if (height) expect(found.below, 'not on the first screen').toEqual([]);
+  if (height) expect(found.hiddenInList, 'rows hidden inside the list').toBeLessThanOrEqual(1);
+  return found.columns;
+}
+
+test('a full class of 10 to 12 boys fits under the player on a laptop screen', async ({ browser }) => {
+  test.skip(!fresh, 'Needs students=10 or students=12.');
+  const boys = fresh!.boys;
+  const t = await newPage(browser);
+  await signInAdult(t, teacher!, SITE);
+  for (const kind of ['et', 'wt']) {
+    await openTeacher(t, kind, boys.length);
+    for (const [width, height] of [[1366, 768], [1024, 768]]) {
+      await t.setViewportSize({ width, height });
+      const columns = await rosterFits(t, height);
+      expect(columns, width + ' wide').toBeGreaterThanOrEqual(3);
+      await noSideScroll(t);
+      await shot(t, `${kind}-${boys.length}boys-${width}x${height}-off`);
+    }
+    await t.setViewportSize({ width: 1366, height: 768 });
+  }
+
+  // Three boys turn their meters on, so longer statuses are on screen beside "off" ones.
+  await openTeacher(t, 'et', boys.length);
+  for (const b of boys.slice(0, 3)) {
+    const s = await newPage(browser, 1100, 760);
+    await signInFreshBoy(s, SITE, fresh!, b);
+    await s.goto(SITE + `/davening_student_app_et/index.html?class=${encodeURIComponent(fresh!.classId)}`, { waitUntil: 'domcontentloaded' });
+    await s.getByRole('button', { name: /Turn on My Chayus Meter/ }).click();
+    await expect(t.locator('#liveGrid .live-row', { hasText: b.name })).not.toContainText('not reaching you', { timeout: 90000 });
+  }
+  await expect(t.locator('#liveGrid .live-row.live-voice, #liveGrid .live-row.live-quiet').first()).toBeVisible({ timeout: 90000 });
+  for (const [width, height] of [[1366, 768], [1024, 768]]) {
+    await t.setViewportSize({ width, height });
+    await rosterFits(t, height);
+    await shot(t, `et-${boys.length}boys-${width}x${height}-three-on`);
+  }
+  // Phone: the list scrolls; nothing overlaps. Screen-sized picture, so fixed buttons show where they really are.
+  await t.setViewportSize({ width: 390, height: 844 });
+  await rosterFits(t, 0);
+  await noSideScroll(t);
+  await t.locator('#liveGrid .live-row').last().scrollIntoViewIfNeeded();
+  await shot(t, `et-${boys.length}boys-phone`);
 });
