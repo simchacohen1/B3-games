@@ -43,14 +43,14 @@ test('choicePicHTML: decorative and without text, so the answer text and its spo
 });
 
 /* the answer renderer of app.js, run on its own with a tiny fake page */
-function appHelpers(pictures, help) {   // help = the question's Hebrew word still shows its picture (a new word)
+function appHelpers(pictures, last) {   // last = a right answer now would master the word
   const start = app.indexOf('  function choicePics(q)'), end = app.indexOf('  /* turning the flashcard');
   const line = app.slice(app.indexOf('  const hebChoice'), app.indexOf('\n', app.indexOf('  const choiceHTML')));
   assert.ok(start > 0 && end > start && line.length > 20, 'helpers found in app.js');
   const body = app.slice(start, end) + '\n' + line;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const say = (text, cls) => `<button type="button" class="say${cls ? ' ' + cls : ''}" data-say="${esc(text)}" aria-label="Hear ${esc(text)}">🔊</button>`;
-  const ctx = { Pics: P, helpPic: () => (help ? 'x' : ''), hebPics: () => null, hebPicHTML: () => '', st: { pictures }, esc, say, out: {} };
+  const ctx = { Pics: P, masters: () => !!last, st: { pictures }, esc, say, out: {} };
   vm.runInNewContext(body + '\nout.choicePics = choicePics; out.enChoice = enChoice; out.markPics = markPics; out.choiceHTML = choiceHTML;', ctx);
   return ctx.out;
 }
@@ -74,7 +74,7 @@ test('app.js: every English answer shows its own picture, the same box on each, 
   assert.equal((out.match(/class="cpic/g) || []).length, 4, 'the same picture box on every answer');
 });
 
-test('app.js: while the picture is on the Hebrew word, the English answers show none (owner 2026-12-23), so he still has to read them', () => {
+test('app.js: the question that would master the word shows no pictures at all (owner 2026-12-28)', () => {
   assert.equal(appHelpers(approved, true).choicePics(q4), null);
 });
 
@@ -87,7 +87,7 @@ test('app.js: one answer without a picture: no picture on any answer, the Englis
   assert.equal(out, q4.choices.map(c => `<div class="cw hasSay"><button type="button" class="choice" data-id="${c.id}">${c.label}</button><button type="button" class="say" data-say="${c.label}" aria-label="Hear ${c.label}">🔊</button></div>`).join(''), 'exactly the answers of before');
 });
 
-test('app.js: only Hebrew-to-English questions get pictures on English answers; Hebrew answers have none unless the word is new', () => {
+test('app.js: only Hebrew-to-English questions get pictures on English answers; Hebrew answers never have one', () => {
   const h = appHelpers(approved);
   for (const type of ['meaning_to_heb', 'odd_one_out', 'match', undefined]) assert.equal(h.choicePics(Object.assign({}, q4, { type })), null, String(type));
   const heb = Object.assign({}, q4, { type: 'meaning_to_heb' }), out = h.choiceHTML(heb, null);
@@ -135,7 +135,7 @@ test('every Hebrew-to-English multiple choice uses the picture answers: word che
   assert.match(sp, /markPics\(\$\('speedChoices'\), pics\)/);
   assert.match(app, /const gameCtx = onDone => \(\{[^}]*choicePics, enChoice, markPics \}\);/);
   const race = games.slice(games.indexOf('function race('), games.indexOf('const WHACK_GRACE'));
-  assert.match(race, /const pics = !he && o\.choicePics \? o\.choicePics\(q\) : null, hp = /);
+  assert.match(race, /const pics = !he && o\.choicePics \? o\.choicePics\(q\) : null;/);
   assert.match(race, /o\.enChoice\(c, pics\)/);
   assert.match(race, /o\.markPics\(box\.querySelector\('\.choices\.rc'\), pics\)/);
 });
@@ -148,7 +148,7 @@ test('the 🔊 only speaks: the page-wide speaker click never answers, and answe
 
 test('nothing about which words are asked or how they are scored changed: the questions are still built by quiz.js the same way', () => {
   assert.match(app, /if \(game === 'mc' \|\| game === 'mc2' \|\| game === 'odd'\) showChoices\(build\(game === 'mc' \? 'heb_to_meaning'/);
-  assert.match(app, /const id = sp\.ids\[sp\.i\], q = Q\.build\(\{ bank: st\.bank, words: st\.words, id, activity: 'heb_to_meaning', rand: Math\.random \}\);/);
+  assert.match(app, /const id = sp\.ids\[sp\.i\], q = Q\.build\(\{ bank: st\.bank, words: st\.words, id, activity: 'heb_to_meaning', rand: Math\.random, hasPic: picFor\(id, 'heb_to_meaning'\) \}\);/);
   assert.match(app, /const ok = id === st\.q\.answer;/);
   assert.match(app, /if \(st\.mode === 'place'\) \{ if \(b\.dataset\.id === id\) b\.classList\.add\('sel'\); return; \}/, 'the word check still shows no right or wrong');
 });
@@ -160,4 +160,12 @@ test('the same picture box on every answer, and the new files are loaded (cache 
   assert.ok(html.includes('pics.js?v=20261220-choicepics')); assert.match(html, /games\.js\?v=2026122\d-/);
   assert.match(html, /app\.js\?v=2026122\d-/);
   assert.match(html, /style\.css\?v=2026122\d-/);   // a later CSS change may bump it again
+});
+test('a word with a picture gets wrong answers with pictures first, so all the answers can show one; a word without one is asked as before', () => {
+  const Q = require('../shorashim/revamp/quiz.js'), Eng = require('../shorashim/revamp/engine.js'), Li = require('../shorashim/revamp/lists.js'), P = require('../shorashim/revamp/pics.js');
+  const bank = Li.halves(require('../shorashim/revamp/bank.json')), have = new Set(bank.entries.filter((e, i) => i % 9 === 0).map(e => e.id)), hasPic = id => have.has(id), w = Object.assign(Eng.newWord('2026-12-01'), { right: { heb_to_meaning: 1 } });
+  bank.entries.forEach((e, i) => { const q = Q.build({ bank, words: { [e.id]: w }, id: e.id, activity: 'heb_to_meaning', rand: Math.random, hasPic }), n = q.choices.filter(c => have.has(c.id)).length;
+    assert.equal(q.choices.length, 4); assert.equal(new Set(q.choices.map(c => c.label)).size, 4); if (have.has(e.id)) assert.equal(n, 4, 'pictures for all four: ' + e.en); });
+  const few = new Set([bank.entries[0].id, bank.entries[5].id]), q = Q.build({ bank, words: {}, id: bank.entries[0].id, activity: 'heb_to_meaning', rand: Math.random, hasPic: id => few.has(id) });
+  assert.equal(q.choices.length, 4, 'too few pictures: still four answers'); assert.equal(P.choicePics(Object.fromEntries([...few].map(id => [id, { url: P.emojiUrl('🐟') }])), q.choices.map(c => c.id)), null, 'and then no picture at all, so none gives the answer away');
 });

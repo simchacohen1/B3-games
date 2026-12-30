@@ -45,7 +45,8 @@
   function speak(value,opts={}){
     if(!opts.force&&!enabled())return false;
     if(!root.speechSynthesis||!root.SpeechSynthesisUtterance)return false;
-    const text=cleanText(value);
+    let text=cleanText(value);
+    if(/\/shorashim\//i.test(location.pathname))text=root.ShorashimEnglish?root.ShorashimEnglish.only(text):""; // Shorashim: English only (issue 1604)
     if(!text)return false;
     try{
       stop();
@@ -70,7 +71,7 @@
       const screen=$("#studentView .screen.active");
       const id=screen?.id||"studentHome";
       if(id==="learnScreen")return ["shorashim-learn","Choose the next Hebrew word. Read its English meaning and create your own flashcard. Save it when you are ready."];
-      if(id==="reviewScreen")return ["shorashim-review","Look at the Hebrew word and try to remember its meaning. Turn over the card to check. I will read the English meaning when you flip it."];
+      if(id==="reviewScreen")return ["shorashim-review","Look at the Hebrew word and try to remember its meaning. Turn over the card to check."];
       if(id==="gamesScreen"){
         const stage=$("#gameStage");
         const title=visible(stage)?cleanText(stage.querySelector(".game-head h3")?.textContent):"";
@@ -163,12 +164,14 @@
     button.style.background=on?"#14532d":"#1f2937";
     if(replayButton)replayButton.hidden=!on;
   }
+  // Shorashim never speaks by itself: only the ↻ button, or a 🔊, does (owner 2026-12-28, issue 1604)
+  const onlyWhenAsked=()=>/\/shorashim\//i.test(location.pathname);
   function setEnabled(on){
     const value=!!on;
     try{localStorage.setItem(key(),value?"on":"off");}catch(_){}
     lastContext="";lastContent="";
     refreshButton();
-    if(!value){stop();return;}
+    if(!value||onlyWhenAsked()){stop();return;}
     const context=getContext();
     speak(context?.[1]||"Audio Mode is on. I will read instructions and English learning words.",{force:true});
     if(context)lastContext=context[0];
@@ -189,7 +192,7 @@
       refreshButton();
       if(!enabled())stop();
     }
-    if(!enabled()||document.hidden)return;
+    if(!enabled()||document.hidden||onlyWhenAsked())return;
     const context=getContext();
     if(context&&context[0]!==lastContext){
       lastContext=context[0];lastContent="";

@@ -957,18 +957,20 @@ bindCloudLogin();
     const natural=enVoices.find(v=>/natural|neural|enhanced|premium/i.test(v.name));
     if(natural) return natural;
     const nonCompact=enVoices.find(v=>!/compact/i.test(v.name));
-    return nonCompact||enVoices[0]||voiceCache[0]||null;
+    return nonCompact||enVoices[0]||null;
   }
 
   window.__speakNatural=function(text,opts){
     opts=opts||{};
     const rate=typeof opts.rate==='number'?opts.rate:.92;
     const pitch=typeof opts.pitch==='number'?opts.pitch:1.0;
+    text=window.ShorashimEnglish?window.ShorashimEnglish.only(text):'';if(!text)return; // English only (issue 1604)
     try{
       speechSynthesis.cancel();
       const u=new SpeechSynthesisUtterance(text);
       const v=pickBestVoice();
-      if(v) u.voice=v;
+      if(!v)return; // never a voice of another language
+      u.voice=v;u.lang=v.lang;
       u.rate=rate; u.pitch=pitch;
       speechSynthesis.speak(u);
     }catch(e){}
