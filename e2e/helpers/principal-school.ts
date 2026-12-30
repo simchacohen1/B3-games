@@ -14,7 +14,7 @@ export async function principal(context: BrowserContext, type: 'principal' | 'te
       const id = 'k' + i, members: any = {}; ids.push(id);
       for (let n = 0; n < 18 + (i * 5) % 9; n++) members['s' + i + '_' + n] = { name: FIRST[(n + i) % 20] + ' ' + LAST[(n * 3 + i) % 5] + (n > 19 ? ' ' + n : '') };
       if (i < 2) members['twin' + i] = { name: 'Mendel Twin' };
-      const grants: any = { 'quiz-center': true, shorashim: true, 'class-activities': true }; if (i !== 6) grants['posuk-practice-scroll'] = true;
+      const grants: any = { 'quiz-center': true, shorashim: true, 'class-activities': true }; if (i !== 6) grants['posuk-practice-scroll'] = true; if (i !== 6 && i !== 11) grants.chazara = true; if (i < 9) grants.homework = true;
       db[`${W}/classes/${id}`] = { name, active: true, members, toolGrants: grants };
       const t = 't' + (i % 7); sup[t] = sup[t] || { name: 'Rabbi ' + ['Aleph', 'Beis', 'Gimmel', 'Dalet', 'Hey', 'Vov', 'Zayin'][i % 7], classIds: {} }; sup[t].classIds[id] = true;
     });

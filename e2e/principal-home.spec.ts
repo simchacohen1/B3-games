@@ -18,6 +18,7 @@ test('find a class and a student, open reports, and only his own classes', async
   await expect(page.locator('.pf-class')).toHaveCount(12, { timeout: 9000 });
   await expect(page.locator('.pf-grade > b')).toHaveText(['Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8']);
   await expect(page.locator('#pfPickBtn')).toContainText('All my classes');
+  await expect(page.locator('.pf h1')).toHaveText('Principal Home'); await expect(page.locator('#pfLead')).toHaveText('Choose a class or find a student');
   await shot(page, '1-home');
   await page.fill('#pfBoyQ', 'mendel tw');
   await expect(page.locator('#pfBoys .pf-boy')).toHaveCount(2); await expect(page.locator('#pfBoys')).toContainText('Another boy has the same name');
@@ -40,6 +41,24 @@ test('find a class and a student, open reports, and only his own classes', async
   await expect(page.locator('[role=alert]')).toContainText('not one of your classes', { timeout: 9000 });
   await notMine(page);
   expect(await page.evaluate(() => (window as any).__writes)).toEqual([]);
+});
+
+test('report shortcuts: the same list opens one report for one of his classes, never all of them', async ({ context }) => {
+  const page = await open(context, '/teacher-home.html'); await expect(page.locator('.pf-quick button')).toHaveText([/Posuk Practice/, /Chazara/, /Shorashim/, /Homework/], { timeout: 9000 });
+  await page.locator('[data-quick=chazara]').click(); await expect(page.locator('#pfLead')).toHaveText('Chazara: choose a class or find a student'); await expect(page).toHaveURL(/pq=chazara/);
+  await expect(page.locator('.pf-class')).toHaveCount(12); await expect(page.locator('a.pf-class')).toHaveCount(10);   // one list, not a second one
+  await expect(page.locator('.pf-class.off')).toHaveText([/B5 WT.*Chazara is not turned on/, /B8 ET.*Chazara is not turned on/]);
+  await expect(page.locator('a.pf-class').first()).toHaveAttribute('href', 'class-reports/index.html?class=k0&tool=chazara&boy=all');
+  await shot(page, '10-report-shortcut');
+  await page.fill('#pfBoyQ', 'mendel tw'); await expect(page.locator('#pfBoys a.pf-boy')).toHaveCount(2); await expect(page.locator('#pfBoys a.pf-boy').first()).toHaveAttribute('href', 'class-reports/index.html?class=k0&tool=chazara&boy=twin0');
+  await page.reload(); await expect(page.locator('[data-quick=chazara]')).toHaveAttribute('aria-pressed', 'true', { timeout: 9000 }); await expect(page.locator('.pf-class')).toHaveCount(12);
+  const reads = await page.evaluate(() => (window as any).__reads.length);
+  await page.locator('[data-quick=homework]').click(); await expect(page.locator('a.pf-class')).toHaveCount(9); await page.goBack(); await expect(page.locator('a.pf-class')).toHaveCount(10);
+  await page.locator('[data-quick=chazara]').click(); await expect(page.locator('#pfLead')).toHaveText('Choose a class or find a student'); await expect(page.locator('button.pf-class')).toHaveCount(12);   // pressed again: off
+  expect(await page.evaluate(n => (window as any).__reads.slice(n).filter((p: string) => /\/classes\/|students|posukPractice|chazara|shorashim|assignment|homework/i.test(p)), reads), 'a shortcut reads no class and no boy').toEqual([]);
+  await page.locator('[data-quick=homework]').click(); await page.locator('#pfPickBtn').click(); await page.locator('#pfPickMenu [data-pick-class=k3]').click();   // the header picker opens it too
+  await expect(page).toHaveURL(/class-reports\/index\.html\?class=k3/); await expect(page.locator('#tools button[aria-current=true]')).toContainText('Assignments', { timeout: 9000 });
+  await notMine(page);
 });
 
 test('School reports: the tool stays through class, boy and Back; the header picker keeps it too', async ({ context }) => {
@@ -81,7 +100,7 @@ test('a teacher is not changed: his plain class list, no Principal Home', async 
 
 test('nothing overlaps and the page does not scroll, at every window size', async ({ context }) => {
   const bad: string[] = [];
-  for (const url of ['/teacher-home.html', '/teacher-home.html?pc=k2', '/teacher-home.html?pc=k2&ps=s2_0', '/teacher-home.html?pv=reports']) {
+  for (const url of ['/teacher-home.html', '/teacher-home.html?pq=chazara', '/teacher-home.html?pc=k2', '/teacher-home.html?pc=k2&ps=s2_0', '/teacher-home.html?pv=reports']) {
     const page = await open(context, url); await expect(page.locator('.pf-class,.pf-roster,.pf-links,#pdGrid').first()).toBeVisible({ timeout: 9000 });
     for (const [width, height] of [[1366, 768], [1280, 720], [1024, 768]]) {
       await page.setViewportSize({ width, height }); await page.waitForTimeout(250);
