@@ -34,7 +34,7 @@ Each boy can read only his own answers. The rules take one tap a round, only fro
 
 ## Needs separate approval, in this order
 
-1. **Tile and lock.** Add `sols-cards` to `arcade-open-policy.js` and `student-lock-core.js`. Both have exact copies in `backend/functions` and `backend/functions-staging`, and a merge deploys the live copies. Until then the boys' page stays closed and three tests fail on purpose: `student-lock-pages`, `arcade-close-remaining-tools` and `arcade-default-off`.
+1. **Tile and lock: registered in this draft, not live.** `sols-cards` is one new entry in `arcade-open-policy.js` and in `student-lock-core.js`, with the same entry in their copies in `backend/functions` and `backend/functions-staging`. No lock code changed. Closed for every class until its teacher opens it, with the site's usual exception: outside a class's school day every tool a teacher has not closed is open. Merging would redeploy the 12 live functions that use those lists (`node scripts/plan-live-functions.cjs` names them).
 2. **Staging rules.** Add the `solsCards` part of `security/proposed/sols-cards.rules.json` (made by `scripts/build-sols-cards-rules.cjs`) to a fresh copy of the staging rules. New node only. No new function is needed.
 3. **Staging test** with made-up accounts: real sign-in, class switching, the lock, two schools.
 4. **Live rules**, then the **merge**, each with its own OK.
@@ -47,6 +47,38 @@ Each boy can read only his own answers. The rules take one tap a round, only fro
 
 ## Tests
 
-- `tests/sols-cards-core.test.mjs`, `tests/sols-cards-pages.test.mjs`: logic and page safety.
-- `tests/sols-cards-rules-emulator.test.cjs`: the real storage and live code against the proposed rules joined to each of the site's three rules files.
-- `tests/sols-cards-browser-check.mjs`: a teacher and two boys in real browsers on this computer. Sign-in, gate and lock are stand-ins there.
+- **L** `tests/sols-cards-lock.test.mjs`: the lock lists and the tiles. **P** `tests/sols-cards-core.test.mjs`, `tests/sols-cards-pages.test.mjs`: logic and page safety.
+- **R** `tests/sols-cards-rules-emulator.test.cjs`: the real storage and live code against the proposed rules, joined to each of the site's three rules files.
+- **B** `tests/sols-cards-browser-check.mjs`: real browsers on one computer. Sign-in, gate and lock are stand-ins there.
+- **G** `e2e/arcade-closed-all-tools.spec.ts` (GitHub): a boy's real sign-in and the real gate, with emulators.
+
+## Security test matrix (made-up people only)
+
+| Who | Tries | Must happen | Tests |
+|---|---|---|---|
+| Boy | opens the page before his teacher opened it | closed | L G |
+| Boy | his teacher opens it, then closes it | opens and shuts, SOLS Shoroshim stays closed | L G |
+| Boy | another class's teacher opened it | still closed | L |
+| Boy | uses a set given to his class | allowed | R B |
+| Boy of another class, or of another school | a set by its known id | no | R (B: other class) |
+| Boy who left the class, or whose sign-in names another class | class sets, live game, results | no | R (B: wrong class) |
+| Boy | teachers' library, private sets, making a set | no | R |
+| Boy | the teacher page | refused | B |
+| Boy | another boy's results, or false or lowered results | no | R |
+| Teacher | sets and results of their own class | allowed | R B |
+| Teacher, same school | a colleague's private set, or changing a shared one | no, only the shared copy can be read and copied | R (B: reading) |
+| Teacher | a class not theirs, closed, without a school, or of another school | no | R |
+| Teacher of another school | library, class sets, results, live game | no | R (B: library) |
+| Teacher with no school, switched off, or a stolen or withdrawn invitation | anything | no | R (B: no school) |
+| Principal | making sets | no | R B |
+| Admin | a teacher's private set | no | R |
+| Signed out | a private set | no | R |
+| Boy in SOLS Live | joining as another boy, choosing a name, answering twice, late, for others, or a tile he was not dealt | no | R |
+| Boy in SOLS Live | reading others' answers or changing the score | no | R |
+| Boy removed from the game or the class | coming back | no | R |
+| Boy or host | loses the connection or refreshes | the game goes on | R B |
+| Second teacher of the class | taking over a running game | only after 10 minutes with no host | R |
+| Anyone | other places in the database, unknown fields, too much text, HTML in a card | no, or shown as plain text | R B |
+| Any page | AI, outside addresses, points | none | P B |
+
+**Only staging can show:** the real teacher sign-in, a real boy using sets behind the real lock, switching classes, and the finished rules on a real server.

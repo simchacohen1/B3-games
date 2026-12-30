@@ -21,6 +21,7 @@
     { id: 'rashi-letters', section: 'learning' },
     { id: 'shorashim', section: 'learning' },
     { id: 'sols-shoroshim', section: 'learning' },
+    { id: 'sols-cards', section: 'learning' },
     { id: 'chazara', section: 'learning' },
     { id: 'gematria', section: 'learning' },
     { id: 'halacha', section: 'learning' },

@@ -135,8 +135,8 @@ for (const file of ['firebase-rules.json', 'firebase-rules.hardened.json', 'stag
       await no(a.db.ref(L + '/answers/b').set({ game: h.game, round: h.round, pick: '0', at: NOW }), 'answers for another boy'); await no(all.e.db.ref(L + '/answers/e').set({ game: h.game, round: 1, pick: '0', at: NOW }), 'a boy who did not join');
       const answer = async (k, right) => { // through his own page's data, as his browser does it
         const tm = team(k), round = tm.round; await until('hand ' + k, () => hand[k]?.round === round);
-        const pick = right ? tm.hands[k].indexOf(tm.now) : tm.hands[k].findIndex((c) => c !== tm.now);
-        await all[k].store.live.answer('n5', { game: hand[k].game, round, pick }); await until('judged', () => tm.round > round || G().status === 'done');
+        const game = hand[k].game, pick = right ? tm.hands[k].indexOf(tm.now) : tm.hands[k].findIndex((c) => c !== tm.now);
+        const send = () => all[k].store.live.answer('n5', { game, round, pick }), sent = send(); await no(send(), 'the same round twice'); await sent; await until('judged', () => tm.round > round || G().status === 'done');
       };
       const ta = team('a'); for (let i = 0; i < 2; i++) await answer(holder(ta), true); assert.equal(ta.score, 2);
       // the teacher refreshes his page: the new tab goes on, the old one stops

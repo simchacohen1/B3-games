@@ -41,6 +41,7 @@
     { id: 'chazara', label: 'Chazara', icon: '🔁', group: 'learning' },
     { id: 'shorashim', label: 'Shorashim', icon: '🌱', group: 'learning' },
     { id: 'sols-shoroshim', label: 'SOLS Shoroshim & Shas Milim', icon: '🗓️', group: 'learning' },
+    { id: 'sols-cards', label: 'SOLS Cards', icon: '🃏', group: 'learning' },
     { id: 'rashi-letters', label: 'Rashi Letters', icon: '✍️', group: 'learning' },
     { id: 'yiddish', label: 'Yiddish', icon: '🗣️', group: 'learning' },
     { id: 'gematria', label: 'Gematria', icon: '🔢', group: 'learning' },

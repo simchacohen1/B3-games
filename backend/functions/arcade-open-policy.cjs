@@ -53,6 +53,8 @@
     { id: 'shorashim', name: 'Shorashim', group: 'game' },
     // Rabbi Kosofsky's weekly lists (sols-shoroshim/). arcadeOnly: no class tool switch of its own, only the teacher's open/closed counts.
     { id: 'sols-shoroshim', name: 'SOLS Shoroshim & Shas Milim', group: 'game', arcadeOnly: true },
+    // Teachers' card sets (sols-cards/, #1658). Closed for every class until its teacher opens it, like the rest.
+    { id: 'sols-cards', name: 'SOLS Cards', group: 'game', arcadeOnly: true },
     { id: 'yiddish', name: 'Yiddish', group: 'game' },
     { id: 'gematria', name: 'Gematria', group: 'game' },
     { id: 'weekly-quiz', name: 'Quiz Center', group: 'game' },
@@ -95,7 +97,7 @@
   var GROUPS = [{ id: 'learning', name: 'Learning Games' }, { id: 'recess', name: 'Recess Games' }];
   var SUGGESTED = {
     'game-show': 'learning', shorashim: 'learning', yiddish: 'learning', gematria: 'learning', 'weekly-quiz': 'learning',
-    'rashi-letters': 'learning', 'math-race': 'learning', 'sols-shoroshim': 'learning'
+    'rashi-letters': 'learning', 'math-race': 'learning', 'sols-shoroshim': 'learning', 'sols-cards': 'learning'
   };
   // The category of a game: the class's own choice, else the school's (the owner's), else the suggested one.
   function groupOf(id, schoolGroups, classGroups) {

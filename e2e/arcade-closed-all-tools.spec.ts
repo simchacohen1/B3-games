@@ -22,6 +22,7 @@ const PAGES: Array<[string, string]> = [
   ['word-bank/index.html', 'word-bank'],
   ['my-island/index.html', 'my-island'],
   ['sols-shoroshim/index.html', 'sols-shoroshim'],
+  ['sols-cards/index.html', 'sols-cards'],
   ['yiddish/story.html', 'yiddish'],
   ['class-pointer-prototype/my-files.html', 'class-pointer']
 ];
@@ -71,6 +72,15 @@ test('a boy sees every remaining tool closed by default, and the teacher opening
   await expect(closed(page)).toHaveCount(0, { timeout: 20000 });
   await page.goto(`${origin}/chayus-meter/index.html`);
   await expect(closed(page)).toBeVisible({ timeout: 20000 });
+
+  // SOLS Cards: opening it opens that page only; the vocabulary tool next to it stays closed. Closing it shuts the open page.
+  await writeFixture(`${ACCESS}/openUntil/sols-cards`, Date.now() + 3600_000);
+  await page.goto(`${origin}/sols-shoroshim/index.html`);
+  await expect(closed(page)).toBeVisible({ timeout: 20000 });
+  await page.goto(`${origin}/sols-cards/index.html`);
+  await expect(closed(page)).toHaveCount(0, { timeout: 20000 });
+  await writeFixture(`${ACCESS}/openUntil/sols-cards`, null);
+  await expect(closed(page)).toBeVisible({ timeout: 30000 });
 
   // 3. Open live, then closed live again, with the page left open.
   await page.goto(`${origin}/word-bank/index.html`);

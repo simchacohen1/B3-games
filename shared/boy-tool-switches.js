@@ -9,7 +9,7 @@
   // The switches that go by more than one name (backend/functions/student-tool-policy.js).
   var ALIASES = { 'class-gallery': ['gallery', 'tag', 'class-gallery'], 'rashi-letters': ['rashi', 'rashi-letters'] };
   // Games with their own page and their own switch. Every other game is played in the Arcade: one switch, "multiplayer-center".
-  var OWN_GAMES = ['game-show', 'shorashim', 'yiddish', 'gematria', 'weekly-quiz', 'rashi-letters', 'sols-shoroshim'];
+  var OWN_GAMES = ['game-show', 'shorashim', 'yiddish', 'gematria', 'weekly-quiz', 'rashi-letters', 'sols-shoroshim', 'sols-cards'];
   function switchesOf(item, policy) {
     if (policy.isGame(item) && OWN_GAMES.indexOf(item) < 0) return ['multiplayer-center'];
     return ALIASES[item] || [item];

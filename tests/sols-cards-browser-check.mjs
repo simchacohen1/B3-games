@@ -15,9 +15,9 @@ const site = JSON.parse(fs.readFileSync(path.join(ROOT, "firebase-rules.json"), 
 site.rules.solsCards = JSON.parse(fs.readFileSync(path.join(ROOT, "security/proposed/sols-cards.rules.json"), "utf8")).rules.solsCards;
 await rest(".settings/rules", "PUT", site);
 const cls = {n5: true};
-await rest("b3Games", "PUT", {workspaces: {"b3-2026": {schools: {north: {name: "Test School"}}, classes: {n5: {active: true, name: "B5 Test", schoolId: "north", members: {boy1: {active: true, name: "Test Boy One"}, boy2: {active: true, name: "Test Boy Two"}}}},
-  teachers: {t1: {active: true, accountType: "teacher", displayName: "Test Teacher", classIds: cls, inviteId: "i1"}, lost: {active: true, accountType: "teacher", displayName: "Lost", classIds: cls, inviteId: "i2"}},
-  teacherInvites: {i1: {active: true, claimedUid: "t1", classIds: cls, schoolId: "north", email: "t1@example.test"}, i2: {active: true, claimedUid: "lost", classIds: cls, email: "lost@example.test"}}}}});
+await rest("b3Games", "PUT", {workspaces: {"b3-2026": {schools: {north: {name: "Test School"}, south: {name: "Other School"}}, classes: {n5: {active: true, name: "B5 Test", schoolId: "north", members: {boy1: {active: true, name: "Test Boy One"}, boy2: {active: true, name: "Test Boy Two"}}}, n6: {active: true, name: "B6 Test", schoolId: "north", members: {boy3: {active: true, name: "Test Boy Three"}}}, s5: {active: true, name: "South B5", schoolId: "south"}},
+  teachers: {t1: {active: true, accountType: "teacher", displayName: "Test Teacher", classIds: cls, inviteId: "i1"}, lost: {active: true, accountType: "teacher", displayName: "Lost", classIds: cls, inviteId: "i2"}, t2: {active: true, accountType: "teacher", displayName: "Second Teacher", classIds: {n6: true}, inviteId: "i3"}, t3: {active: true, accountType: "teacher", displayName: "South Teacher", classIds: {s5: true}, inviteId: "i4"}, head: {active: true, accountType: "principal", displayName: "Principal", classIds: cls, inviteId: "i5"}},
+  teacherInvites: {i1: {active: true, claimedUid: "t1", classIds: cls, schoolId: "north", email: "t1@example.test"}, i2: {active: true, claimedUid: "lost", classIds: cls, email: "lost@example.test"}, i3: {active: true, claimedUid: "t2", email: "t2@example.test", classIds: {n6: true}, schoolId: "north"}, i4: {active: true, claimedUid: "t3", email: "t3@example.test", classIds: {s5: true}, schoolId: "south"}, i5: {active: true, claimedUid: "head", email: "head@example.test", classIds: cls, schoolId: "north"}}}}});
 await rest("solsCards", "DELETE");
 
 const TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml"};
@@ -25,11 +25,11 @@ const server = http.createServer((q, r) => { const f = path.join(ROOT, decodeURI
 await new Promise(r => server.listen(0, "127.0.0.1", r));
 const URL0 = `http://127.0.0.1:${server.address().port}`, outside = [], errors = [];
 const browser = await chromium.launch();
-async function open(uid, page, claims = {}) {
+async function open(uid, page, claims = {}, at = "n5") { // at = the class the page itself believes in
   const ctx = await browser.newContext({viewport: {width: 1366, height: 768}}), p = await ctx.newPage(), token = {sub: uid, email: uid + "@example.test", email_verified: true, ...claims}, boy = claims.b3StudentId;
   const signIn = `window.B3_FIREBASE_CONFIG={apiKey:"x",projectId:"${NS}",databaseURL:"https://${NS}.firebaseio.com"};firebase.initializeApp(B3_FIREBASE_CONFIG);firebase.database().useEmulator("127.0.0.1",${PORT},{mockUserToken:${JSON.stringify(token)}});
     (()=>{const u={uid:"${uid}",email:"${uid}@example.test",getIdTokenResult:async()=>({claims:${JSON.stringify(claims)}})};Object.defineProperty(firebase,"auth",{value:()=>({currentUser:u,onAuthStateChanged:f=>{setTimeout(()=>f(u));return()=>{}}})});
-    window.B3SiteSettings={workspaceId:"b3-2026",onAuthStateChanged:f=>setTimeout(()=>f(u,true,{role:"teacher",classIds:["n5"]}))};window.FunTorahStudentClass={resolve:async()=>({classId:"n5"})};${boy ? `sessionStorage.setItem("b3Games_studentId","${boy}");sessionStorage.setItem("b3Games_studentName","${boy}")` : ""}})()`;
+    window.B3SiteSettings={workspaceId:"b3-2026",onAuthStateChanged:f=>setTimeout(()=>f(u,true,{role:"teacher",classIds:["${at}"]}))};window.FunTorahStudentClass={resolve:async()=>({classId:"${at}"})};${boy ? `sessionStorage.setItem("b3Games_studentId","${boy}");sessionStorage.setItem("b3Games_studentName","${boy}")` : ""}})()`;
   await blockLiveNetwork(p);
   await p.route("**/*", route => { // stricter than the blocker, and it answers first
 
@@ -58,10 +58,14 @@ async function look(p, name) {
   }
   await p.setViewportSize({width: 1366, height: 768}); await p.screenshot({path: path.join(SHOTS, `${String(++n).padStart(2, "0")}-${name}.png`)});
 }
-const boyClaims = id => ({b3StudentRole: "student", b3StudentId: id, b3ClassId: "n5"}), step = s => console.log("ok  " + s);
+const boyClaims = (id, c = "n5") => ({b3StudentRole: "student", b3StudentId: id, b3ClassId: c}), step = s => console.log("ok  " + s);
 let t;
 try {
   const lost = await open("lost", "teacher.html"); await lost.getByText("Your account has no school yet").waitFor(); step("a teacher with no school gets a clear message"); await lost.close();
+  const refused = async (what, text, ...who) => { const p = await open(...who); await p.getByText(text).waitFor(); assert.equal(await p.locator("button,input").count(), 0, what); await p.close(); step(what); };
+  await refused("a principal cannot open the teacher page", "A principal's account cannot make sets", "head", "teacher.html");
+  await refused("a boy cannot use the teacher page, even if it believes he is a teacher", "Your account has no school yet", "u_boy1", "teacher.html", boyClaims("boy1"));
+  await refused("a boy whose page names another class than his sign-in gets nothing", "sign in again", "u_boy3", "index.html", boyClaims("boy3", "n6"));
   t = await open("t1", "teacher.html"); const b1 = await open("u_boy1", "index.html", boyClaims("boy1")), b2 = await open("u_boy2", "index.html", boyClaims("boy2"));
   await b1.getByText("Your teacher has not given your class a set yet.").waitFor(); assert.equal(await b1.getByRole("button", {name: "Make a new set"}).count(), 0);
   await t.getByRole("button", {name: "Make a new set"}).first().click(); await t.getByLabel("Name of the set").fill("Lech Lecha, Perek 12");
@@ -70,6 +74,10 @@ try {
   await look(t, "teacher-makes-a-set"); await t.getByRole("button", {name: "Save the set"}).click(); await t.getByText("Now choose who can use it").waitFor(); assert.equal(await t.locator("img").count(), 0);
   await t.getByLabel("B5 Test").check(); await t.getByText("Shared with B5 Test.").waitFor(); await t.getByLabel("Teachers of my school").check(); await t.getByText("Good for:").waitFor(); await look(t, "teacher-shares-the-set"); step("saved and given to the class");
   await t.locator(".brand").click(); await t.locator(".set").first().waitFor(); await look(t, "teacher-library");
+  const setId = Object.keys(await rest("solsCards/b3-2026/teacherSets/t1/list", "GET"))[0], direct = "?set=" + setId; // everybody below knows the id
+  const b3 = await open("u_boy3", "index.html" + direct, boyClaims("boy3", "n6"), "n6"); await b3.getByText("Your teacher has not given your class a set yet.").waitFor(); assert.equal(await b3.getByText("Lech Lecha").count(), 0); await look(b3, "boy-of-another-class"); await b3.close(); step("a boy of another class sees no set, even with its id in the address");
+  const t2 = await open("t2", "teacher.html", {}, "n6"); await t2.getByRole("tab", {name: /library/}).click(); await t2.getByText("Lech Lecha").first().waitFor(); assert.equal(await t2.getByText("B5 Test").count(), 0); await t2.close(); step("another teacher of the school finds it in the teachers' library, and not the class");
+  const t3 = await open("t3", "teacher.html" + direct, {}, "s5"); await t3.getByRole("tab", {name: /library/}).click(); await t3.waitForTimeout(500); assert.equal(await t3.getByText("Lech Lecha").count(), 0); await t3.close(); step("a teacher of another school does not find it, even with its id");
   await b1.reload(); await b1.getByRole("button", {name: /Lech Lecha/}).click(); await look(b1, "boy-opens-the-set"); await b1.getByRole("button", {name: /^Flashcards/}).click(); await b1.locator(".flash").click(); await look(b1, "boy-flashcards");
   await b1.getByRole("button", {name: /‹/}).click(); await b1.getByRole("button", {name: /^Multiple choice/}).click(); await look(b1, "boy-multiple-choice");
   while (!await b1.locator(".end").count()) { const q = await b1.locator(".count").first().textContent(); await b1.locator(".opt").first().click(); const nx = b1.locator(".after button"); if (await nx.count()) await nx.click(); await b1.waitForFunction(q => document.querySelector(".end") || document.querySelector(".quiz .count")?.textContent !== q, q); }

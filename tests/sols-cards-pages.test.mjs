@@ -21,11 +21,6 @@ test("the boys' page is behind the gate and the lock; the teacher's page is behi
   assert.match(read("sols-cards/index.html"), /game-gate\.js\?v=[^"]+" data-game-id="sols-cards"/); assert.match(read("sols-cards/index.html"), /student-lock\.js\?v=[^"]+" data-feature="sols-cards"/);
   assert.match(read("sols-cards/teacher.html"), /<head><script src="\.\.\/teacher-page-guard\.js/);
 });
-test("until the lock lists know the tool, it is closed for every boy", () => {
-  const policy = require("../arcade-open-policy.js");
-  const known = policy.ITEMS ? policy.ITEMS.some(i => i.id === "sols-cards") : false;
-  if (!known) assert.equal(policy.evaluate({}, "sols-cards", Date.now()).open, false);
-});
 test("the proposed rules file is what its script makes, and is not in any rules file that is deployed", () => {
   const {rules} = require("../scripts/build-sols-cards-rules.cjs");
   assert.deepEqual(JSON.parse(read("security/proposed/sols-cards.rules.json")), rules);
