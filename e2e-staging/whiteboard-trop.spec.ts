@@ -228,10 +228,9 @@ test('Show trop: off is the plain board, every color, zoom and full screen, two 
 
   // ---- Refresh, then saved in My files and opened again on an empty board ----
   const kept = await board(A), same = async () => JSON.stringify((await board(A))?.pages?.map((x: any) => [x.act, x.tiles])), want = JSON.stringify(kept.pages.map((x: any) => [x.act, x.tiles]));
-  // The automatic save first: when it starts together with his Save button, the two files get the same name.
-  await expect(A.locator('.ftt-autosave')).toHaveText('✓ Saved', { timeout: 60000 });
+  // (A board with only tiles and no drawing is not saved by itself, so he presses Save.)
   await A.reload({ waitUntil: 'domcontentloaded' }); await expect(A.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 90000 });
-  await expect.poll(same, { timeout: 45000, message: 'the same after a refresh' }).toBe(want); await A.waitForTimeout(6000);
+  await expect.poll(same, { timeout: 45000, message: 'the same after a refresh' }).toBe(want);
   await A.locator('#myBoard .boards-bar').getByRole('button', { name: /Save/ }).click();
   const status = A.locator('dialog.ftt-saved-dialog .ftt-saved-status'); await expect(status).toContainText('Saved as', { timeout: 60000 });
   const name = (/Saved as "([^"]+)"/.exec(await status.innerText()) || [])[1]; expect(name).toBeTruthy(); await expect(A.locator('dialog.ftt-saved-dialog')).toHaveCount(0, { timeout: 15000 });
