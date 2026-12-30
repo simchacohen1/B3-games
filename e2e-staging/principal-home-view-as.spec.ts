@@ -18,8 +18,8 @@ test.skip(!SITE || !owner || !principal || !teacher, 'NOT VERIFIED: set FTT_PRIN
 test.setTimeout(4 * 60 * 1000);
 
 // A picture is taken only when the page has finished loading: the school numbers, or the usage report.
-const schoolReady = async (p: Page) => { await expect(p.locator('#pdSentence')).not.toContainText('Loading', { timeout: 90000 }); await expect(p.locator('#pdGrid')).toBeVisible({ timeout: 90000 }); };
-const usageReady = async (p: Page) => { await expect(p.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 }); await expect(p.locator('#app')).toBeVisible(); };
+const schoolReady = async (p: Page) => { await expect(p.locator('#pdSentence')).not.toContainText('Loading', { timeout: 90000 }); await expect(p.locator('#pdGrid')).toBeVisible({ timeout: 90000 }); await expect(p.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 }); };
+const usageReady = async (p: Page) => { await expect(p.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 }); await expect(p.locator('#app')).toBeVisible(); await expect(p.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 }); };
 async function previewLink(page: Page, email: string, wantPrincipal: boolean) {
   return page.evaluate(async ({ email, wantPrincipal }) => {
     const w = window as any;
