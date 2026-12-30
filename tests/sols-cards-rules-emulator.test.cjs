@@ -165,3 +165,37 @@ for (const file of ['firebase-rules.json', 'firebase-rules.hardened.json', 'stag
     });
   } finally { rooms.forEach((r) => r.stop()); await env.cleanup(); }
 });
+
+// The two made-up schools for a later staging test (tests/fixtures/sols-cards-two-schools.cjs): they work, stay apart, and go away without a trace.
+const { twoSchools } = require('./fixtures/sols-cards-two-schools.cjs');
+test('the two-school test data is made up, marked, and names only its own places', () => {
+  const f = twoSchools('demo1'), g = twoSchools('demo2'), text = JSON.stringify(f.put);
+  assert.deepEqual(f.mustBeEmpty.filter((p) => g.mustBeEmpty.includes(p)), [], 'two runs never share a place');
+  for (const p of f.mustBeEmpty) assert.match(p.split('/').at(-1), /^(test_cards_demo1_|TEST-CARDS-DEMO1-)/, p);
+  assert.deepEqual(Object.keys(f.remove), f.mustBeEmpty); assert.ok(Object.keys(f.put).every((p) => p in f.remove)); assert.ok(Object.values(f.remove).every((v) => v === null));
+  assert.doesNotMatch(text, /passcode|password|token|apiKey|itemAccess/i); assert.ok((text.match(/[\w.+-]+@[\w.-]+/g) || []).every((e) => e.endsWith('@example.test')));
+  for (const bad of ['', 'x', 'a/b1', '../../x', 'DEMO1', undefined]) assert.throws(() => twoSchools(bad));
+  assert.throws(() => twoSchools('demo1', { ta: 'same', co: 'same' })); assert.throws(() => twoSchools('demo1', { ta: 'a/b' }));
+});
+suite('the two-school test data: each school apart, then removed with everything else left as it was', async () => {
+  const { makeStore } = await import('../sols-cards/store.mjs'), site = read('staging/database.rules.json'), f = twoSchools('demo1');
+  site.rules.solsCards = read('security/proposed/sols-cards.rules.json').rules.solsCards;
+  const env = await initializeTestEnvironment({ projectId: 'demo-sols-cards-two-schools', database: { host: '127.0.0.1', port, rules: JSON.stringify(site) } });
+  try {
+    await env.clearDatabase();
+    const admin = (fn) => { let out; return env.withSecurityRulesDisabled(async (c) => { out = await fn(c.database()); }).then(() => out); };
+    const all = () => admin(async (db) => (await db.ref().once('value')).val());
+    await admin((db) => db.ref().update({ [`${W}/schools/kept`]: { name: 'Kept' }, [`${W}/classes/TEST-ALEF`]: { active: true, schoolId: 'kept' }, [`${N}/teacherSets/kept/list/s`]: { title: 'Kept' } }));
+    const before = await all(); await admin((db) => db.ref().update(f.put));
+    const T = (t, c, s) => makeStore({ db: env.authenticatedContext(f.uid[t]).database(), stamp: NOW, ws: WS, schoolId: f.school[s], me: { id: f.uid[t], name: f.names[t], role: 'teacher', classes: [{ id: f.cls[c] }] } });
+    const B = (b, c) => makeStore({ db: env.authenticatedContext('u_' + b, { b3StudentRole: 'student', b3StudentId: f.boy[b], b3ClassId: f.cls[c] }).database(), stamp: NOW, ws: WS, me: { id: f.boy[b], name: '', role: 'student', classes: [{ id: f.cls[c] }] } });
+    for (const t of ['ta', 'tb']) { const at = Object.keys(f.put).find((k) => k.includes('/teacherInvites/') && f.put[k].claimedUid === f.uid[t]), as = (email) => env.authenticatedContext(f.uid[t], { email, email_verified: true }).database().ref(at).once('value'); assert.equal((await as(f.email[t])).val().claimedUid, f.uid[t]); await no(as('other@example.test'), 'his invitation with another address'); }
+    const ids = async (s) => (await s.library()).map((x) => x.id), ta = T('ta', 'a5', 'a'), tb = T('tb', 'b5', 'b');
+    const give = (t, c, s) => t.saveSet({ title: 'Set of ' + c, subject: 'Chumash', cards, places: { classes: { [f.cls[c]]: true }, school: f.school[s], grades: {} } });
+    const one = await give(ta, 'a5', 'a'), two = await give(tb, 'b5', 'b'); await B('a1', 'a5').saveScore(f.cls.a5, one, 'choice', 80);
+    assert.deepEqual([await ids(B('a1', 'a5')), await ids(B('a3', 'a6')), await ids(B('b1', 'b5'))], [[one], [], [two]], 'a boy: only his own class');
+    assert.deepEqual([await ids(T('co', 'a5', 'a')), await ids(T('ta6', 'a6', 'a')), await ids(tb)], [[one], [one], [two]], 'the library: only the own school');
+    for (const p of [`schoolSets/${f.school.a}`, `classSets/${f.cls.a5}`, `scores/${f.cls.a5}`]) await no(env.authenticatedContext(f.uid.tb).database().ref(`${N}/${p}`).once('value'), 'school B reads ' + p);
+    await admin((db) => db.ref().update(f.remove)); assert.deepEqual(await all(), before);
+  } finally { await env.cleanup(); }
+});

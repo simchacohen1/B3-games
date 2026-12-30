@@ -41,9 +41,32 @@ Each boy can read only his own answers. The rules take one tap a round, only fro
 
 ## Known limits
 
-- The lock closes the page, as for every tool; the rules do not know about it.
+- The lock closes the page, as for every tool; the rules do not know about it. See "Proposal: the lock on direct reads".
 - A boy who has the set can study it, so in SOLS Live he may already know the answers.
 - Every class needs its school set in Owner Admin, or it is not offered.
+
+## Proposal: the lock on direct reads (NOT built, NOT in the proposed rules)
+
+Today a boy could still read his own class's sets straight from the database while the tool is closed. He can never read another class's.
+
+**Why the rules cannot check the lock themselves:** open or closed depends on New York time, the class's times, days off, the one-lock switch, all of a boy's classes and his daily minutes. Rules cannot work that out, and a shortened copy would disagree with the page.
+
+**Smallest way that gives the same answer as the page:**
+
+1. The server keeps a short pass: `solsCards/<ws>/openUntil/<class>/<boy>` = a time. No rule lets any person read or write it.
+2. One more condition in the `BOY` part of `scripts/build-sols-cards-rules.cjs`: that time must be later than now. It adds one "and" to 9 rules, so it can only refuse more. Teachers' rules do not change.
+3. One new function, `solsCardsPass`. It takes the boy and class only from his verified sign-in, checks his membership and his own switch, and asks the existing server lock code (`one-lock-server.cjs`, or the older checks while that switch is off). If open, it writes a pass of at most 5 minutes, never past the time the lock closes; otherwise it removes the pass. The boys' page asks for a pass first and renews it while open.
+
+No lock file or existing function changes: one function more, besides the 12 above. If the function fails, boys get nothing (closed).
+
+**Limits:** after a teacher closes the tool, a direct read could still work until the pass ends (5 minutes at most). A page already listening to a live game keeps getting it until the page closes. What a boy has already seen cannot be taken back.
+
+**Tried on the emulator only, with the rule part:** with a pass, all 30 rules tests still pass. With no pass, an ended one, a broken one, or one for another class or boy, every read and score is refused. The function itself is not written.
+
+## Two made-up schools for the staging test
+
+`tests/fixtures/sols-cards-two-schools.cjs` is data only: it connects to nothing and holds no password. It lists what to add, what must be empty first, and exactly what to remove afterwards, including everything the tool and the lock write for those classes.
+It needs four new made-up teacher accounts (three in school A, one in school B) and boys' passcodes made for that run. A teacher's record names one school, so the shared test teachers must not be used. Each account must use the address in the fixture: a teacher can open his invitation only with that address.
 
 ## Tests
 
@@ -69,6 +92,7 @@ Each boy can read only his own answers. The rules take one tap a round, only fro
 | Teacher, same school | a colleague's private set, or changing a shared one | no, only the shared copy can be read and copied | R (B: reading) |
 | Teacher | a class not theirs, closed, without a school, or of another school | no | R |
 | Teacher of another school | library, class sets, results, live game | no | R (B: library) |
+| Two made-up schools together | each other's library, class sets, results; then removing the test data | no; nothing else in the database changes | R |
 | Teacher with no school, switched off, or a stolen or withdrawn invitation | anything | no | R (B: no school) |
 | Principal | making sets | no | R B |
 | Admin | a teacher's private set | no | R |
