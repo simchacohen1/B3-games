@@ -61,4 +61,18 @@ async function statusOf(store, identity, body, now = Date.now(), options = {}) {
   return Object.assign(picture(lens, extraItems(body), now), ownerPart);
 }
 
-module.exports = { statusOf, W };
+// The browser's permission request (OPTIONS) before a check. It was asked again before nearly every check, which doubled the calls:
+// now it is remembered for an hour. Only the given addresses get a yes. true = this was only the request, and it is answered.
+function permission(req, res, origins) {
+  const origin = String((req.headers && req.headers.origin) || '');
+  res.set('Vary', 'Origin');
+  if (origin && origins.some(o => (o instanceof RegExp ? o.test(origin) : o === origin))) res.set('Access-Control-Allow-Origin', origin);
+  if (req.method !== 'OPTIONS') return false;
+  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.set('Access-Control-Max-Age', '3600');
+  res.status(204).send('');
+  return true;
+}
+
+module.exports = { statusOf, permission, W };

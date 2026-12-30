@@ -4,7 +4,7 @@
 const {onRequest}=require('firebase-functions/v2/https');
 const admin=require('firebase-admin');
 const {saveOneLock}=require('./one-lock-save-core.cjs');
-const {statusOf}=require('./one-lock-status-core.cjs');
+const {statusOf,permission}=require('./one-lock-status-core.cjs');
 const ORIGINS=['https://simchacohen1.github.io','https://sols.tools','https://www.sols.tools'];
 if(!admin.apps.length)admin.initializeApp();
 exports.oneLockSave=onRequest({region:'us-central1',cors:['https://simchacohen1.github.io','https://sols.tools','https://www.sols.tools'],maxInstances:5},async(req,res)=>{
@@ -31,7 +31,9 @@ exports.oneLockSave=onRequest({region:'us-central1',cors:['https://simchacohen1.
 // What is open right now, for a boy's pages and the teacher bar (one-lock-status-core.cjs). Reads only.
 // The owner's e-mail is the same one oneLockSave is given above (read from it, so it is written in one place).
 const OWNER_FOR_STATUS=require('fs').readFileSync(__filename,'utf8').match(/ownerEmail:'([^']+)'/)[1];
-exports.oneLockStatus=onRequest({region:'us-central1',cors:ORIGINS,maxInstances:20},async(req,res)=>{
+// No `cors` option: it cannot tell the browser to remember the permission, which doubled the calls (permission() does both).
+exports.oneLockStatus=onRequest({region:'us-central1',maxInstances:20},async(req,res)=>{
+ if(permission(req,res,ORIGINS))return;
  res.set('Cache-Control','no-store');
  if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});
  if(Buffer.byteLength(JSON.stringify(req.body||{}))>4096)return res.status(413).json({error:'Request too large.'});
