@@ -13,7 +13,7 @@
   const script = document.currentScript;
   const base = new URL('../', script && script.src || location.href); // site root
   const panelOnly = !!(script && script.dataset.mode === 'panel');
-  // data-owner-only="1": older pages that still sync with the service's own account; teachers use School Marks instead.
+  // data-owner-only="1": the separate Sync to Nigri pages. Regular teachers send marks from the Quiz Center only (owner, 29 Dec 2026).
   const ownerOnly = !!(script && script.dataset.ownerOnly === '1');
   let settle;
   const ready = new Promise(resolve => { settle = resolve; });
@@ -107,7 +107,7 @@
       if (mine !== turn) return; // someone else signed in, or he signed out, while this was being checked
       if (ownerOnly && result.allowed && result.reason !== 'owner') result = Object.assign({}, result, { allowed: false, reason: 'owner-only' });
       if (result.allowed) unlock();
-      else cover(result.reason === 'owner-only' ? 'This older page is for the owner. Use School Marks → Nigri to sync your marks.' : window.B3SchoolScope.message(result.reason), false);
+      else cover(result.reason === 'owner-only' ? 'This page is for the owner. Teachers send marks to Nigri from the Quiz Center.' : window.B3SchoolScope.message(result.reason), false);
       publish(result);
       // A read that failed (weak Wi-Fi, or a first sign-in whose invitation is still being linked) is not an answer: ask again for about a
       // minute, less and less often. Every other "no" stays.
