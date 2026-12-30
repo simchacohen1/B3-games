@@ -104,6 +104,8 @@ test('Assignments: a quick class switch during a slow sign-in never asks for, sa
     made.push({ cls: C2, id: B2 });
 
     await openTeacher(C1);
+    // This browser has this branch's page, not an older build: the one-line fix is in the page it runs.
+    expect(await t.evaluate(() => fetch('/assignment-center/teacher.html', { cache: 'no-store' }).then(r => r.text()))).toContain('var classId=state.classId,t=await auth.currentUser.getIdToken()');
     await t.locator('#openAssignments').click();
     await t.locator('#viewAssignments').click();
     await expect(tile(A1, SHARED)).toBeVisible({ timeout: 30000 });

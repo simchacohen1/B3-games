@@ -80,7 +80,8 @@ export async function watchPage(page: Page): Promise<PageWatch> {
   });
   await page.route('**/*', route => {
     const url = route.request().url().toLowerCase();
-    return FORBIDDEN_HOSTS.some(host => url.includes(host)) ? route.abort('blockedbyclient') : route.continue();
+    // fallback, not continue: a context route (branch-build.ts serving the branch's own pages) must still get the request.
+    return FORBIDDEN_HOSTS.some(host => url.includes(host)) ? route.abort('blockedbyclient') : route.fallback();
   });
   page.on('request', request => {
     const url = request.url().toLowerCase();
