@@ -22,7 +22,7 @@
       <h2 id="formTitle">Create a tool</h2>
       <div class="row" id="ways"><button class="b" id="wayFiles" type="button" aria-pressed="true">Upload my files</button><button class="b alt" id="wayTemplate" type="button" aria-pressed="false">Start from an existing tool</button></div>
       <div class="tools" id="gallery" hidden></div>
-      <p class="note" style="margin:0">A ZIP of your tool, or its page (.html) and its other files (.js, .css, pictures, sounds). Up to 5 MB in all. It goes live right away for the classes you tick, closed until you open it in 🔒 What can the boys use?</p>
+      <p class="note" id="filesHelp" style="margin:0">A ZIP of your tool, or its page (.html) and its other files (.js, .css, pictures, sounds). Up to 5 MB in all. It goes live right away for the classes you tick, closed until you open it in 🔒 What can the boys use?</p>
       <div class="row">
         <div class="grow"><label class="f" for="name">Name</label><input type="text" id="name" maxlength="60" placeholder="For example: Parsha word match" style="width:100%"></div>
         <div><label class="f" for="icon">Icon</label><input type="text" id="icon" maxlength="4" value="🧪" style="width:70px;text-align:center"></div>
@@ -176,7 +176,7 @@
   }
   // ---- Start from an existing tool (templates.js): a copy of its files, which becomes his own new tool when he uploads it ----
   function showWay(template) {
-    $('gallery').hidden = !template;
+    $('gallery').hidden = !template; $('filesHelp').hidden = template;
     $('wayFiles').className = template ? 'b alt' : 'b'; $('wayTemplate').className = template ? 'b' : 'b alt';
     $('wayFiles').setAttribute('aria-pressed', String(!template)); $('wayTemplate').setAttribute('aria-pressed', String(template));
   }
@@ -217,7 +217,7 @@
       var r = B.bundle(files, { helper: helperText, main: 'index.html' });
       $('name').value = ('My ' + t.name).slice(0, 60); $('icon').value = t.icon;
       drawClasses([]);   // he chooses the classes himself, also when he has only one
-      showBundle(r, files.length, []);
+      showBundle(r, files.length, []); $('gallery').hidden = true;
       $('fileNote').textContent = 'Your own copy of "' + t.name + '" is ready. Name it, look at the preview and tick your classes. The original does not change.';
       $('name').focus(); $('name').select();
     }).catch(function (e) { if (pick === state.pick) $('err').textContent = e.message; });

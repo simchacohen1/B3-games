@@ -154,7 +154,7 @@ test('5. start from an existing tool: own copy, preview, upload to a ticked clas
   await preview.getByLabel('Your answer').fill('Adam');
   await expect(preview.locator('#pageNum')).toHaveText('Page 1 of 4');
   await shot('05-template-preview');
-  await teacher.getByRole('button', { name: 'Close' }).click();
+  await teacher.locator('#closePreview').click();
   expect(uploads.length, 'the preview sends nothing').toBe(before);
   expect(await teacher.locator('#classes input:checked').count(), 'no class is ticked for him').toBe(0);
   await teacher.locator(`#classes input[value="${CLASS}"]`).check();

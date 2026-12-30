@@ -13,11 +13,14 @@ test('make my own copy, name it, preview it as a boy and as the teacher, tick a 
   await page.getByRole('button', { name: 'Start from an existing tool' }).click();
   await expect(page.locator('[data-template="page-questions"]')).toBeVisible();
   await page.screenshot({ path: path.join(SHOTS, info.project.name + '-1-gallery.png') });
+  // The site's own top bar and staging line take 115 px above this page: the whole form must still fit at 1366x768.
+  expect(await page.evaluate(() => document.querySelector('main')!.getBoundingClientRect().bottom)).toBeLessThanOrEqual(768 - 115);
   await page.getByRole('button', { name: 'Make my own copy' }).click();
   await expect(page.locator('#name')).toHaveValue('My Page-by-page questions');
   await expect(page.locator('#warn')).toBeHidden();
   await expect(page.locator('#classes input')).not.toBeChecked();
   await page.locator('#name').fill('Parsha review');
+  expect(await page.evaluate(() => document.querySelector('main')!.getBoundingClientRect().bottom)).toBeLessThanOrEqual(768 - 115);
 
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
   await frame(page).getByLabel('Your answer').fill('Adam');
