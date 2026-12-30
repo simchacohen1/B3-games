@@ -45,3 +45,25 @@ test('the teacher page saves off as false and on as nothing saved', () => {
   assert.match(html, /id="showLevels"/);
   assert.match(html, /on\?ref\.remove\(\):ref\.set\(false\)/);
 });
+
+// The flame ring stays on screen when levels are hidden, so it must not show saved time or progress.
+test('the flame ring follows recent voice only: saved minutes do not move it and it falls when quiet', () => {
+  const { createMeter } = require('../chayus-meter/core.js');
+  function listen(savedSeconds) {
+    const m = createMeter({ calibrationMs: 0 }); m.start(0);
+    if (savedSeconds) m.adoptCountedSeconds(savedSeconds);
+    let t = 0;
+    const feed = (level, ms) => { for (let i = 0; i < ms / 200; i++) { t += 200; m.sample(level, t); } return m.live(); };
+    const spoken = feed(0.15, 8000).steadiness;
+    const quiet = feed(0, 60000).steadiness;
+    return { spoken, quiet, counted: m.live().countedSeconds };
+  }
+  const fresh = listen(0), longDay = listen(1500);
+  assert.ok(fresh.spoken > 0.2, 'ring rises while he is heard: ' + fresh.spoken);
+  assert.ok(fresh.quiet < 0.05, 'ring empties again when quiet: ' + fresh.quiet);
+  assert.equal(longDay.spoken, fresh.spoken);
+  assert.equal(longDay.quiet, fresh.quiet);
+  assert.ok(longDay.counted >= 1500);
+  const panel = require('node:fs').readFileSync(require('node:path').join(__dirname, '../chayus-meter/panel.js'), 'utf8');
+  assert.match(panel, /strokeDashoffset = \(RING \* \(1 - \(shown === 'calibrating' \? 1 : steadiness\)\)\)/);
+});
