@@ -192,12 +192,11 @@ test('a slow first sign-in (the claim takes 5 seconds): the buttons show by them
 });
 
 // Owner, 29 Dec 2026: regular teachers use the Quiz Center only. The weekly marks reminder opens the separate Sync to Nigri page.
-async function teacherHome(page: Page, beforeClass?: () => Promise<void>) {
+async function teacherHome(page: Page) {
   await page.goto(`${origin}/teacher-home.html?class=et`, { waitUntil: 'domcontentloaded' });
   const ask = page.locator('#b3ClassGate'), shell = page.locator('#thShell');
   await expect(ask.or(shell).filter({ visible: true }).first()).toBeVisible({ timeout: 45000 });
   await page.waitForTimeout(1500);
-  if (beforeClass) { await expect(ask).toBeVisible(); await beforeClass(); }
   if (await ask.isVisible()) { await ask.locator('select').selectOption('et'); await ask.getByRole('button', { name: 'Open this class' }).click(); }
   await expect(ask).toBeHidden({ timeout: 15000 });
   await expect(shell).toBeVisible({ timeout: 45000 });
@@ -214,10 +213,18 @@ test('Teacher Home: a B3 ET teacher whose school check says yes gets no weekly m
 
     // Control: with the line from before this change, the same teacher in the same browser does get it. So "not shown" below means something.
     const before = await t.open();
-    await teacherHome(before, async () => {
-      const swapped = await before.evaluate(([now, was]) => (0, eval)(`(() => { const src = weeklyMarksReminder.toString(); if (!src.includes(${JSON.stringify(now)})) return false; weeklyMarksReminder = (0, eval)('(' + src.replace(${JSON.stringify(now)}, ${JSON.stringify(was)}) + ')'); return true; })()`), [OWNER_LINE, BEFORE_LINE]);
-      expect(swapped).toBe(true);
-    });
+    await teacherHome(before);
+    const run = (from: string, to: string) => before.evaluate(async ([now, was, path]) => {
+      const w = window as any, page = (code: string) => (0, eval)(code), src: string = page('weeklyMarksReminder.toString()');
+      if (!src.includes(now)) return 'line not found';
+      page('weeklyMarksReminder = (' + src.replace(now, was) + ')');
+      const snap = await w.firebase.database().ref(path).once('value');
+      await page('weeklyMarksReminder')(w.firebase.auth().currentUser, ['et'], [snap]);
+      return 'ran';
+    }, [from, to, `${W}/classes/et`]);
+    expect(await run(OWNER_LINE, OWNER_LINE)).toBe('ran');      // the page as it is now
+    await expect(before.locator(note)).toBeHidden();
+    expect(await run(OWNER_LINE, BEFORE_LINE)).toBe('ran');     // the same call with the old line
     await expect(before.locator(note)).toBeVisible({ timeout: 20000 });
     await before.close();
 
