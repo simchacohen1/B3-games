@@ -192,18 +192,36 @@ test('a slow first sign-in (the claim takes 5 seconds): the buttons show by them
 });
 
 // Owner, 29 Dec 2026: regular teachers use the Quiz Center only. The weekly marks reminder opens the separate Sync to Nigri page.
+async function teacherHome(page: Page) {
+  await page.goto(`${origin}/teacher-home.html?class=et`, { waitUntil: 'domcontentloaded' });
+  const ask = page.locator('#b3ClassGate'), shell = page.locator('#thShell');
+  await expect(ask.or(shell).filter({ visible: true }).first()).toBeVisible({ timeout: 45000 });
+  await page.waitForTimeout(1500);
+  if (await ask.isVisible()) { await ask.locator('select').selectOption('et'); await ask.getByRole('button', { name: 'Open this class' }).click(); }
+  await expect(ask).toBeHidden({ timeout: 15000 });
+  await expect(shell).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#homeClassPick')).toHaveValue('et', { timeout: 20000 });
+}
+const OWNER_LINE = 'if(!isOwnerUser(user))return; // owner only', BEFORE_LINE = 'if(previewActive)return; // owner only';
 test('Teacher Home: a B3 ET teacher whose school check says yes gets no weekly marks reminder and no Sync to Nigri link; the owner still gets it', async ({ browser }, info) => {
   const t = await browserFor(browser), o = await browserFor(browser, true);
   try {
     const quiz = await t.open();
     await googleSignIn(quiz, 'et');
     await expect.poll(() => hidden(quiz), { timeout: 15000 }).toEqual([]);   // the check really says yes for this teacher
+    const note = '#weeklyMarksNote';
+
+    // Control: with the line from before this change, the same teacher in the same browser does get it. So "not shown" below means something.
+    const before = await t.open();
+    await before.route(/\/teacher-home\.html/, async r => { const res = await r.fetch(), body = await res.text(); expect(body).toContain(OWNER_LINE); await r.fulfill({ response: res, body: body.replace(OWNER_LINE, BEFORE_LINE) }); });
+    await teacherHome(before);
+    await expect(before.locator(note)).toBeVisible({ timeout: 20000 });
+    await before.close();
+
     const home = await t.open();
-    await home.goto(`${origin}/teacher-home.html?class=et`, { waitUntil: 'domcontentloaded' });
-    await expect(home.locator('#thShell')).toBeVisible({ timeout: 45000 });
-    await expect(home.locator('#homeClassPick')).toHaveValue('et', { timeout: 20000 });
-    await home.waitForTimeout(5000);
-    await expect(home.locator('#weeklyMarksNote')).toBeHidden();
+    await teacherHome(home);
+    await home.waitForTimeout(6000);
+    await expect(home.locator(note)).toBeHidden();
     await expect(home.locator('#weeklyMarksOpen')).toHaveCount(0);
     await expect(home.locator('a[href*="sync-to-nigri"]')).toHaveCount(0);
     await home.screenshot({ path: info.outputPath('teacher-home-regular-teacher.png') });
@@ -213,10 +231,12 @@ test('Teacher Home: a B3 ET teacher whose school check says yes gets no weekly m
     await own.getByRole('button', { name: 'Sign in with Google' }).click();
     await expect(own.locator('#ownerArea')).toBeVisible({ timeout: 30000 });
     const mail: string = await own.evaluate(() => (window as any).firebase.auth().currentUser.email.toLowerCase());
+    // The local site's owner is fictional; tell the owner check about him in this browser only.
+    await own.route(/\/owner-teacher-view\.js/, async r => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/const OWNER_EMAIL = '[^']+'/, `const OWNER_EMAIL = '${mail}'`) }); });
     await write({ [`${W}/teacherInvites/${mail.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')}`]: { email: mail, name: 'Fictional Owner', active: true, schoolId: 'nigri_school', classIds: { et: true } } });
-    await own.goto(`${origin}/teacher-home.html?class=et`, { waitUntil: 'domcontentloaded' });
-    await expect(own.locator('#weeklyMarksNote')).toBeVisible({ timeout: 45000 });
-    await expect(own.locator('#weeklyMarksNote')).toContainText('Weekly marks ready to send');
+    await teacherHome(own);
+    await expect(own.locator(note)).toBeVisible({ timeout: 30000 });
+    await expect(own.locator(note)).toContainText('Weekly marks ready to send');
     await own.screenshot({ path: info.outputPath('teacher-home-owner.png') });
     expect([...t.sent, ...o.sent]).toEqual([]);
   } finally { for (const x of [t, o]) { await x.context.unrouteAll({ behavior: 'ignoreErrors' }); await x.context.close(); } }
