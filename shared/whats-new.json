@@ -10,8 +10,10 @@
           "icon": "🎓",
           "items": [
             "Davening player: the list of davening parts now folds away, so you can see the player and the boys' live meters together. Press Edit to open it.",
+            "Posuk Practice: a part a boy finished is kept on his computer until it is saved. If the page loads again or the internet stops, it comes back and saves by itself.",
             "Posuk Practice: your recorded example now has a bar to go back or skip ahead, and a speed: 0.5×, 0.75×, 1×, 1.25× or 1.5×.",
-            "Homework: after you press Mark done, the assignment shows one clear Done, with no extra Mark done on its parts. The pages he really sent still show."
+            "Homework: after you press Mark done, the assignment shows one clear Done, with no extra Mark done on its parts. The pages he really sent still show.",
+            "Hebrew tiles: the words of Bereishis פרק כ״ג and כ״ד א׳–ג׳ now have their English, names too, and Find the Shoresh has nouns too. Change or remove any word in Check words."
           ]
         }
       ]
@@ -24,6 +26,7 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "My lab: you can now upload your tool as one ZIP file. Choosing the files one by one still works.",
             "Yiddish teacher page: a new chart shows which boy knows which word, for both stories. Filter by story, step or status, and click a word, a boy or a box to see more.",
             "Daily points and Attendance reports: a day with points but no attendance now says it was not recorded, instead of present.",
             "Activity History: work of a boy who is in two classes is now counted once, not twice, and “?” shows when something could not be read.",
