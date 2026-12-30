@@ -38,7 +38,7 @@ test('principal home has the button; view-as shows the same; a teacher has none'
   try {
     // 1. The principal's own home.
     await signInAdult(page, principal!, SITE);
-    await page.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${SITE}/teacher-home.html?pv=reports`, { waitUntil: 'domcontentloaded' });
     const btn = page.locator('#phUsage');
     await expect(btn).toBeVisible({ timeout: 60000 });
     await expect(btn).toContainText('School usage report');
@@ -69,7 +69,7 @@ test('principal home has the button; view-as shows the same; a teacher has none'
     await op.waitForFunction(() => !!(window as any).B3TeacherPreview && !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 60000 });
     const pHref = await previewLink(op, principal!.email, true);
     expect(pHref, 'principal is in the view-as list').toContain('#principal');
-    await op.goto(`${SITE}/${pHref}`, { waitUntil: 'domcontentloaded' });
+    await op.goto(`${SITE}/${pHref.replace('#', '&pv=reports#')}`, { waitUntil: 'domcontentloaded' });
     await expect(op.locator('#teacherPreviewBanner')).toContainText('Viewing as', { timeout: 60000 });
     await expect(op.locator('#thHomeBox')).toBeHidden();   // Principal Home, not the class tiles
     await expect(op.locator('#phUsage')).toBeVisible();
