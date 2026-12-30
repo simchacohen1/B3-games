@@ -1,7 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS, keepByAssignmentView } from './staging-common';
+import { branchTest } from './branch-build';
 
 // #347 (29 Dec 2026 classroom report): after the teacher's whole-assignment Mark done, the single Workbook part still said
 // "Not done yet" with its own Mark done. On the REAL staging homework server (no mocks), with the run's own fictional class:
@@ -13,6 +14,7 @@ import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS
 // Both homeworks are deleted permanently at the end, also when the test fails.
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-accepted-parts.spec.ts" -f students=5
 const SITE = String(process.env.FTT_HWACCEPT_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWACCEPT_PREVIEW must be a fun-torah-tools-staging address.');
 // The homework page and server only work on the main staging address, so the test runs there and serves this branch's
 // files from its own preview (latest main + this branch), as homework-posuk-autotick.spec.ts does.
@@ -31,6 +33,7 @@ test.setTimeout(540000);
 const LIVE_SERVERS = FORBIDDEN_HOSTS.filter(h => /firebaseio|cloudfunctions|firebaseapp|firebasestorage/.test(h));
 const namesLiveServer = (text: string) => { const t = text.toLowerCase(); return LIVE_SERVERS.some(h => t.includes(h)); };
 async function serveBranch(page: Page) {
+  if (SITE === HW_SITE) return;   // no free preview place: branchTest already gives this browser the branch's own pages
   await page.route(u => u.origin === HW_SITE, async r => {
     if (r.request().method() !== 'GET') return r.continue();
     const u = new URL(r.request().url());

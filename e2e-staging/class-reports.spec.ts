@@ -1,13 +1,15 @@
-import { test, expect, type Page, type FrameLocator } from '@playwright/test';
+import { test as base, expect, type Page, type FrameLocator } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult, watchPage, keepByAssignmentView } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
+import { branchTest, fetchBranchFirst } from './branch-build';
 
 // Class Reports: the tools on the left, one filter bar on top, and each tool's own by-boy page on the right.
 // Needs fresh fictional boys (students=6): their work is written to the staging database here and removed after.
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="class-reports.spec.ts" -f students=6
 const SITE = String(process.env.FTT_CR_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_CR_PREVIEW must be a fun-torah-tools-staging address.');
 const HW_SITE = 'https://fun-torah-tools-staging.web.app';   // the homework server only answers the main staging address
 const CLASS = String(process.env.FTT_CR_CLASS || ''), BOYS_FILE = String(process.env.FTT_CR_BOYS || ''), TOKEN = String(process.env.ACCESS_TOKEN || '');
@@ -238,11 +240,11 @@ test('Assignments: By boy, with the shared filters', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
   await watchPage(page);
   // The homework server only answers the main staging address, so this branch's files are shown there.
-  for (const p of ['/class-reports/index.html', '/class-reports/core.js', '/shared/report-view.js'])
+  if (SITE !== HW_SITE) for (const p of ['/class-reports/index.html', '/class-reports/core.js', '/shared/report-view.js'])   // with no preview, branchTest serves them
     await page.route(u => u.origin === HW_SITE && u.pathname === p, async r => { const res = await fetch(SITE + p); await r.fulfill({ status: 200, contentType: res.headers.get('content-type') || 'text/html', body: await res.text() }); });
   const branchPage = fs.readFileSync(path.join(__dirname, '..', 'assignment-center', 'teacher.html'), 'utf8');
   await page.route(u => u.origin === HW_SITE && u.pathname === '/assignment-center/teacher.html', async r => {
-    const live = await (await r.fetch()).text(), head = live.indexOf('<head>') + 6, added = live.slice(head, live.indexOf('<script src="../teacher-page-guard.js'));
+    const live = await (await fetchBranchFirst(r)).body.toString('utf8'), head = live.indexOf('<head>') + 6, added = live.slice(head, live.indexOf('<script src="../teacher-page-guard.js'));
     if (!/staging\/firebase-config\.generated\.js/.test(added)) throw new Error('Staging homework page has no staging config scripts.');
     const i = branchPage.indexOf('<head>') + 6;
     await r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: branchPage.slice(0, i) + added + branchPage.slice(i) });

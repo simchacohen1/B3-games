@@ -1,5 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import { HOMEWORK_SITE, loadCredentials, watchPage, expectStagingIsolation, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
+import { branchTest } from './branch-build';
+const test = branchTest(HOMEWORK_SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 
 // Issue #629: a teacher records spoken instructions on an assignment; students press play to hear them.
 // Chromium's fake microphone plays a tone, so real recordings are made without a person.

@@ -1,5 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import { HOMEWORK_SITE, loadCredentials, watchPage, expectStagingIsolation, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
+import { branchTest } from './branch-build';
+const test = branchTest(HOMEWORK_SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 
 // Issue #621: standalone "Message your teacher" / "Messages from students" threads,
 // Since #647 these older shared threads live under "Earlier messages" in the Messages tab/screen

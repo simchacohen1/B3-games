@@ -1,8 +1,9 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, watchPage, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
+import { branchTest, fetchBranchFirst } from './branch-build';
 
 // Assignments "By boy" (21 Dec 2026), on the REAL staging homework server. The fictional teacher gives five fresh fictional boys three
 // assignments (one already past due) and puts each boy in a different state. "By boy" must show one row per boy, worst first, with
@@ -11,6 +12,7 @@ import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 // class's morning list (window.HW_MORNING_BOYS_TEST, the staging stand-in for the real B3 lists) and must not be shown.
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-by-boy.spec.ts" -f students=5
 const SITE = String(process.env.FTT_HWBYBOY_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWBYBOY_PREVIEW must be a fun-torah-tools-staging address.');
 // The homework page and its server only work on the main staging address (its staging guard and the server's allowed addresses
 // refuse a branch's own preview channel). So the test runs there, and this branch's teacher page and boy-progress.js are served
@@ -44,7 +46,7 @@ test('By boy: one row per boy, worst first, coloured bar, missing names, small t
     .replace(/\/\*morning-lists\*\/[\s\S]*?\/\*end-morning-lists\*\//, '(typeof window !== "undefined" && window.HW_MORNING_BOYS_TEST) || {}');
   if (/chaikin/.test(branchScript)) throw new Error('real lists must not be served');
   await t.route(u => u.origin === HW_SITE && u.pathname === '/assignment-center/teacher.html', async r => {
-    const live = await (await r.fetch()).text();
+    const live = await (await fetchBranchFirst(r)).body.toString('utf8');
     const head = live.indexOf('<head>') + 6;
     const added = live.slice(head, live.indexOf('<script src="../teacher-page-guard.js'));
     if (!/staging\/firebase-config\.generated\.js/.test(added)) throw new Error('Staging homework page has no staging config scripts.');

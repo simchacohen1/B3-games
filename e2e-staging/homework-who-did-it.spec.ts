@@ -1,8 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
-import { branchBuild } from './branch-build';
+import { branchTest } from './branch-build';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // #1663 Who did it?, on the REAL staging homework server (no mocks), with fresh fictional boys made for this run.
@@ -21,6 +21,7 @@ import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-who-did-it.spec.ts" -f students=5
 // students=5 is required: fewer gives no fresh boys and the test skips itself (NOT VERIFIED).
 const SITE = String(process.env.FTT_HWWDI_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWWDI_PREVIEW must be a fun-torah-tools-staging address.');
 const HW_SITE = 'https://fun-torah-tools-staging.web.app';
 const BOYS_FILE = process.env.FTT_HWWDI_BOYS || '';
@@ -53,8 +54,7 @@ async function serveBranch(page: Page) {
 }
 const READS = ['authorizedClasses', 'teacherList', 'dmUnread', 'dmInbox', 'fileRead', 'instructionVoiceRead'];
 
-test('Who did it? on the real server: opens first, honest marks, real work beside the grid, saved changes after a reload', async ({ browser: real }) => {
-  const browser = await branchBuild(real, SITE);   // a preview address: unchanged; the main staging address: this branch's own build
+test('Who did it? on the real server: opens first, honest marks, real work beside the grid, saved changes after a reload', async ({ browser }) => {
   fs.mkdirSync(SHOTS, { recursive: true });
   const classId = boys!.classId, B = boys!.boys;
   const now = Date.now(), day = 86400000, stamp = now.toString(36).slice(-5);

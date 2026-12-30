@@ -1,9 +1,10 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult, keepByAssignmentView } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
+import { branchTest, fetchBranchFirst } from './branch-build';
 
 // Teacher Home "Waiting for you": red totals on the tiles / menu and one line on top with a class tag, for ALL of the teacher's own classes.
 // The fictional TEST-ALEF teacher with the run's own TWO temporary classes ("ET Test" and "WT Test"; the page is told these two are the
@@ -11,6 +12,7 @@ import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 // (homework handed in, Posuk recordings, a Chazara request, a prize purchase, an unread message, a bug report) and removes them after.
 //   FTT_THWAIT_PREVIEW, FTT_THWAIT_CLASS, FTT_THWAIT_CLASS2, FTT_THWAIT_SHOTS, FTT_STAGING_CREDENTIALS_FILE. ci:owner-teaches
 const SITE = String(process.env.FTT_THWAIT_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_THWAIT_PREVIEW must be a fun-torah-tools-staging address.');
 const CLASS = String(process.env.FTT_THWAIT_CLASS || ''), CLASS2 = String(process.env.FTT_THWAIT_CLASS2 || '');
 for (const c of [CLASS, CLASS2]) if (c && (!/^TEST-[A-Z0-9-]+$/.test(c) || ['TEST-ALEF', 'TEST-BEIS'].includes(c))) throw new Error('Use your own temporary classes.');
@@ -88,9 +90,9 @@ async function allowHomework(page: Page) {
   // The Homework page also refuses unknown preview addresses (staging-guard.js). Allow this one; it still insists on the staging project.
   // Both files keep their own copy of the address list; only this preview is let through, and only for the staging project.
   const allow = async (file: RegExp, from: string, to: string) => page.context().route(file, async route => {
-    const r = await route.fetch(), body = await r.text();
+    const r = await fetchBranchFirst(route), body = r.body.toString('utf8');
     if (!body.includes(from)) throw new Error(String(file) + ' changed');
-    await route.fulfill({ response: r, body: body.replace(from, () => to) });
+    await route.fulfill({ status: r.status, contentType: r.contentType, body: body.replace(from, () => to) });
   });
   const mine = JSON.stringify(new URL(SITE).hostname);
   await allow(/assignment-center\/staging-guard\.js/, 'var hostOk = ', 'var hostOk = host === ' + mine + ' || ');
@@ -106,9 +108,9 @@ const badTiles = (page: Page) => page.$$eval('.th-tile.has-wait', els => els.fla
 // This account also teaches the shared fixture and the classes of other runs going on now: the page sees the run's two classes only.
 async function onlyMyTwo(page: Page) {
   await page.context().route(/\/teacher-home(\.html)?(\?|$)/, async route => {
-    const r = await route.fetch(), body = await r.text(), from = 'const ids=access.classIds||[],snaps=';
+    const r = await fetchBranchFirst(route), body = r.body.toString('utf8'), from = 'const ids=access.classIds||[],snaps=';
     if (!body.includes(from)) throw new Error('teacher-home.html changed');
-    await route.fulfill({ response: r, body: body.replace(from, () => `const ids=(access.classIds||[]).filter(x=>${JSON.stringify([CLASS, CLASS2])}.includes(x)),snaps=`) });
+    await route.fulfill({ status: r.status, contentType: r.contentType, body: body.replace(from, () => `const ids=(access.classIds||[]).filter(x=>${JSON.stringify([CLASS, CLASS2])}.includes(x)),snaps=`) });
   });
 }
 async function openHome(page: Page, account: { email: string; password: string }, two = true) {
@@ -405,9 +407,9 @@ test('principal: the supervised teachers\' classes are not the principal\'s own,
     // The fictional principal has two classes and supervises nobody. Here the page is told that TEST-ALEF comes from a supervised teacher.
     await allowHomework(page);
     await page.context().route(/\/teacher-home(\.html)?(\?|$)/, async route => {
-      const r = await route.fetch(), body = await r.text(), from = 'const principal=access.accountType==="principal";';
+      const r = await fetchBranchFirst(route), body = r.body.toString('utf8'), from = 'const principal=access.accountType==="principal";';
       if (!body.includes(from)) throw new Error('teacher-home.html changed');
-      await route.fulfill({ response: r, body: body.replace(from, () => `access={...access,supervisedTeachers:{t1:{name:'Test Teacher',classIds:{'TEST-ALEF':true}}}};` + from) });
+      await route.fulfill({ status: r.status, contentType: r.contentType, body: body.replace(from, () => `access={...access,supervisedTeachers:{t1:{name:'Test Teacher',classIds:{'TEST-ALEF':true}}}};` + from) });
     });
     await signInAdult(page, principal!, SITE);
     await page.goto(SITE + '/teacher-home.html?classes=1', { waitUntil: 'domcontentloaded' });

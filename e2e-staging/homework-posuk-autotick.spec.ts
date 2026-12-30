@@ -1,7 +1,8 @@
-import { test, expect, type Page, type BrowserContext } from '@playwright/test';
+import { test as base, expect, type Page, type BrowserContext } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS, keepByAssignmentView } from './staging-common';
+import { branchTest } from './branch-build';
 
 // #1574 (27 Dec 2026), on the REAL staging homework server and Posuk Practice. Fictional teacher, fresh fictional boys.
 // The teacher gives a Posuk Practice homework (Bereishis 1:5, Reading). Boy 1 goes STRAIGHT to Posuk Practice (no homework link),
@@ -10,6 +11,7 @@ import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-posuk-autotick.spec.ts" -f students=5
 // (students=5 is required: the runner makes fresh boys only for more than 4; with fewer the test skips as NOT VERIFIED.)
 const SITE = String(process.env.FTT_HWPOSUK_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWPOSUK_PREVIEW must be a fun-torah-tools-staging address.');
 // The homework page and server only work on the main staging address, so the test runs there and serves this branch's pages.
 const HW_SITE = 'https://fun-torah-tools-staging.web.app';
@@ -38,6 +40,7 @@ const shot = async (page: Page, name: string) => { await page.waitForTimeout(500
 const LIVE_SERVERS = FORBIDDEN_HOSTS.filter(h => /firebaseio|cloudfunctions|firebaseapp|firebasestorage/.test(h));
 const namesLiveServer = (text: string) => { const t = text.toLowerCase(); return LIVE_SERVERS.some(h => t.includes(h)); };
 async function serveBranch(page: Page) {
+  if (SITE === HW_SITE) return;   // no free preview place: branchTest already gives this browser the branch's own pages
   await page.route(u => u.origin === HW_SITE, async r => {
     if (r.request().method() !== 'GET') return r.continue();
     const u = new URL(r.request().url());

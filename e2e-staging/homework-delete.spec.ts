@@ -1,5 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
 import { HOMEWORK_SITE, loadCredentials, watchPage, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
+import { branchTest } from './branch-build';
+const test = branchTest(HOMEWORK_SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 
 // Fictional TEST-ALEF teacher and student only. Not part of the scheduled monitor (no @auth tag).
 const credentials = loadCredentials();

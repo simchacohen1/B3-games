@@ -1,8 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, watchPage, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
-import { branchBuild } from './branch-build';
+import { branchTest } from './branch-build';
 
 // #1663 Who did it? with #1662's class fix, on the REAL staging homework server with TWO temporary fictional classes made for
 // this run (class 1: test_student_alef and test_student_alef2; class 2: test_student_alef only). The sign-in token is made slow on
@@ -14,6 +14,7 @@ import { branchBuild } from './branch-build';
 // Only the fictional teacher's own test homework is made (and deleted). No rules, functions, permissions or real records.
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-who-did-it-classes.spec.ts" -f students=2
 const SITE = String(process.env.FTT_HWWDC_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWWDC_PREVIEW must be a fun-torah-tools-staging address.');
 const HW_SITE = 'https://fun-torah-tools-staging.web.app';
 const C1 = String(process.env.FTT_HWWDC_CLASS || ''), C2 = String(process.env.FTT_HWWDC_CLASS2 || ''), TOKEN = String(process.env.ACCESS_TOKEN || '');
@@ -47,8 +48,7 @@ async function serveBranch(page: Page) {
   });
 }
 
-test('Who did it?: a quick class switch during a slow sign-in shows, asks for and saves only the right class', async ({ browser: real }) => {
-  const browser = await branchBuild(real, SITE);   // a preview address: unchanged; the main staging address: this branch's own build
+test('Who did it?: a quick class switch during a slow sign-in shows, asks for and saves only the right class', async ({ browser }) => {
   fs.mkdirSync(SHOTS, { recursive: true });
   const tag = Date.now().toString(36).slice(-5);
   const grants: Record<string, unknown> = {};
