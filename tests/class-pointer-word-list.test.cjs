@@ -53,6 +53,21 @@ test('the owner’s words of 23:17: literal English, and nouns by their base wor
   assert.equal(P.make('shoresh',s.filter(r=>r.label&&!pointed(r.label)),T.LIMITS).activity.instruction,'Drag each word to its shoresh');
 });
 
+test('final review: one word is one label everywhere, and "and plead!" follows Rashi on 23:8',()=>{
+  const all=kind=>PESUKIM.flatMap(p=>got(kind,p).map(r=>({at:p.perek+':'+p.pasuk,word:r.word.replace(/[^א-ת]/g,''),label:r.label})));
+  const meaning=(at,word)=>all('meaning').find(r=>r.at===at&&r.word===word).label;
+  assert.equal(meaning('23:8','ופגעו'),'and plead!');
+  assert.equal(meaning('23:9','בכסף'),'with silver');
+  assert.equal(meaning('23:6','בתוכנו'),'in our midst');assert.equal(meaning('23:9','בתוככם'),'in your midst');
+  // A word that belongs to the next one says "of", like "the cave of".
+  for(const [at,word,english] of [['23:7','לעם','to the nation of'],['23:12','עם','the nation of'],['23:13','עם','the nation of'],['23:10','שער','the gate of'],['23:18','שער','the gate of'],['23:13','כסף','the silver of']])assert.equal(meaning(at,word),english,at);
+  // Two boxes for one base (פנה and פָּנִים, or עיר and עִיר) would mark a right answer wrong.
+  const byLetters=new Map();
+  for(const {label} of all('shoresh'))if(label){const bare=label.replace(/[^א-ת]/g,'');byLetters.set(bare,(byLetters.get(bare)||new Set()).add(label))}
+  for(const [bare,labels] of byLetters)assert.equal(labels.size,1,bare+': '+[...labels]);
+  assert.ok(!byLetters.has('פנים'));
+});
+
 test('a noun’s base word has nekudos and a shoresh is plain letters; the undecided ones are left to the teacher',()=>{
   for(const e of entries){
     if(!e.root)continue;

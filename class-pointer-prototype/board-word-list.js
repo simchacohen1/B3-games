@@ -36,7 +36,7 @@
 לְשָׂרָה|2|for Sarah|@name
 וְלִבְכֹּתָהּ|2|and to cry for her|בכה
 מֵעַל|3|from on|@small
-פְּנֵי|3,19|the face of|פָּנִים
+פְּנֵי|3,19|the face of|פנה
 מֵתוֹ|3|his dead one|מות
 בְּנֵי|3,5,10,11,16,18,20|the sons of|בֵּן
 חֵת|3,5,7,10,16,18,20|Cheis|@name
@@ -53,7 +53,7 @@
 אֲדֹנִי|6,11,15|my master|אָדוֹן
 נְשִׂיא|6|a leader of|נָשִׂיא
 אֱלֹהִים|6|G-d|@name
-בְּתוֹכֵנוּ|6|inside us|תוך
+בְּתוֹכֵנוּ|6|in our midst|תוך
 בְּמִבְחַר|6|in the choicest of|
 קְבָרֵינוּ|6|our graves|קבר
 קְבֹר|6,11,15|bury!|קבר
@@ -65,7 +65,7 @@
 מִמְּךָ|6|from you|@small
 מִקְּבֹר|6|from burying|קבר
 וַיִּשְׁתַּחוּ|7,12|and he bowed down|@ask
-לְעַם|7|to the nation|עַם
+לְעַם|7|to the nation of|עַם
 לִבְנֵי|7|to the sons of|בֵּן
 אִתָּם|8|with them|@small
 יֵשׁ|8||@small
@@ -73,7 +73,7 @@
 לִקְבֹּר|8|to bury|קבר
 מִלְּפָנַי|8|from before me|פנה
 שְׁמָעוּנִי|8|listen to me|שמע
-וּפִגְעוּ|8|and meet!|פגע
+וּפִגְעוּ|8|and plead!|פגע
 בְּעֶפְרוֹן|8|with Efron|@name
 בֶּן|8|the son of|בֵּן
 צֹחַר|8|Tzochar|@name
@@ -82,9 +82,9 @@
 הַמַּכְפֵּלָה|9,19|Machpelah|@name
 בִּקְצֵה|9|at the edge of|קצה
 שָׂדֵהוּ|9|his field|שָׂדֶה
-בְּכֶסֶף|9|with money|
+בְּכֶסֶף|9|with silver|
 יִתְּנֶנָּה|9|he will give it|נתן
-בְּתוֹכְכֶם|9|inside you|תוך
+בְּתוֹכְכֶם|9|in your midst|תוך
 לַאֲחֻזַּת|9,20|for a holding of|אחז
 וְעֶפְרוֹן|10|and Efron|@name
 עֶפְרוֹן|10,13,14,16,17|Efron|@name
@@ -92,7 +92,8 @@
 בְּאׇזְנֵי|10,13,16|in the ears of|אזן
 לְכֹל|10|to all|כָּל
 בָּאֵי|10,18|those who come to|בוא
-עִירוֹ|10,18|his city|עיר
+שַׁעַר|10,18|the gate of|
+עִירוֹ|10,18|his city|עִיר
 שְׁמָעֵנִי|11,13,15|listen to me|שמע
 הַשָּׂדֶה|11,13,17,20|the field|שָׂדֶה
 לָךְ|11|to you|@small
@@ -101,7 +102,8 @@
 נְתַתִּיהָ|11|I gave it|נתן
 לְעֵינֵי|11,18|to the eyes of|
 עַמִּי|11|my nation|עַם
-עַם|12,13||עַם
+עַם|12,13|the nation of|עַם
+כֶּסֶף|13|the silver of|
 לוּ|13|if only|@small
 מִמֶּנִּי|13|from me|@small
 שָׁמָּה|13|to there|@small
@@ -137,12 +139,12 @@
 בַּכֹּל|1|with everything|כָּל
 עַבְדּוֹ|2|his servant|עבד
 זְקַן|2|the elder of|זקן
-בֵּיתוֹ|2|his house|בית
+בֵּיתוֹ|2|his house|בַּיִת
 בְּכׇל|2|in all|כָּל
 נָא|2|please|@small
 יָדְךָ|2|your hand|יָד
 תַּחַת|2||@small
-יְרֵכִי|2|my thigh|ירך
+יְרֵכִי|2|my thigh|יָרֵךְ
 וְאַשְׁבִּיעֲךָ|3|and I will make you swear|שבע
 בַּה׳|3|by Hashem|@name
 אֱלֹהֵי|3|G-d of|@name

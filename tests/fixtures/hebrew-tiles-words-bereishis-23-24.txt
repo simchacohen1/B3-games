@@ -29,7 +29,7 @@
 וַיָּקׇם | and he got up | קום
 אַבְרָהָם | Avraham | (name)
 מֵעַל | from on | (small)
-פְּנֵי | the face of | פָּנִים
+פְּנֵי | the face of | פנה
 מֵתוֹ | his dead one | מות
 וַיְדַבֵּר | and he spoke | דבר
 אֶל־ | to | (small)
@@ -63,7 +63,7 @@
 נְשִׂיא | a leader of | נָשִׂיא
 אֱלֹהִים | G-d | (name)
 אַתָּה | you | (small)
-בְּתוֹכֵנוּ | inside us | תוך
+בְּתוֹכֵנוּ | in our midst | תוך
 בְּמִבְחַר | in the choicest of | בחר
 קְבָרֵינוּ | our graves | קבר
 קְבֹר | bury! | קבר
@@ -82,7 +82,7 @@
 וַיָּקׇם | and he got up | קום
 אַבְרָהָם | Avraham | (name)
 וַיִּשְׁתַּחוּ | and he bowed down | (ask)
-לְעַם־ | to the nation | עַם
+לְעַם־ | to the nation of | עַם
 הָאָרֶץ | the land | ארץ
 לִבְנֵי־ | to the sons of | בֵּן
 חֵת | Cheis | (name)
@@ -99,7 +99,7 @@
 מֵתִי | my dead one | מות
 מִלְּפָנַי | from before me | פנה
 שְׁמָעוּנִי | listen to me | שמע
-וּפִגְעוּ־ | and meet! | פגע
+וּפִגְעוּ־ | and plead! | פגע
 לִי | to me | (small)
 בְּעֶפְרוֹן | with Efron | (name)
 בֶּן־ | the son of | בֵּן
@@ -115,11 +115,11 @@
 אֲשֶׁר | that | (small)
 בִּקְצֵה | at the edge of | קצה
 שָׂדֵהוּ | his field | שָׂדֶה
-בְּכֶסֶף | with money | כסף
+בְּכֶסֶף | with silver | כסף
 מָלֵא | full | מלא
 יִתְּנֶנָּה | he will give it | נתן
 לִּי | to me | (small)
-בְּתוֹכְכֶם | inside you | תוך
+בְּתוֹכְכֶם | in your midst | תוך
 לַאֲחֻזַּת־ | for a holding of | אחז
 קָבֶר | a grave | קבר
 23:10
@@ -138,8 +138,8 @@
 חֵת | Cheis | (name)
 לְכֹל | to all | כָּל
 בָּאֵי | those who come to | בוא
-שַׁעַר־ | a gate | שער
-עִירוֹ | his city | עיר
+שַׁעַר־ | the gate of | שער
+עִירוֹ | his city | עִיר
 לֵאמֹר | to say | אמר
 23:11
 לֹא־ | not | (small)
@@ -164,14 +164,14 @@
 וַיִּשְׁתַּחוּ | and he bowed down | (ask)
 אַבְרָהָם | Avraham | (name)
 לִפְנֵי | before | פנה
-עַם | nation | עַם
+עַם | the nation of | עַם
 הָאָרֶץ | the land | ארץ
 23:13
 וַיְדַבֵּר | and he spoke | דבר
 אֶל־ | to | (small)
 עֶפְרוֹן | Efron | (name)
 בְּאׇזְנֵי | in the ears of | אזן
-עַם־ | nation | עַם
+עַם־ | the nation of | עַם
 הָאָרֶץ | the land | ארץ
 לֵאמֹר | to say | אמר
 אַךְ | only/but | (small)
@@ -180,7 +180,7 @@
 לוּ | if only | (small)
 שְׁמָעֵנִי | listen to me | שמע
 נָתַתִּי | I gave | נתן
-כֶּסֶף | silver | כסף
+כֶּסֶף | the silver of | כסף
 הַשָּׂדֶה | the field | שָׂדֶה
 קַח | take! | לקח
 מִמֶּנִּי | from me | (small)
@@ -260,8 +260,8 @@
 חֵת | Cheis | (name)
 בְּכֹל | in all | כָּל
 בָּאֵי | those who come to | בוא
-שַׁעַר־ | a gate | שער
-עִירוֹ | his city | עיר
+שַׁעַר־ | the gate of | שער
+עִירוֹ | his city | עִיר
 23:19
 וְאַחֲרֵי־ | and after | (small)
 כֵן | like this/so | (small)
@@ -275,7 +275,7 @@
 שְׂדֵה | the field of | שָׂדֶה
 הַמַּכְפֵּלָה | Machpelah | (name)
 עַל־ | on | (small)
-פְּנֵי | the face of | פָּנִים
+פְּנֵי | the face of | פנה
 מַמְרֵא | Mamre | (name)
 הִוא | she | (small)
 חֶבְרוֹן | Chevron | (name)
@@ -309,7 +309,7 @@
 אֶל־ | to | (small)
 עַבְדּוֹ | his servant | עבד
 זְקַן | the elder of | זקן
-בֵּיתוֹ | his house | בית
+בֵּיתוֹ | his house | בַּיִת
 הַמֹּשֵׁל | the one who rules | משל
 בְּכׇל־ | in all | כָּל
 אֲשֶׁר־ | that | (small)
@@ -318,7 +318,7 @@
 נָא | please | (small)
 יָדְךָ | your hand | יָד
 תַּחַת | under | (small)
-יְרֵכִי | my thigh | ירך
+יְרֵכִי | my thigh | יָרֵךְ
 24:3
 וְאַשְׁבִּיעֲךָ | and I will make you swear | שבע
 בַּה׳ | by Hashem | (name)
