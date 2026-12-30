@@ -31,6 +31,10 @@
   .student-bar strong{font-size:16px}.student-bar span{color:#64748b;font-size:13px}.student-bar button{border:0;border-radius:10px;padding:9px 12px;font-weight:700;cursor:pointer;background:#e2e8f0;color:#1f2937}
   .student-saved-files{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:7px 12px;border:1px solid #c7d2fe;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:13px;font-weight:800;text-decoration:none}
   .student-saved-files:hover{background:#e0e7ff}
+  .mivtza-panel{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 18px;max-width:760px;margin:8px auto;padding:8px 18px;border-radius:18px;background:linear-gradient(90deg,#1e3a8a,#6d28d9);color:#fff;box-shadow:0 4px 14px #1e3a8a40}
+  .mivtza-panel.hidden,.mivtza-count[hidden]{display:none}
+  .mivtza-day{font-size:18px}.mivtza-count{font-size:26px;font-weight:900;color:#fde68a}
+  .mivtza-open{padding:10px 22px;border-radius:999px;background:#fde68a;color:#1e1b4b;font-size:17px;font-weight:800;text-decoration:none}
   .login-card,.locked-card{max-width:520px;margin:24px auto;background:white;border-radius:20px;padding:26px;box-shadow:0 8px 24px rgba(0,0,0,.10);text-align:left}
   /* Student and teacher sign-in side by side; stacked (student first) on phones. */
   .sign-in-cards{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;align-items:stretch;max-width:1060px;margin:24px auto;padding:0 12px;box-sizing:border-box}
@@ -518,6 +522,8 @@ document.addEventListener("DOMContentLoaded",function(){
     <div id="teacherSignInMsg" class="login-msg" aria-live="polite"></div>
   </div>
   </div>
+
+  <div id="mivtzaPanel" class="mivtza-panel hidden" role="region" aria-label="Yud Shevat mivtza"></div>
 
   <div id="lockedCard" class="locked-card hidden">
     <div class="lock-icon">🔒</div>
@@ -1766,11 +1772,22 @@ document.addEventListener("DOMContentLoaded",function(){
   // Can he see something for this allowance on the home page (a tile, a link, or a lab tile drawn by labs/home-tiles.js)?
   function allowShows(allow){return allow.ids.some(id=>ALLOW_LINKS[id]||/^lab-/.test(id)||id==="homework");}
 
+  // The mivtza panel (shared/mivtza-home.js): only for a class with the sign, never in the emergency lock. Loaded only when it is needed.
+  let mivtzaHome=null;
+  function renderMivtza(){
+    const on=!!myStudentId&&!!myClassId&&!isAuthorizedTeacher&&!isGuest()&&!isStudentPreview&&!studentAccessRevoked&&myClassRecord?.toolGrants?.mivtza===true&&myClassRecord?.active!==false&&currentSettings.siteEnabled!==false;
+    if(!on){mivtzaHome?.then(m=>m.update("")).catch(()=>{});return;}
+    const key=myClassId+"/"+myStudentId;
+    mivtzaHome=mivtzaHome||["class-activities/common.js?v=20261229-approval1","shared/mivtza-home.js?v=20261230-mivtza1"].reduce((before,src)=>before.then(()=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s);})),Promise.resolve())
+      .then(()=>window.B3MivtzaHome.create({box:el("mivtzaPanel"),now:schoolNow,href:"class-activities/mivtza.html",ask:()=>window.ClassActivitiesApi.call({action:"mivtza"})}));
+    mivtzaHome.then(m=>m.update(key)).catch(()=>{mivtzaHome=null;});
+  }
   function renderStudentAccess(){
     el("classPointerStudentLink").classList.add("hidden"); // Student Pointer is now embedded in their activities.
     renderStudentSavedFilesLink();
     queueMicrotask(renderStudentNudges);
     queueMicrotask(renderCardLocks);
+    queueMicrotask(renderMivtza);
     setTeacherToolPairVisibility();
     // The authorized teacher account is never treated as ET or WT.
     if(isAuthorizedTeacher){

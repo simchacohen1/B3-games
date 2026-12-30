@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head><script src="/domain-redirect.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Mivtza · SOLS</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:system-ui,"Segoe UI",Arial,sans-serif;background:#f1f5f9;color:#0f172a}
+body{display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:12px;padding:8px 14px;background:#172033;color:#fff;min-height:52px}
+.bar h1{margin:0;font-size:18px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{flex:1;min-width:0;min-height:0;position:relative}
+main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+main>iframe[inert]{visibility:hidden}
+.msg{max-width:520px;margin:12vh auto;padding:18px 20px;border-radius:14px;background:#fff;border:1px solid #cbd5e1;text-align:center;font-size:17px}
+.msg button{margin-top:12px;padding:12px 26px;border:0;border-radius:12px;background:#2359a8;color:#fff;font:700 18px system-ui;cursor:pointer}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="bar"><span data-b3-nav></span><span id="icon" aria-hidden="true"></span><h1 id="title">Mivtza</h1></header>
+<main id="stage"><div class="msg" id="msg" role="status"><span id="msgText">Opening…</span><br><button id="again" type="button" hidden>Try again</button></div></main>
+<!-- No Class Activities page gate here: this page opens while Class Activities is locked. The server alone decides which mivtza, if any, is
+     open for this boy (backend/functions/class-activities-mivtza.cjs), and is asked again every few seconds. The address names nothing. -->
+<script src="../back-nav.js?v=20261224-pair3"></script>
+<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
+<script src="../firebase-config.js"></script>
+<script src="../teacher-addons-core.js?v=20261118-step2"></script>
+<script src="common.js?v=20261229-approval1"></script>
+<script src="progress.js?v=20261208-progress1"></script>
+<script src="use.js?v=20261223-reports1"></script>
+<script src="approval.js?v=20261230-mivtza1"></script>
+<script src="mivtza.js?v=20261230-mivtza1"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
+</body>
+</html>

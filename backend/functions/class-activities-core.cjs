@@ -17,6 +17,7 @@ const oneLockServer=require('./one-lock-server.cjs');
 const lockAllow=require('./lock-allow-server.cjs');
 const mirror=require('./class-activities-mirror.cjs');
 const approval=require('./class-activities-approval.cjs');
+const mivtza=require('./class-activities-mivtza.cjs');
 
 const WS='b3-2026';
 const base=`b3Games/workspaces/${WS}/`;
@@ -96,6 +97,11 @@ async function lockedFor({get,classId,studentId,now}){
   // "Allow now": the class is locked but the teacher let Class Activities through (the grant above still has to be on). The big LOCK
   // button locks the class AND every tool, so the allowance opens both locks. It counts only while the class is locked.
   return!lockAllow.allowedThroughLock({item:FEATURE,classId,settings:settings||{},classRow:{access:access||{},siteEnabled,schedule},itemAccess:await get(`multiplayerCenter/workspaces/${WS}/classes/${classId}/itemAccess`),date:new Date(now())});
+}
+
+// The same question for ONE activity: a running mivtza (class-activities-mivtza.cjs) is open for its classes while everything else stays locked.
+async function lockedForActivity({get,classId,studentId,now,record}){
+  return await lockedFor({get,classId,studentId,now})&&!await mivtza.through({get,record,classId,now});
 }
 
 async function loadRecord({get,id}){
@@ -183,10 +189,10 @@ function gameOf(board){
   return{key:'g'+Math.round(start),game:{at:start,scores}};
 }
 
-async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log}){
+async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,cache,now=Date.now,random=n=>crypto.randomBytes(n),log}){
   const get=store.get;
   const action=String(body?.action||'');
-  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers','approvalState','approvalSubmit','approvals','approvalDecide','distribution','assign'].includes(action))throw fail('Unknown request.',400);
+  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers','approvalState','approvalSubmit','approvals','approvalDecide','distribution','assign','mivtza','mivtzaGet','mivtzaSave','mivtzaPause','mivtzaTotals'].includes(action))throw fail('Unknown request.',400);
   const student=isStudent(identity);
   // "check" (must the open viewer close?) and "use" (time on screen) come from every open activity; they are not logged (too many).
   if(log&&action!=='check'&&action!=='use')log({action,uid:identity&&identity.uid});
@@ -246,9 +252,13 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     const {classId,studentId}=await authorizeStudent({get,identity}).catch(e=>{throw Object.assign(e,{reason:'not_in_class'})}),id=body?.id;
     const r=validAddonId(id)?await loadRecord({get,id}):null;
     if(!r||r.disabled||r.state.hidden===true||!(r.profile.classIds&&r.profile.classIds[classId]===true))throw no('That activity is not available.',404,'not_available');
-    if(await lockedFor({get,classId,studentId,now}))throw no('Class Activities are locked for your class right now.',403,'locked');
+    if(await lockedForActivity({get,classId,studentId,now,record:r}))throw no('Class Activities are locked for your class right now.',403,'locked');
     if(r.state.approval!==true)throw no('This activity does not use Teacher approval.',400,'not_enabled');
-    if(action==='approvalState')return approval.state({get,classId,id,studentId});
+    if(action==='approvalState'){
+      const s=await approval.state({get,classId,id,studentId}),m=await mivtza.load(get,id);
+      return m?{...s,mivtza:await mivtza.boyView({get,id,m,classId,studentId,own:s.entries,cache,now})}:s;
+    }
+    await mivtza.checkSubmit({get,id,classId,now});
     return approval.submit({store,classId,id,studentId,name:r.profile.name,raw:body.entry,now});
   }
   if(action==='approvals'||action==='approvalDecide'){
@@ -263,7 +273,38 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     // studentId as text, always: leaving it out must not skip the "is he in this class" check.
     await authorize({get,identity,classId,studentId:String(studentId||''),ownerEmail,stagingPassword});
     if(!validAddonId(id)||await get(`${ROOT}byClass/${classId}/${id}`)!==true)throw fail('That activity is no longer in this class, so its record cannot be changed.',404);
-    return approval.decide({store,classId,id,studentId,entryId:body.entryId,rev:body.rev,decision:body.decision,note:body.note,uid:identity.uid,now});
+    await mivtza.checkReview({get,id,now});
+    const decided=await approval.decide({store,classId,id,studentId,entryId:body.entryId,rev:body.rev,decision:body.decision,note:body.note,uid:identity.uid,now});
+    mivtza.forget(cache,classId,id);
+    return decided;
+  }
+
+  // ---- Mivtza (class-activities-mivtza.cjs): one approved-only activity that may be open while Class Activities is locked ----
+  if(action==='mivtza'){
+    if(!student)throw fail('Only a student can do that.');
+    const {classId,studentId}=await authorizeStudent({get,identity});
+    for(const aid of await idsForClass(get,classId)){
+      const m=await mivtza.load(get,aid),r=m&&await loadRecord({get,id:aid});
+      if(!r||r.disabled||r.state.hidden===true||!(r.profile.classIds&&r.profile.classIds[classId]===true))continue;
+      const found=await mivtza.forBoy({m,classId,record:r,now,locked:record=>lockedForActivity({get,classId,studentId,now,record})});
+      if(found)return{mivtza:found};
+    }
+    return{mivtza:null};
+  }
+  if(action==='mivtzaGet'||action==='mivtzaSave'||action==='mivtzaPause'||action==='mivtzaTotals'){
+    if(student)throw fail('Only a teacher can do that.');
+    const id=body?.id,classId=body?.classId,owner=isOwner(identity,ownerEmail);
+    // Who is asking comes first, so nobody else learns which activities exist.
+    if(action==='mivtzaGet'||action==='mivtzaSave'){if(!owner)throw fail('Only the site owner can do that.')}
+    else if(!(owner&&action==='mivtzaTotals'&&classId===undefined))await authorize({get,identity,classId,ownerEmail,stagingPassword});
+    const r=validAddonId(id)?await loadRecord({get,id}):null;
+    if(!r)throw fail('Choose a valid activity.',404);
+    if(action==='mivtzaSave')return mivtza.save({store,record:r,body,uid:identity.uid,now,clean:cleanText});
+    if(action==='mivtzaPause')return mivtza.pause({store,record:r,classId,paused:body.paused,now});
+    const m=await mivtza.load(get,id);
+    if(action==='mivtzaGet')return{mivtza:m||null};
+    if(!m||(classId!==undefined&&!(m.classes&&m.classes[classId])))throw fail('That mivtza is not in this class.',404);
+    return classId===undefined?mivtza.programTotals({get,id,m}):mivtza.classTotals({get,id,classId});
   }
 
   // ---- Student (and teacher preview) lists / opens / "still open?" checks ----
@@ -288,14 +329,14 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       // Must the open copy close? Closed = deleted, switched off, taken off this class, hidden (students), or the class/site locked.
       // A student who is no longer in the class gets an error from authorizeStudent above, which the viewer also treats as closed.
       let open=!!r&&!r.disabled&&r.profile.classIds&&r.profile.classIds[classId]===true;
-      if(open&&student)open=r.state.hidden!==true&&!await lockedFor({get,classId,studentId,now});
+      if(open&&student)open=r.state.hidden!==true&&!await lockedForActivity({get,classId,studentId,now,record:r});
       else if(open&&r.state.hidden===true)open=await canManage({get,identity,record:r,ownerEmail,stagingPassword});
       return{open:!!open};
     }
     if(!r||r.disabled||!(r.profile.classIds&&r.profile.classIds[classId]===true))throw fail('That activity is not available.',404);
     if(student){
       if(r.state.hidden===true)throw fail('Your teacher has hidden that activity.',404);
-      if(await lockedFor({get,classId,studentId,now}))throw fail('Class Activities are locked for your class right now.');
+      if(await lockedForActivity({get,classId,studentId,now,record:r}))throw fail('Class Activities are locked for your class right now.');
     }else if(r.state.hidden===true&&!await canManage({get,identity,record:r,ownerEmail,stagingPassword}))throw fail('That activity is hidden.',404);
     await pruneTokens({store,now}).catch(()=>{});
     const exp=Math.floor(now()/1000)+TOKEN_SECONDS;
@@ -402,6 +443,8 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       const n=(await idsForClass(get,c)).filter(x=>x!==id).length;
       if(n>=MAX_PER_CLASS)throw fail('That class already has '+MAX_PER_CLASS+' activities.',409);
     }
+    // A mivtza always needs approval: a new file that cannot send to the teacher would quietly end it.
+    if(existing&&!approval.MARK.test(body.html)&&(await mivtza.load(get,id))?.on===true)throw fail('This activity is a mivtza, so the new file must use Teacher approval too.',400);
     const stamp=now(),version=(existing?Number(existing.profile.version)||0:0)+1;
     const hash=crypto.createHash('sha256').update(body.html,'utf8').digest('hex');
     await bucket.file(`classActivities/${id}.html`).save(Buffer.from(body.html,'utf8'),{resumable:false,contentType:'text/html; charset=utf-8',metadata:{cacheControl:'no-store'}});
@@ -420,6 +463,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     // Replacing the file keeps every boy's saved progress unless the teacher chose "Reset progress".
     if(existing&&body.resetProgress===true)for(const c of new Set([...oldClasses,...classIds])){updates[`${PROGRESS}${c}/${id}`]=null;Object.assign(updates,await notDone(get,c,id))}
     await store.update(updates);
+    if(existing)await mivtza.sync({store,id,record:await loadRecord({get,id})});
     return{id,version,size,replaced:!!existing,progressReset:!!existing&&body.resetProgress===true};
   }
 
@@ -432,6 +476,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     const updates={[`${ROOT}owners/${id}`]:null,[`${ROOT}byOwner/${record.owner}/${id}`]:null,[`${ROOT}profile/${id}`]:null,[`${ROOT}state/${id}`]:null,[PREVIEWS+id]:null};
     for(const c of Object.keys(record.profile.classIds||{})){updates[`${ROOT}byClass/${c}/${id}`]=null;updates[`${PROGRESS}${c}/${id}`]=null;updates[`${USE}${c}/${id}`]=null}
     await store.update(updates);
+    await mivtza.sync({store,id,record:null});
     await bucket.file(`classActivities/${id}.html`).delete({ignoreNotFound:true}).catch(()=>{});
     return{deleted:true};
   }
@@ -481,6 +526,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     for(const c of add){updates[`${ROOT}byClass/${c}/${id}`]=true;updates[`${ROOT}profile/${id}/classIds/${c}`]=true;has[c]=true;if(!await get(`${USE}${c}/${id}/given`))updates[`${USE}${c}/${id}/given`]=now()}
     for(const c of remove){updates[`${ROOT}byClass/${c}/${id}`]=null;updates[`${ROOT}profile/${id}/classIds/${c}`]=null;delete has[c]}
     await store.update(updates);
+    await mivtza.sync({store,id,record:await loadRecord({get,id})});
     return{added:add.length,removed:remove.length,classIds:Object.keys(has)};
   }
   // update: any of name, hidden, classIds
@@ -506,6 +552,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   if(body.name!==undefined||body.classIds!==undefined||(body.hidden!==undefined&&body.archived===undefined))profile.updatedAt=now();
   updates[`${ROOT}profile/${id}`]=profile;updates[`${ROOT}state/${id}`]=state;
   await store.update(updates);
+  if(body.hidden!==undefined||body.archived!==undefined||body.classIds!==undefined)await mivtza.sync({store,id,record:await loadRecord({get,id})});
   return{updated:true};
 }
 
@@ -533,7 +580,7 @@ async function serve({id,token,store,bucket,now=Date.now,fetchDest=''}){
     if(await get(`${base}classes/${classId}/active`)===false)return{status:404};
     const member=await get(`${base}classes/${classId}/members/${studentId}`);
     if(!member||member.active===false)return{status:404};
-    if(await lockedFor({get,classId,studentId,now}))return{status:404};
+    if(await lockedForActivity({get,classId,studentId,now,record:r}))return{status:404};
   }
   // A teacher's preview of a hidden one is allowed only until the pass expires, and the pass was only given to someone allowed to manage it.
   const [data]=await bucket.file(`classActivities/${id}.html`).download().catch(()=>[null]);

@@ -1,0 +1,73 @@
+# A mivtza: one approved-only activity that can stay open (issue #1683)
+
+Status: draft. Nothing is deployed, on staging or live. Built on #1632 (Teacher approval) and #1639 (one activity for several classes). Those two are released first, each with its own approval.
+
+The owner uploads one activity that uses Teacher approval, gives it to the classes, and turns it into a mivtza. **Every act needs the rebbi's approval before it counts.** There is no setting for that. No points, prizes or raffle are given.
+
+## For the activity (Dot): what is new in the messages
+Everything in [class-activities-teacher-approval.md](class-activities-teacher-approval.md) stays the same. `sols-approval-state` gets one extra field, only when the activity is a mivtza:
+
+```js
+mivtza: {
+  title: "Yud Shevat Mivtza",
+  day: "2027-01-18",      // for a countdown, "" when none
+  submitUntil: 0,         // last moment to send (ms), 0 = not decided
+  open: true,             // false: show the lists, but no form
+  mine: 4,                // this boy's approved acts, in all his mivtza classes
+  classTotal: 57          // approved acts of his class
+}
+```
+- Use `mine` and `classTotal` for every goal, bar and star. Never count the list, saved progress, or acts that were just sent.
+- `classTotal` can be up to a minute old. `mine` includes his newest approval.
+- No `mivtza` field: show no totals. Do not show 0.
+- New error code `closed` (`retry` false): not started, over, paused, or not for his class. `message` says which.
+
+## Who decides what
+| | |
+|---|---|
+| Owner only | on or off, title, day, start, last time to send, last time to check, which classes |
+| A class's own staff | pause it or go on, for their class only; see their boys' approved numbers |
+| Owner | the program's total and each class's number (no names, no acts) |
+| A boy | his own number, his class's number |
+
+Server actions (`classActivities`): `mivtza` (boy), `mivtzaSave`, `mivtzaGet` (owner), `mivtzaPause`, `mivtzaTotals` (staff of the class; owner without a class = the program).
+
+## The one exception to the locks
+The normal lock is asked first. If it says locked, this activity still opens when **all** of these hold: the mivtza is on and started; the boy's signed-in class is in it and not paused; the activity is shown, not switched off, still given to that class, and still uses Teacher approval.
+- The same check runs for opening, the "still open?" question every 4 seconds, the page file, and sending.
+- The owner's emergency lock (`siteEnabled` false) always wins. Settings that cannot be read = closed.
+- It does pass: Class Activities closed, the class locked, class time, and Class Activities switched off for the site.
+- Every other activity, and the Class Activities list, stay locked. The boy uses his own page, `class-activities/mivtza.html`, whose address names no activity.
+
+## Counting
+Totals are worked out from the approval records each time. There is no counter, so a repeated click, a reload or two teachers at once cannot add twice. Approve, then undo: the number goes down again.
+
+## A boy in two mivtza classes
+Tested with a made-up boy in B4 ET and B4 WT:
+- An act belongs to the class he was signed in to. The other rebbi does not see it, and he does not see it in his list there.
+- His own number is the same in both classes. The same act (same id) approved by both rebbis counts once for him and once for the program. It counts in each class's own number.
+- The same words with another id are two acts. Words are never compared.
+- Leaving a class, or taking a class out of the mivtza, keeps the record and his number.
+
+**To decide (nothing is chosen):** (a) one mivtza class for each boy, so he has one list and one rebbi; or (b) as built: a list for each class, one number for the boy.
+
+## Home page
+A slim panel with the days left and "Open Mivtza". It shows next to the "locked" card, only for a class in a running mivtza. The days follow New York time. On the day it says "Today!", afterwards nothing. It shows no progress and reads no acts.
+The server puts a sign on the class (`toolGrants/mivtza`), which the page already listens to. The page asks the server only then. The sign opens nothing by itself.
+
+## Not decided yet (director and rebbis)
+1. Start, last time to send, last time to check. The day (Monday, January 18, 2027) is only for the countdown. Yud Shevat begins Sunday evening.
+2. The two-class question above.
+3. Goals for a boy and a class, by grade or not.
+4. Limits: acts in a day, how far back a date may be (now: a year), flags.
+5. Prizes, raffle, reports for the office. Nothing is built.
+6. Whether a class that opens Class Activities on purpose closes the mivtza too (now: only Pause does).
+
+## Server parts and what they need
+| Part | Needs |
+|---|---|
+| Functions `classActivities` and `classActivityServe` (the page file has the same lock check) | the owner's OK for staging, and another for live |
+| Database rules | none |
+| New server-only records `classActivityMivtza/...`, and the sign on the class | none |
+
+Not built yet: the owner's settings form and the rebbi's Pause button. Until then the settings can only be made by a test.

@@ -82,6 +82,7 @@ const EXEMPT_PAGES = {
   "class-pointer-prototype/dashboard.html": "teacher dashboard",
   "comment-log/b3-comment-log.html": "teacher tool",
   "class-activities/approvals.html": "teacher",
+  "class-activities/mivtza.html": "the one mivtza a boy may open while Class Activities is locked: it loads no lock because the server decides (class-activities-mivtza.cjs) and is asked again every 4 seconds; the emergency lock closes it",
   "class-activities/teacher.html": "teacher",
   "labs/manage.html": "teacher (a builder teacher uploads his own lab tools)",
   "labs/guide.html": "teacher guide (plain text, no student data)",
