@@ -9,6 +9,7 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "Posuk Practice: a part a boy finished is kept on his computer until it is saved. If the page loads again or the internet stops, it comes back and saves by itself.",
             "Posuk Practice: your recorded example now has a bar to go back or skip ahead, and a speed: 0.5×, 0.75×, 1×, 1.25× or 1.5×.",
             "Homework: after you press Mark done, the assignment shows one clear Done, with no extra Mark done on its parts. The pages he really sent still show."
           ]
@@ -23,6 +24,7 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "My lab: you can now upload your tool as one ZIP file. Choosing the files one by one still works.",
             "Yiddish teacher page: a new chart shows which boy knows which word, for both stories. Filter by story, step or status, and click a word, a boy or a box to see more.",
             "Daily points and Attendance reports: a day with points but no attendance now says it was not recorded, instead of present.",
             "Activity History: work of a boy who is in two classes is now counted once, not twice, and “?” shows when something could not be read.",
@@ -79,7 +81,7 @@
             "A Chossid is a Lamdan: Upload CSV fills in the week's marks and comments. Download blank CSV gives you the file with your boys already in it.",
             "Sync to Nigri: a send that did not go through is now listed on the page, with a short reason and how many boys were not saved. Boys' names are not kept there.",
             "Quiz Center: “Send marks to Nigri” no longer stays missing when your sign-in is slow to load. Before, you had to refresh the page.",
-            "Teachers in a school that uses Nigri see the Nigri options again, like “Send marks to Nigri” in the Quiz Center.",
+            "Teachers in a school that uses Nigri can send quiz marks again: “Send marks to Nigri” is back in the Quiz Center.",
             "Weekly Marks to Nigri: the mark's name now uses the parsha, like Posuk Practice Vayechi, and the description has the Hebrew dates. You can still type your own name.",
             "Sync to Nigri attendance: the class list is now the same one your other marks use, so a new boy shows up. A boy whose Nigri number is not confirmed yet is marked and not sent.",
             "Games: a teacher can start a game, join the boys' games, or play the computer.",

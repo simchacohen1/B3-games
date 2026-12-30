@@ -62,8 +62,10 @@ test('gate fails closed: page content is hidden until the check passes', () => {
   assert.match(js, /start\(\)\.catch\(/);
 });
 
-test('old password-locked pages that sync with the service account are owner-only', () => {
-  for (const page of ['weekly-quiz/B3SchoolMarksBridge.html', 'weekly-quiz/chossid-lamdan.html']) {
+// Owner, 29 Dec 2026: regular teachers have no separate Sync to Nigri tool, only the Quiz Center. A school with Nigri on must not open these.
+test('every standalone Nigri page is owner-only; the Quiz Center is not', () => {
+  assert.doesNotMatch(read('weekly-quiz/teacher.html'), /nigri-school-gate\.js[^>]*data-owner-only/);
+  for (const page of GATED_PAGES) {
     assert.match(read(page), /nigri-school-gate\.js\?v=\d+" data-owner-only="1"><\/script>/, page);
   }
   assert.match(read('sync-to-nigri/nigri-school-gate.js'), /if \(ownerOnly && result\.allowed && result\.reason !== 'owner'\)/);
