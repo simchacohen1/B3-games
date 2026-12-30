@@ -236,7 +236,7 @@ test('Show trop: off is the plain board, every color, zoom and full screen, two 
   const name = (/Saved as "([^"]+)"/.exec(await status.innerText()) || [])[1]; expect(name).toBeTruthy(); await expect(A.locator('dialog.ftt-saved-dialog')).toHaveCount(0, { timeout: 15000 });
   await t.getByRole('button', { name: /Blank boards/ }).click(); await expect.poll(async () => !!(await state(A))?.act, { timeout: 45000 }).toBe(false);
   await A.locator('#myBoard .boards-bar').getByRole('button', { name: /My files/ }).click();
-  const row = A.locator('dialog.ftt-saved-dialog .ftt-saved-row').filter({ hasText: name + 'Saved ' }); await expect(row).toHaveCount(1, { timeout: 45000 });
+  const row = A.locator('dialog.ftt-saved-dialog .ftt-saved-row').filter({ hasText: new RegExp(name.replace(/[()]/g, '\\$&') + '(\\d+ pages · )?Saved ') }); await expect(row).toHaveCount(1, { timeout: 45000 });
   await row.getByRole('button', { name: 'Open', exact: true }).click();
   await A.locator('dialog[aria-label="Please confirm"]').getByRole('button', { name: 'Open', exact: true }).click(); await expect(A.locator('dialog.ftt-saved-dialog')).toHaveCount(0, { timeout: 45000 });
   await expect.poll(same, { timeout: 45000, message: 'the same when opened from My files' }).toBe(want);
