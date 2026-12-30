@@ -136,12 +136,13 @@ test('Show trop: off is the plain board, every color, zoom and full screen, two 
       const none = draw('"FTT Trop"', X.dropTrop(word), px), same = draw('"FTT Trop"', word, px); let lost = 0;
       for (let i = 0; i < none.d.length; i += 4) if (same.d[i] - none.d[i] > 60) lost++;
       if (lost || Math.abs(none.wide - same.wide) > .01) bad.push(`same ${lost} ${word} ${px}`);
+      // The mark itself and one dot around it: its soft edge is drawn a little differently in a color. Everywhere else, letters and
+      // nekudos must be the picture without trop.
+      const rim = new Uint8Array(700 * 220);
+      for (let i = 0; i < none.d.length; i += 4) if (Math.abs(same.d[i] - none.d[i]) > 20) for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) rim[i / 4 + dy * 700 + dx] = 1;
       for (const color of colors) {
         const now = draw(T.tropFamily({ trop: true, tropColor: color }), word, px); let moved = 0;
-        for (let i = 0; i < none.d.length; i += 4) {
-          const a = now.d, tinted = Math.max(a[i], a[i + 1], a[i + 2]) - Math.min(a[i], a[i + 1], a[i + 2]) > 25;
-          if (!tinted && Math.abs(same.d[i] - none.d[i]) <= 20 && Math.abs(a[i] - none.d[i]) > 60) moved++;
-        }
+        for (let i = 0; i < none.d.length; i += 4) if (!rim[i / 4] && Math.max(...[0, 1, 2].map(k => Math.abs(now.d[i + k] - none.d[i + k]))) > 60) moved++;
         if (moved || Math.abs(none.wide - now.wide) > .01) bad.push(`${color} ${moved} ${word} ${px}`);
       }
     }
