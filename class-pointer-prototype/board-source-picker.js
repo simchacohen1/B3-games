@@ -34,6 +34,8 @@
     students:'<circle cx="14" cy="14" r="5"/><circle cx="27" cy="14" r="5"/><path d="M4 32c0-6 4-9 10-9s10 3 10 9M27 23c6 0 9 3 9 9"/>',
     book:'<path d="M20 10c-4-4-10-4-16-3v24c6-1 12-1 16 3 4-4 10-4 16-3V7c-6-1-12-1-16 3zM20 10v24"/>',
     eye:'<path d="M3 20c5-8 11-11 17-11s12 3 17 11c-5 8-11 11-17 11S8 28 3 20z"/><circle cx="20" cy="20" r="5"/>',
+    build:'<rect x="3" y="22" width="16" height="12" rx="2"/><rect x="21" y="22" width="16" height="12" rx="2"/><rect x="12" y="7" width="16" height="12" rx="2"/>',
+    break:'<rect x="2" y="13" width="9" height="14" rx="2"/><rect x="15.500" y="13" width="9" height="14" rx="2"/><rect x="29" y="13" width="9" height="14" rx="2"/>',
     list:'<path d="M20 5l16 9-16 9-16-9zM4 21l16 9 16-9M4 28l16 9 16-9"/>'
   };
   function icon(name){
@@ -42,7 +44,9 @@
     return span;
   }
   const STEPS=['Pesukim','Activity','Destination'];
-  const ACTS={text:'Show Text',meaning:'Match the Meaning',shoresh:'Find the Shoresh'};
+  const ACTS={text:'Show Text',meaning:'Match the Meaning',shoresh:'Find the Shoresh',build:'Build the Word',break:'Break Down the Word'};
+  // One word on each board, from a short list of words (board-words-picker.js): offered only when a picked pasuk has such a word.
+  const ONE_WORD=act=>act==='build'||act==='break';
   // The Board List stays while this page is open, also when the window is closed. It is only on the teacher's page.
   const shelf=[];
 
@@ -56,7 +60,7 @@
     const {el,button}=o,say=text=>{note.textContent=text||''};
     const st={kind:'pasuk',book:null,perek:0,nums:[],texts:{},total:0,ranging:false,from:0,part:null,partFrom:-1,together:true,list:shelf,style:{},
       view:'pesukim',level:'books',act:'text',dest:'mine',board:0};
-    let hebNum=String,turn=0,sending=false;
+    let hebNum=String,turn=0,sending=false,wordBox=null;
     const track=el('ol','ht-steps'),main=el('div','ht-main'),body=el('section','ht-left'),side=el('section','ht-right'),sum=el('div','ht-sum'),note=el('p','boards-tiles-note ht-note'),foot=el('div','ht-foot');
     const actions=el('div','ht-actions');sum.setAttribute('role','status');foot.append(sum,note,actions);
     const shelfBtn=button('','Open the boards you prepared',()=>go('list'),'ht-shelf');
@@ -92,8 +96,8 @@
     const LATER='Words you show as text can still be changed on the board, with its own tools.',CHECKS='Red and green are left for wrong and right.',TROP='Trop uses Noto Serif Hebrew to keep nekudos aligned. Red and green are reserved for answer feedback.';
     // The look of what is picked now, or of one board on the list.
     function styleNow(){
-      let boards=current(),sample=st.kind==='pasuk'?o.chooser.sample():null;if(!boards.length)return;
-      const trop=st.kind==='pasuk'?async()=>{const why=await loadTrop();boards=current();sample=sample&&o.chooser.sample();return why}:null;
+      const example=()=>source().sample(st.act);let boards=current(),sample=st.kind==='pasuk'?example():null;if(!boards.length)return;
+      const trop=st.kind==='pasuk'?async()=>{const why=await loadTrop();boards=current();sample=sample&&example();return why}:null;
       o.style({style:st.style,trop,text:true,tiles:!!sample,items:style=>[{marks:marksOf(pagesOf(dressed(boards[0],style))[0])},...(sample?[{made:o.styledMade(sample,style)}]:[])],
         note:style=>[pagesNote(dressed(boards[0],style)),sample&&/large/.test(style.size||'')?'On tiles, Large is as large as the boxes have room for.':'',...(style.trop?[TROP]:[sample&&CHECKS,LATER])].filter(Boolean).join(' '),
         done:style=>{st.style=style;draw()}});
@@ -107,7 +111,9 @@
 
     // ---------- The frame: steps on top, one heading, one large button ----------
     const at=()=>({pesukim:0,activity:1,words:1,destination:2})[st.view];
-    const ready=()=>st.act==='text'?st.nums.length>0:st.nums.length>0&&o.chooser.info(st.act).ok;
+    const ready=()=>st.act==='text'?st.nums.length>0:st.nums.length>0&&source().info(st.act).ok;
+    // Where the tiles of the chosen activity come from.
+    const source=()=>ONE_WORD(st.act)&&wordBox?wordBox:o.chooser;
     function go(view){st.view=view;say('');draw();body.querySelector('h2')?.focus()}
     function drawFrame(){
       const now=at();track.hidden=now===undefined;track.replaceChildren();
@@ -234,12 +240,19 @@
       o.chooser.setStyle(st.style);
       const from=pick(),list=S.passagesOf(from,hebNum),nums=list.map(p=>p.place.pasuk);
       o.chooser.usePassages(list,{together:st.together,title:ps=>S.refOf(from,hebNum,ps.map(p=>nums[p])),name:ps=>'פסוק '+ps.map(p=>hebNum(nums[p])).join(', ')});
+      wordBox=wordBox||o.wordBox?.()||null;
+      if(wordBox){
+        wordBox.setStyle(st.style);
+        wordBox.use({book:st.book.id,perek:st.perek},nums,st.nums.length===1&&st.part?S.words(S.phrase(st.texts[st.nums[0]],st.part)):null,n=>S.refOf({...from,part:null},hebNum,[n]));
+      }
+      if(ONE_WORD(st.act)&&!wordBox?.count()){st.act='text';st.board=0}
     }
     // The boards that would be made now, in order: [{label, passages:[{mark,text,part}], activity}] (activity: null for Show Text).
     function boardsNow(){
       const nums=st.nums,name=list=>(list.length===1?(st.kind==='mishnah'?'Mishnah ':'Pasuk '):(st.kind==='mishnah'?'Mishnayos ':'Pesukim '))+S.runs(list).map(([a,b])=>hebNum(a)+(b>a?'–'+hebNum(b):'')).join(', ');
       const words=list=>list.map(n=>({mark:list.length>1?hebNum(n):'',text:st.texts[n],trop:trops()[n],part:nums.length===1?st.part:null}));
-      if(at()&&st.act!=='text'){
+      if(at()&&ONE_WORD(st.act)){const got=source().info(st.act);if(got.list.length)return got.list.map(b=>({label:b.label,passages:words(nums.includes(b.pasuk)?[b.pasuk]:nums),activity:b.activity}))}
+      else if(at()&&st.act!=='text'){
         const got=o.chooser.info(st.act);
         if(got.list.length)return got.list.map(b=>({label:name(b.passages.map(p=>nums[p]))+(b.piece?' ('+b.piece[0]+'/'+b.piece[1]+')':''),passages:b.activity.source||words(b.passages.map(p=>nums[p])),activity:b.activity}));
       }
@@ -259,8 +272,10 @@
       const card=(act,sub)=>choice('activity',act,{art:act,name:ACTS[act],sub,picked:st.act===act,pick:()=>{st.act=act;st.board=0}});
       const cards=[card('text','Display the selected '+many()+' as text on the board.')];
       if(st.kind==='pasuk')cards.push(card('meaning','Students match Hebrew words to their English meaning.'),card('shoresh','Identify the shoresh (root) of the words.'));
+      const count=st.kind==='pasuk'&&wordBox?.count()||0,here=count+' trial word'+(count===1?'':'s')+' here';
+      if(count)for(const act of ['build','break']){const c=card(act,here);c.classList.add('half');cards.push(c)}
       const tools=el('div','ht-tools'),styled=Object.keys(st.style).length>0;
-      if(st.nums.length>1){
+      if(st.nums.length>1&&!ONE_WORD(st.act)){
         const how=el('select');how.setAttribute('aria-label','How many boards');
         for(const [value,label] of [['together',st.together&&boardsNow().length>1?'As few boards as fit ('+boardsNow().length+')':'All on one board'],['each','One board per '+one()]]){const x=el('option',null,label);x.value=value;how.append(x)}
         how.value=st.together?'together':'each';how.addEventListener('change',()=>{st.together=how.value==='together';st.board=0;draw();body.querySelector('select')?.focus()});tools.append(how);
@@ -268,7 +283,7 @@
       tools.append(button('🎨 Style'+(styled?' ✓':''),'Font, size, color and place of the words, before you send them',styleNow,'ht-small boards-style-open'+(styled?' changed':'')));
       const top=el('div','ht-title small'),h=el('h3',null,'Selected '+many());top.append(icon('book'),h);
       body.replaceChildren(top,field,picks,el('hr'),heading('Choose activity','list'),radios('Activity',cards),tools);drawSide();
-      const info=st.act==='text'?null:o.chooser.info(st.act);if(info?.left)say(info.left);
+      const info=st.act==='text'?null:source().info(st.act);if(info?.left)say(info.left);
       footer('Next: Destination →',()=>go('destination'),['Back',()=>go('pesukim')],!ready());
     }
 
@@ -318,16 +333,17 @@
       if(look?.color)node.style.color=look.color;if(look?.bold)node.style.fontWeight='700';
     }
     function tiles(b){
-      const info=o.chooser.info(st.act),row=el('div','ht-title ht-tiles-top'),check=button('✎ Check words','See every word, fill in what is missing, change it or leave it out',()=>{o.chooser.check(st.act);go('words')},'ht-small');
+      const from=source(),one=from===wordBox,info=from.info(st.act),row=el('div','ht-title ht-tiles-top'),check=button(one?'✎ Choose words':'✎ Check words',one?'Choose the words, and practice words like them':'See every word, fill in what is missing, change it or leave it out',()=>{from.check(st.act);go('words')},'ht-small');
       check.disabled=!!info.waiting;row.append(icon('tiles'),el('h3',null,'Tiles in this activity'),el('span','ht-count',info.text.replace(/ · \d+ boards$/,'')));
       if(st.view==='activity'){row.append(check);if(info.ok)row.append(button('👁 Try it','Do it yourself first, on your own practice board. No student sees it',()=>void run('demo'),'ht-small'))}
       row.append(el('span','ht-only','Preview only'));
       const grid=el('div','ht-tiles');grid.setAttribute('role','group');grid.setAttribute('aria-label','Tiles in this activity');grid.tabIndex=0;
-      if(!b.activity){grid.append(el('p','ht-empty',info.waiting?info.text:'At least two words are needed. Fill in more with Check words, or pick another '+one()+'.'));return[row,grid]}
+      if(!b.activity){grid.append(el('p','ht-empty',info.waiting?info.text:one?'Tick at least one word with Choose words.':'At least two words are needed. Fill in more with Check words, or pick another '+(st.kind==='mishnah'?'mishnah':'pasuk')+'.'));return[row,grid]}
       const n=b.activity.tiles.length;grid.dataset.cols=n<=4?4:n<=10?5:n<=12?6:7;
       const heb=el('ul','ht-row he'),eng=el('ul','ht-row '+st.act);heb.setAttribute('aria-label','Words');eng.setAttribute('aria-label','Boxes');
       for(const t of b.activity.tiles){const x=el('li',null,b.activity.style?.trop&&t.trop||t.text);x.lang='he';x.dir='rtl';dress(x,b.activity.style);heb.append(x)}
       for(const t of b.activity.boxes){const x=el('li',null,t.label);x.dir='auto';eng.append(x)}
+      if(b.activity.cue){const cue=el('p','ht-cue');const word=el('bdi',null,b.activity.cue);if(/[\u05d0-\u05ea]/.test(b.activity.cue))word.lang='he';cue.append(word);if(b.activity.say&&b.activity.say!==b.activity.cue)cue.append(' ',el('bdi',null,b.activity.say));grid.append(cue)}
       grid.append(heb,eng);return[row,grid];
     }
     // As large as there is room for: the whole text and all the tiles are seen together. Only when even small letters do not fit does a box scroll.
@@ -353,9 +369,9 @@
     }
     new ResizeObserver(()=>fitSide()).observe(side);document.fonts?.ready?.then(fitSide);
     function drawWords(){
-      const row=el('div','ht-title'),h=el('h3',null,'Check words');row.append(icon(st.act),h,el('bdi','ht-where',S.refOf(pick(),hebNum,st.nums)));
-      shownNow=null;side.replaceChildren(row,o.chooser.root);for(const x of body.querySelectorAll('button,select,input'))x.disabled=true;
-      footer('Use these words',()=>{o.chooser.keepWords();st.board=0;go('activity')},['Back',()=>go('activity')]);
+      const row=el('div','ht-title'),from=source(),h=el('h3',null,from===wordBox?'Choose words':'Check words');row.append(icon(st.act),h,el('bdi','ht-where',S.refOf(pick(),hebNum,st.nums)));
+      shownNow=null;side.replaceChildren(row,from.root);for(const x of body.querySelectorAll('button,select,input'))x.disabled=true;
+      footer('Use these words',()=>{from.keepWords();st.board=0;go('activity')},['Back',()=>go('activity')]);
     }
 
     // ---------- 3. Where should it go? ----------
@@ -382,7 +398,7 @@
     async function run(where){
       if(sending)return;
       sending=true;if(where==='live')say('Making the board…');
-      try{const why=await o.chooser.run(st.act,where);if(where!=='add')say(why||'')}
+      try{const why=await source().run(st.act,where);if(where!=='add')say(why||'')}
       catch(error){say(error?.message||'That did not work. Try again.')}
       finally{sending=false}
     }

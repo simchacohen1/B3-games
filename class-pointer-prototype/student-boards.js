@@ -144,7 +144,7 @@
     const own=tilesOf(board);
     const bx=board.box||{x:0,y:0,w:1,h:1};
     if(board.bg){const bg=pictureOf(board.bg);if(bg)ctx.drawImage(bg,bx.x*w,bx.y*h,bx.w*w,bx.h*h)}
-    if(own)Tiles.paint(ctx,w,h,own,board.tiles,board.result?.marks);
+    if(own)Tiles.paint(ctx,w,h,own,board.tiles,board.result?.marks,board.picked);
     else if(activity?.kind==='image'){
       if(activityImage?.complete&&activityImage.naturalWidth)ctx.drawImage(activityImage,bx.x*w,bx.y*h,bx.w*w,bx.h*h);
     }else if(activity?.kind==='word'){
@@ -186,7 +186,7 @@
     const set={pages:pages&&pages.length?pages:[newPage()],viewId:'',curId:''};
     set.viewId=set.curId=set.pages[0].id;
     Object.defineProperty(set,'at',{get(){const i=set.pages.findIndex(p=>p.id===set.viewId);return i<0?0:i}});
-    for(const key of ['strokes','drafts','text','tiles','bg','box','act','check','result'])Object.defineProperty(set,key,{get(){return set.pages[set.at][key]},set(value){set.pages[set.at][key]=value}});
+    for(const key of ['strokes','drafts','text','tiles','bg','box','act','check','result','picked'])Object.defineProperty(set,key,{get(){return set.pages[set.at][key]},set(value){set.pages[set.at][key]=value}});
     return set;
   }
   const pageId=set=>set.pages[set.at].id;
@@ -216,7 +216,7 @@
       const next=Tiles.move(act,board.tiles,op.tile);
       if(!next)return false;
       const was=board.tiles.find(t=>t.id===op.tile.id)?.box,now=next[next.length-1].box;
-      board.tiles=next;board.result=Tiles.unmark(board.result,[was,now]);return true;
+      board.tiles=next;board.result=Tiles.unmark(board.result,Tiles.touched(act,[was,now]));return true;
     }
     // The picture the teacher sent (the page background or the class picture) is the student's own copy to move and resize.
     if(op.type==='board-box'){
@@ -614,7 +614,7 @@
     }
     // Hebrew word tiles: picking one up works with any tool, so a student never has to switch tools to move a word.
     const tileDrag=Tiles?Tiles.dragger({activity:()=>tilesOf(o.board()),state:()=>o.board().tiles,size:()=>({w:canvas.clientWidth,h:canvas.clientHeight}),
-      apply:op=>o.apply(op),redraw:()=>o.redraw()}):null;
+      picked:()=>o.board().picked,pick:id=>{o.board().picked=id},apply:op=>o.apply(op),redraw:()=>o.redraw()}):null;
     canvas.addEventListener('pointerdown',event=>{
       if(event.button!==0||pid!==null||!o.enabled())return;
       event.preventDefault();pid=event.pointerId;canvas.setPointerCapture(pid);
@@ -666,6 +666,24 @@
     };
   }
 
+  // 🔊 The English on a word board (Build the Word, Break Down the Word), in the natural voice of Shorashim. Loaded when it is needed.
+  let voiceJob=null;
+  function loadVoice(){
+    if(window.SolsVoice)return Promise.resolve(window.SolsVoice);
+    return voiceJob||(voiceJob=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');script.src=new URL('../shared/natural-voice.js?v=20261223-voice1',here||location.href).href;
+      script.onload=()=>{window.SolsVoice?.warm();resolve(window.SolsVoice)};script.onerror=()=>{voiceJob=null;reject(Error('voice'))};document.head.append(script);
+    }));
+  }
+  function soundButtons(){
+    const root=el('span','boards-sounds');root.hidden=true;root.setAttribute('role','group');root.setAttribute('aria-label','Listen');let shown='';
+    return{root,update(act){
+      const list=Tiles?.sounds?.(act)||[],now=list.join('|');if(now===shown)return;
+      shown=now;root.hidden=!list.length;if(list.length)loadVoice().catch(()=>{});else window.SolsVoice?.stop();
+      root.replaceChildren(...list.map(text=>{const b=button('🔊 '+text,'Hear it: '+text,()=>{loadVoice().then(v=>v.speak(text,{buttons:[b]})).catch(()=>{b.title='The voice is not available right now.'})});return b}));
+    }};
+  }
+
   // ✔ Check answers, for a board whose tiles the teacher's page can check. Used on a student's own board and on the teacher's
   // practice board. Nothing is said about any word until every box is filled and Check answers is pressed.
   // o: set() -> the board, visible(), check(page) asks for the score, apply(op) moves a tile, redraw().
@@ -679,22 +697,24 @@
       timer=setTimeout(()=>{waiting='';said='Your teacher’s page did not answer. Try again in a moment.';o.redraw()},8000);
       o.check(p);o.redraw();
     },'boards-check-go');
-    const again=button('↩ Try again','The wrong words go back up, so you can try them again',()=>{
+    const again=button('↩ Try again','The wrong ones go back up, so you can try them again',()=>{
       const p=page(),act=tilesOf(p);if(!act||!p.result)return;
       const wrong=p.tiles.filter(t=>t.box&&p.result.marks[t.box]===false);
       for(const home of Tiles.defaultState(act))if(wrong.some(t=>t.id===home.id))o.apply({type:'board-tile',tile:home});
       o.redraw();
     });
-    root.append(go,again,note);root.hidden=true;bar.append(root);
+    const sounds=soundButtons();
+    root.append(go,again,note);root.hidden=true;bar.append(sounds.root,root);
     const set=(node,key,value)=>{if(node[key]!==value)node[key]=value};
     function update(){
       const p=page(),act=tilesOf(p),show=o.visible()&&!!act&&p.check===true;
+      sounds.update(o.visible()?act:null);
       set(root,'hidden',!show);if(!show)return;
       const r=p.result,full=Tiles.isFull(act,p.tiles),fresh=!!r&&act.boxes.every(b=>b.id in r.marks);
-      set(go,'disabled',!full||fresh||!!waiting);set(go,'title',full?'See how many are right':'First put a word in every box');
+      set(go,'disabled',!full||fresh||!!waiting);set(go,'title',full?'See how many are right':act.word==='break'?'First put every tile in a box':'First put a word in every box');
       set(again,'hidden',!r||!Object.values(r.marks).includes(false));
       const score=r?r.right+' of '+r.total+' right':'';
-      set(note,'textContent',waiting?'Checking…':said||(fresh?(r.right===r.total?'🎉 All '+r.total+' right!':score):r?'Last check: '+score:full?'':'Fill every box, then check'));
+      set(note,'textContent',waiting?'Checking…':said||(fresh?(r.right===r.total?'🎉 All '+r.total+' right!':score):r?'Last check: '+score:full?'':act.word==='break'?'Use every tile, then check':'Fill every box, then check'));
     }
     return{root,update,
       // The answer came for this page (or could not be given).
@@ -1747,7 +1767,9 @@
         const typing=name==='paste';pick.hidden=typing;paste.hidden=!typing;slot.style.visibility=typing?'hidden':'';panel.classList.toggle('pasting',typing);
         if(typing)text.focus();else void picker?.show(name);
       };
-      const picker=window.ClassPointerSourcePicker?.mount({root:pick,head:slot,panel,el,button,parts:loadPosukParts,chooser:activityChooser(sent,{quiet:true,add:list=>picker.add(list),demo:tryIt,live}),demo:openDemo,style:openStyle,styledMade,toTeacher:wordsToTeacher,toStudents:wordsToStudents,studentsReady,paste:()=>show('paste')})||null;
+      // 🧱 ✂️ One word on each board: made when the words are loaded (loadPosukParts), and sent the same way as every activity.
+      const wordBox=()=>window.ClassPointerWordPicker?.mount({el,button,styledMade,to:{send:sent,live,demo:tryIt,add:list=>picker.add(list)}})||null;
+      const picker=window.ClassPointerSourcePicker?.mount({root:pick,head:slot,panel,el,button,wordBox,parts:loadPosukParts,chooser:activityChooser(sent,{quiet:true,add:list=>picker.add(list),demo:tryIt,live}),demo:openDemo,style:openStyle,styledMade,toTeacher:wordsToTeacher,toStudents:wordsToStudents,studentsReady,paste:()=>show('paste')})||null;
       head.append(slot,x);
       if(picker){const back=el('div');back.append(button('◀ Pick pesukim','Choose from a list, nothing to type',()=>show('pasuk')));paste.prepend(back)}
       const ownChooser=activityChooser(sent,{ready:studentsReady,demo:tryIt,live}),ownWords=()=>{
@@ -1779,7 +1801,8 @@
       const script=document.createElement('script');script.src=new URL('../'+file,here||location.href).href;
       script.onload=resolve;script.onerror=()=>reject(Error('Could not load '+file));document.head.append(script);
     });
-    posukParts=Promise.all([add('chazara-cycle/cycle-core.js?v=1'),add('chazara-cycle/pesukim-text.js?v=20261230-trop1'),add('shorashim/shoresh-bank.js?v=1'),add('shorashim/chumash-vocab.js?v=1'),add('class-pointer-prototype/board-word-list.js?v=20261229-words2')])
+    posukParts=Promise.all([add('chazara-cycle/cycle-core.js?v=1'),add('chazara-cycle/pesukim-text.js?v=20261230-trop1'),add('shorashim/shoresh-bank.js?v=1'),add('shorashim/chumash-vocab.js?v=1'),add('class-pointer-prototype/board-word-list.js?v=20261229-words2'),
+      add('class-pointer-prototype/board-words-core.js?v=20261230-build1').then(()=>add('class-pointer-prototype/board-words-picker.js?v=20261230-build1'))])
       .then(()=>({cycle:window.ChazaraCycle,text:window.ChazaraPesukimText,find:Posuk.lookup(window.ShorashimBank,window.FTT_CHUMASH_VOCAB,window.ClassPointerWordList)}));
     posukParts.catch(()=>{posukParts=null});
     return posukParts;
