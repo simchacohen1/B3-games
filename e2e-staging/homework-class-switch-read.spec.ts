@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, watchPage, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
+import { branchBuild } from './branch-build';
 
 // #1662: every Assignments request carries the class that was chosen when it STARTED, not the class chosen after the
 // sign-in wait. On the REAL staging homework server, in a real browser, with TWO temporary fictional classes made for this run
@@ -16,6 +17,7 @@ import { loadCredentials, watchPage, signInAdult, FORBIDDEN_HOSTS } from './stag
 // Only the fictional teacher's own test homework is made (and deleted). The staging-only token turns the Assignments tool on
 // for the two temporary classes. No rules, functions, permissions or real records are touched.
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-class-switch-read.spec.ts" -f students=2
+// When staging has no free preview place, add -f preview_url=https://fun-torah-tools-staging.web.app (branch-build.ts serves this branch).
 const SITE = String(process.env.FTT_HWCSR_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWCSR_PREVIEW must be a fun-torah-tools-staging address.');
 const HW_SITE = 'https://fun-torah-tools-staging.web.app';
@@ -37,6 +39,7 @@ const LIVE_SERVERS = FORBIDDEN_HOSTS.filter(h => /firebaseio|cloudfunctions|fire
 const namesLiveServer = (text: string) => { const t = text.toLowerCase(); return LIVE_SERVERS.some(h => t.includes(h)); };
 // Every file on the main staging address comes from this run's preview (latest main + this branch).
 async function serveBranch(page: Page) {
+  if (SITE === HW_SITE) return;   // no free preview place: branchBuild already gives this browser the branch's own pages
   await page.route(u => u.origin === HW_SITE, async r => {
     if (r.request().method() !== 'GET') return r.continue();
     const u = new URL(r.request().url());
@@ -50,7 +53,8 @@ async function serveBranch(page: Page) {
   });
 }
 
-test('Assignments: a quick class switch during a slow sign-in never asks for, saves to or shows the wrong class', async ({ browser }) => {
+test('Assignments: a quick class switch during a slow sign-in never asks for, saves to or shows the wrong class', async ({ browser: real }) => {
+  const browser = await branchBuild(real, SITE);   // a preview address: unchanged; the main staging address: this branch's own build
   fs.mkdirSync(SHOTS, { recursive: true });
   const tag = Date.now().toString(36).slice(-5);
   const grants: Record<string, unknown> = {};
