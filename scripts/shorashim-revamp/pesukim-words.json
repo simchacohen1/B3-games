@@ -204,7 +204,6 @@
 "צעיף": ["הַצָּעִיף"],
 "נחם": ["וַיִּנָּחֵם"]
 },
-"roots": {"cv-l1-038": "גמל", "bk-w10-4": "שתה", "cv-l2-191": "בתל", "cv-l2-203": "חרש", "cv-l2-108": "ימן"},
-"related": {"cv-l1-176": ["cv-l1-096", "Same root as רָאָה (Saw), from a perek you skip."], "bk-w10-4": ["cv-l2-011", "Same root as מִשְׁתֶּה (Feast), from a perek you skip."], "cv-l3-104": ["cv-l1-162", "May be close to לִקְרַאת (Toward), from a perek you skip."], "cv-l1-078": ["cv-l1-229", "May be the same root as שִׁפְחָה (Maidservant), from a perek you skip."]}
+"related": {"cv-l3-104": ["cv-l1-162", "May be close to לִקְרַאת (Toward), from a perek you skip."], "cv-l1-078": ["cv-l1-229", "May be the same root as שִׁפְחָה (Maidservant), from a perek you skip."], "cv-l1-162": ["cv-l1-095", "May be the same root as קָרָא (Called), from a perek you skip."], "cv-l1-095": ["cv-l1-162", "May be the same root as לִקְרַאת (Toward), from a perek you skip."], "cv-l1-217": ["cv-l3-129", "May be the same root as שִׁית (Put), from a perek you skip."], "bk-w27-6": ["cv-l2-303", "May be the same root as קָרוֹב (Near), from a perek you skip."], "cv-l1-212": ["bk-w09-3", "May be the same root as ר.ב.ה (multiply), from a perek you skip."]}
 }}
 }

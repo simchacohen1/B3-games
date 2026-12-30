@@ -13,7 +13,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials(), teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || !teacherAccount || !process.env.ACCESS_TOKEN, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
-const NEW = ['Ruled', 'Thigh', 'Wanted', 'Camel', 'River', 'Happened/encountered', 'Stretched out/turned away', 'Pitcher', 'drink', 'Appearance', 'Unmarried girl'];
+const NEW = ['Ruled', 'Thigh', 'Wanted', 'Camel', 'River', 'Happened/encountered', 'Stretched out/turned away', 'Pitcher', 'Unmarried girl'];
 /* what the printer gets: the cards in order, and everything that is wrong with the pages */
 const printed = (p: Page) => p.evaluate(() => {
   const sheets = Array.from(document.querySelectorAll('#printArea .psheet')), bad: string[] = [], ids: string[] = [], area = document.getElementById('printArea')!; area.style.cssText = 'display:block;position:absolute;left:0;top:0';
@@ -44,12 +44,12 @@ test('print cards: Perek 24, pesukim 1 to 20, without the words of perakim 18 to
     const before = await saved();
     await t.locator('#prWhat').selectOption('p24'); await expect(t.locator('#prPesukim')).toContainText('all 67'); await t.locator('#prAll').click(); await count(170); await expect(t.locator('#prSumText')).toHaveText('170 existing vocabulary cards'); await look('1-full-list');
     await t.locator('#prPesukim').click(); await range(1, 20); await count(100); await look('2-pesukim');
-    await t.locator('#prSkip').click(); await range(18, 23); await count(11); await look('3-skipped-perakim'); await t.locator('#prDone').click(); await expect(t.locator('#prSumText')).toHaveText('11 existing vocabulary cards, 89 left out'); await look('4-selected');
-    const r = await go(); expect(r.ids).toHaveLength(11); expect(r.sheets).toBe(2); const en = Object.fromEntries(await t.locator('#printArea .side-back .pc[data-id]').evaluateAll(l => l.map(c => [(c as HTMLElement).dataset.id, c.textContent]))); expect(r.ids.map(id => en[id])).toEqual(NEW);
-    // a word of a root the boys had: root and reason, off, and back
-    await expect(words.nth(9)).toContainText('ר־א־ה'); await expect(words.nth(9).locator('.prnote')).toContainText('Same root'); await words.nth(9).click(); await count(10); expect((await go()).ids).toHaveLength(10); await words.nth(9).click(); await count(11);
+    await t.locator('#prSkip').click(); await range(18, 23); await count(9); await look('3-skipped-perakim'); await t.locator('#prRootsOn').uncheck(); await count(11); await t.locator('#prRootsOn').check(); await count(9); await t.locator('#prDone').click(); await expect(t.locator('#prSumText')).toHaveText('9 existing vocabulary cards, 91 left out'); await look('4-selected');
+    const r = await go(); expect(r.ids).toHaveLength(9); expect(r.sheets).toBe(2); const en = Object.fromEntries(await t.locator('#printArea .side-back .pc[data-id]').evaluateAll(l => l.map(c => [(c as HTMLElement).dataset.id, c.textContent]))); expect(r.ids.map(id => en[id])).toEqual(NEW);
+    // the two words left out for their root: why, one put back and printed, and taken off again
+    await t.locator('#prSame').click(); await expect(words).toHaveCount(2); await expect(words.nth(1)).toContainText('ר־א־ה'); await expect(words.nth(1).locator('.prnote')).toContainText('Same root as'); await words.nth(1).click(); await count(10); await look('7-same-root'); expect((await go()).ids).toHaveLength(10); await words.nth(1).click(); await count(9); await t.locator('#prSame').click();
     await t.locator('#prNoCard').click(); await expect(t.locator('#prList .nocard')).toHaveCount(6); await look('5-no-card'); await t.locator('#prNoCard').click();
-    await t.locator('#prLeft').click(); await expect(words).toHaveCount(89); await look('6-left-out'); await words.first().click(); await count(12);
+    await t.locator('#prLeft').click(); await expect(words).toHaveCount(91); await look('6-left-out'); await words.first().click(); await count(10);
     expect(await saved(), 'the class settings are not touched').toBe(before); expect(errors).toEqual([]);
   } finally {
     await ctx.close().catch(() => undefined);
