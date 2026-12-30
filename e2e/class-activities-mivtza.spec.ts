@@ -99,6 +99,15 @@ test('Home, everything locked: only the mivtza shows, with the days; it opens, a
   await ctx.close();
 });
 
+test('Home with the class open: the panel fits above the tiles without pushing the page into scrolling', async ({ browser }) => {
+  await w.set(CLS + 'b4et/siteEnabled', true); await w.set(CLS + 'b4et/access', null); await w.set(CLS + 'b4et/toolGrants', { gematria: true, 'class-activities': true, halacha: true, 'posuk-practice': true, shorashim: true, chazara: true, 'multiplayer-center': true });
+  const ctx = await browser.newContext(), avi = await person(ctx, boy('s4', 'b4et')), over = () => avi.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  await avi.goto(SITE + '/index.html'); await expect(avi.locator('.game-card:visible').first()).toBeVisible({ timeout: 30_000 }); await avi.waitForTimeout(800); const before = await over(); await shot(avi, '08-home-open-before');
+  await save(); await poke(avi); await expect(panel(avi)).toBeVisible(); await avi.waitForTimeout(800); await shot(avi, '09-home-open-mivtza');
+  expect(before, 'Home fits by itself').toBeLessThanOrEqual(0); expect(await over(), 'and with the panel').toBeLessThanOrEqual(0); expect(await overlapsAtEverySize(avi)).toEqual([]);
+  await ctx.close();
+});
+
 test('Home of a class that is not in the mivtza asks nothing and shows nothing', async ({ browser }) => {
   await save();
   const ctx = await browser.newContext(), dovi = await person(ctx, boy('s7', 'b10')), asked: string[] = [];
