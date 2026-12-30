@@ -57,7 +57,7 @@ async function browserFor(browser: Browser, owner = false) {
       const req = route.request(), headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, where = new URL(req.url()).pathname;
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
       const json = (body: unknown) => route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(body) });
-      calls.push(where);
+      calls.push(where + ' from ' + new URL(req.frame().page().url()).pathname);
       if (where === '/health') return json({ ok: true });
       if (where === '/nigri-login') return json({ saved: true, hint: '123' });
       if (where === '/sync-marks') { const b = JSON.parse(req.postData() || '{}'); sent.push(b); return json({ status: 'success', test_id: '9001', results: (b.students || []).map((s: any) => s.name + ' ok') }); }
@@ -267,7 +267,7 @@ test('separate Sync to Nigri pages by direct address: closed to the teacher befo
     for (const f of ['school-scope.js', 'sync-to-nigri/nigri-school-gate.js']) { const body = old(f); await before.route(new RegExp('/' + f.replace(/[.]/g, '\\.') + '(\\?|$)'), r => r.fulfill({ contentType: 'text/javascript', body })); }
     for (const p of SEPARATE) { const g = await gateOn(before, p); was[p] = g.reason; expect(g.locked, 'before: ' + p).toBe(true); }
     console.log('BEFORE', JSON.stringify(was));
-    await before.close();
+    await before.close(); await quiz.close();   // an open Quiz Center would ask again under the new rules, and rightly get its answer
 
     // After: this branch's rules and pages.
     await loadRules(fictionalOwnerRules());
@@ -281,11 +281,12 @@ test('separate Sync to Nigri pages by direct address: closed to the teacher befo
       if (p === SEPARATE[0]) await page.screenshot({ path: info.outputPath('separate-page-teacher.png') });
     }
     console.log('AFTER', JSON.stringify(now));
-    expect(t.calls.filter(c => c !== '/health'), 'nothing asked of Nigri from those pages').toEqual([]);
+    expect(t.calls.filter(c => !c.startsWith('/health ')), 'nothing asked of Nigri from those pages').toEqual([]);
     await openQuiz(page, 'et');
     await expect(page.locator('#mainContent')).toBeVisible({ timeout: 45000 });
     await showLive(page);
     await expect.poll(() => hidden(page), { timeout: 15000, message: 'the Quiz Center buttons are there' }).toEqual([]);
+    await expect.poll(() => t.calls.some(c => c === '/nigri-login from /weekly-quiz/teacher.html'), { timeout: 15000, message: 'the list does see calls: the Quiz Center makes one' }).toBe(true);
 
     const own = await o.open();
     await own.goto(`${origin}/owner-admin.html?embedded=1`, { waitUntil: 'domcontentloaded' });
