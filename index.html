@@ -1775,7 +1775,7 @@ document.addEventListener("DOMContentLoaded",function(){
   // The mivtza panel (shared/mivtza-home.js): only for a class with the sign, never in the emergency lock. Loaded only when it is needed.
   let mivtzaHome=null;
   function renderMivtza(){
-    const on=!!myStudentId&&!!myClassId&&!isAuthorizedTeacher&&!isGuest()&&!isStudentPreview&&!studentAccessRevoked&&myClassRecord?.toolGrants?.mivtza===true&&myClassRecord?.active!==false&&currentSettings.siteEnabled!==false;
+    const on=!!myStudentId&&!!myClassId&&!globalThis.__b3RestoringStudent&&!isAuthorizedTeacher&&!isGuest()&&!isStudentPreview&&!studentAccessRevoked&&myClassRecord?.toolGrants?.mivtza===true&&myClassRecord?.active!==false&&currentSettings.siteEnabled!==false;
     if(!on){mivtzaHome?.then(m=>m.update("")).catch(()=>{});return;}
     const key=myClassId+"/"+myStudentId;
     mivtzaHome=mivtzaHome||["class-activities/common.js?v=20261229-approval1","shared/mivtza-home.js?v=20261230-mivtza1"].reduce((before,src)=>before.then(()=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s);})),Promise.resolve())

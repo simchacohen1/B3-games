@@ -56,14 +56,17 @@ test('everything that must close it closes an open copy, its page file and sendi
     'the emergency lock': x => x.w.set('b3Games/siteSettings/siteEnabled', false),
     'the owner turned it off': x => x.save({ on: false }),
     'the owner took the class out': x => x.save({ classes: ['b4wt'] }),
+    'switched off for the site': x => x.w.set('b3Games/siteSettings/games', { 'class-activities': false }),
+    'switched off for the class (settings)': x => x.w.set('b3Games/siteSettings/classGames', { b4et: { 'class-activities': false } }),
+    'taken away from this boy (left with his other tools)': x => x.w.set(CLS + 'b4et/members/s4/toolAccess', { 'class-activities': false }),
     'his rebbi paused it': x => x.w.run(x.t4, { action: 'mivtzaPause', id: x.id, classId: 'b4et', paused: true }),
     'hidden': x => x.w.run(owner, { action: 'update', id: x.id, hidden: true }),
     'switched off by the owner': x => x.w.set('teacherAddons/admin/' + x.id + '/disabled', true),
     'taken off the class': x => x.w.run(owner, { action: 'assign', id: x.id, remove: ['b4et'] }),
     'deleted': x => x.w.run(owner, { action: 'delete', id: x.id }),
     'the boy left the class': x => x.w.set(CLS + 'b4et/members/s4/active', false),
-  })) {
-    const x = await setup(); await x.save();
+  })) for (const oneLock of [false, true]) {
+    const x = await setup(); await x.save(); if (oneLock) await x.w.set('b3Games/workspaces/b3-2026/oneLockSwitch/on', true);
     const pass = new URL((await x.w.run(x.s4, { action: 'open', id: x.id })).url).searchParams.get('t');
     assert.equal(await stays(x, x.s4), true, name); await close(x);
     assert.equal(await stays(x, x.s4).catch(() => false), false, name + ': check'); assert.equal(await opens(x, x.s4), false, name + ': open');
@@ -73,6 +76,21 @@ test('everything that must close it closes an open copy, its page file and sendi
     const sign = await x.w.get(CLS + 'b4et/toolGrants/mivtza');
     if (!/emergency|switched off|left/.test(name)) assert.equal(sign, null, name + ': the sign for the home page');
   }
+});
+
+test('what cannot be read is closed, and the other activity is refused everywhere', async () => {
+  for (const broken of ['b3Games/siteSettings', 'classActivityMivtza/', 'members/s4/toolAccess']) {
+    const x = await setup(); await x.save(); assert.equal(await opens(x, x.s4), true);
+    const get = x.w.store.get; x.w.store.get = async p => { if (p.includes(broken)) throw new Error('not read'); return get(p); };
+    assert.equal(await opens(x, x.s4), false, broken); assert.notEqual(await stays(x, x.s4).catch(() => false), true, broken); await assert.rejects(x.send(x.s4, 'a1'), undefined, broken);
+  }
+  const x = await setup(); await x.w.run(owner, { action: 'upload', id: x.other, name: 'Other', classIds: ['b4et', 'b4wt'], html: HTML });
+  await x.w.set(CLS + 'b4et/toolGrants/class-activities', true); await x.w.set(CLS + 'b4et/siteEnabled', true); await x.w.set(CLS + 'b4et/access', null);
+  const pass = new URL((await x.w.run(x.s4, { action: 'open', id: x.other })).url).searchParams.get('t');
+  await x.w.set(CLS + 'b4et/siteEnabled', false); await x.save();
+  assert.equal(await opens(x, x.s4), true); assert.equal(await opens(x, x.s4, x.other), false); assert.equal(await stays(x, x.s4, x.other), false);
+  assert.equal((await core.serve({ id: x.other, token: pass, store: x.w.store, bucket: x.w.bucket, now: () => x.w.clock.t, fetchDest: 'iframe' })).status, 404);
+  for (const action of ['approvalState', 'approvalSubmit']) await no(x.w.run(x.s4, { action, id: x.other, entry: {} }), 403, 'locked');
 });
 
 test('paused by a rebbi: his class only, and the owner saving again does not undo it', async () => {

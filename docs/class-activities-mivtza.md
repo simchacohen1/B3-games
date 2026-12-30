@@ -35,8 +35,8 @@ Server actions (`classActivities`): `mivtza` (boy), `mivtzaSave`, `mivtzaGet` (o
 ## The one exception to the locks
 The normal lock is asked first. If it says locked, this activity still opens when **all** of these hold: the mivtza is on and started; the boy's signed-in class is in it and not paused; the activity is shown, not switched off, still given to that class, and still uses Teacher approval.
 - The same check runs for opening, the "still open?" question every 4 seconds, the page file, and sending.
-- The owner's emergency lock (`siteEnabled` false) always wins. Settings that cannot be read = closed.
-- It does pass: Class Activities closed, the class locked, class time, and Class Activities switched off for the site.
+- These always close it, with the old and the new lock: the owner's emergency lock, Class Activities switched off for the whole site or the class, and a boy whose teacher took Class Activities away from him. Anything that cannot be read = closed.
+- It does pass: Class Activities closed, class time, and the class locked, **also with a teacher's big LOCK button**. Only Pause (or the owner) closes it for one class, so the Pause button must be easy to find and say so.
 - Every other activity, and the Class Activities list, stay locked. The boy uses his own page, `class-activities/mivtza.html`, whose address names no activity.
 
 ## Counting
@@ -61,7 +61,8 @@ The server puts a sign on the class (`toolGrants/mivtza`), which the page alread
 3. Goals for a boy and a class, by grade or not.
 4. Limits: acts in a day, how far back a date may be (now: a year), flags.
 5. Prizes, raffle, reports for the office. Nothing is built.
-6. Whether a class that opens Class Activities on purpose closes the mivtza too (now: only Pause does).
+6. LOCK does not close the mivtza, only Pause does. Is that right?
+7. A boy in two classes can open it while his other class is meeting (the new lock normally asks all his classes). Is that right?
 
 ## Server parts and what they need
 | Part | Needs |

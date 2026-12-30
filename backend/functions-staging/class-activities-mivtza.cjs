@@ -12,7 +12,7 @@ const approval=require('./class-activities-approval.cjs');
 const WS='b3-2026';
 const ROOT=`classActivityMivtza/${WS}/`;
 const marker=classId=>`b3Games/workspaces/${WS}/classes/${classId}/toolGrants/mivtza`;
-const MAX_CLASSES=20,CACHE_MS=60000,DAY=/^\d{4}-\d\d-\d\d$/;
+const TOOL='class-activities',MAX_CLASSES=20,CACHE_MS=60000,DAY=/^\d{4}-\d\d-\d\d$/;
 const fail=(message,code,reason)=>Object.assign(new Error(message),{code,reason});
 const entries=o=>Object.entries(o||{});
 const approvedIds=list=>entries(list).filter(([,e])=>e&&e.status==='approved').map(([id])=>id);
@@ -23,13 +23,14 @@ const inClass=(m,classId)=>!!(m&&m.classes&&m.classes[classId]&&m.classes[classI
 // Is the mivtza itself running for this class? (Nothing about locks.)
 function running(m,classId,now){return !!m&&m.on===true&&inClass(m,classId)&&m.classes[classId].paused!==true&&!(m.startAt>now)}
 
-// The one exception to the locks. Asked only after the normal check said "locked". The owner's emergency lock always wins, and settings that
-// cannot be read throw, which refuses.
-async function through({get,record,classId,now}){
+// The one exception to the locks. Asked only after the normal check said "locked". These always win: the owner's emergency lock, Class Activities
+// switched off for the whole site or for this class, and a boy his teacher took Class Activities away from. The one lock does not look at the
+// last ones, so they are asked here, whichever lock is in use. Anything that cannot be read throws, which refuses.
+async function through({get,record,classId,studentId,now}){
   if(!record||record.disabled||record.state.hidden===true||record.state.approval!==true||!given(record,classId))return false;
   if(!running(await load(get,record.id),classId,now()))return false;
-  const settings=await get('b3Games/siteSettings');
-  return !(settings&&settings.siteEnabled===false);
+  const [settings,tools]=await Promise.all([get('b3Games/siteSettings'),get(`b3Games/workspaces/${WS}/classes/${classId}/members/${studentId}/toolAccess`)]),s=settings||{};
+  return s.siteEnabled!==false&&s.games?.[TOOL]!==false&&s.classGames?.[classId]?.[TOOL]!==false&&!(tools&&tools[TOOL]===false);
 }
 
 // A boy sends an act (or changes one). An activity that is not a mivtza is not affected.

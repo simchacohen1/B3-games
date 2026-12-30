@@ -101,7 +101,7 @@ async function lockedFor({get,classId,studentId,now}){
 
 // The same question for ONE activity: a running mivtza (class-activities-mivtza.cjs) is open for its classes while everything else stays locked.
 async function lockedForActivity({get,classId,studentId,now,record}){
-  return await lockedFor({get,classId,studentId,now})&&!await mivtza.through({get,record,classId,now});
+  return await lockedFor({get,classId,studentId,now})&&!await mivtza.through({get,record,classId,studentId,now});
 }
 
 async function loadRecord({get,id}){
