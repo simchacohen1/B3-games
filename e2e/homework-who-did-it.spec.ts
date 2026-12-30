@@ -100,7 +100,7 @@ async function openPage(page: Page, w: Rec, calls: Rec[]) {
 }
 const fitsOneScreen = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1);
 const cell = (page: Page, aid: string, boy: string) => page.locator(`#wdTable [data-assignment-id="${aid}"][data-boy="${boy}"]`);
-const shot = async (page: Page, name: string) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name) }); };
+const shot = async (page: Page, name: string) => { if (SHOTS) { await page.mouse.move(2, 2); await page.screenshot({ path: path.join(SHOTS, name) }); } };
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'One browser is enough for this page');
 
@@ -126,6 +126,25 @@ test('Who did it?: boys by assignments, honest marks and totals, fits one screen
   await expect(page.locator('#wdTable .wd-policy, .wd-policy')).toContainText('Absent, Excused, Not given to him and Status not known are left out');
   expect(await fitsOneScreen(page)).toBe(true);
   await shot(page, '01-who-did-it-grid.png');
+  // The fixed headings and the Class total never sit on a boy's row: at the top the first boy is fully below the headings,
+  // and scrolled to the end the last boy is fully above the Class total.
+  const edges = async () => page.evaluate(() => {
+    const wrap = document.getElementById('wdWrap')!, rows = wrap.querySelectorAll('tbody tr');
+    return { head: wrap.querySelector('thead')!.getBoundingClientRect().bottom, foot: wrap.querySelector('tfoot')!.getBoundingClientRect().top,
+      first: rows[0].getBoundingClientRect(), last: rows[rows.length - 1].getBoundingClientRect() };
+  });
+  let e = await edges();
+  expect(e.first.top).toBeGreaterThanOrEqual(e.head - 0.5);
+  await page.locator('#wdWrap').evaluate(w => { w.scrollTop = w.scrollHeight; });
+  e = await edges();
+  expect(e.last.bottom).toBeLessThanOrEqual(e.foot + 0.5);
+  expect(e.last.top).toBeGreaterThanOrEqual(e.head - 0.5);
+  await shot(page, '01b-grid-scrolled-to-last-boy.png');
+  await page.locator('#wdWrap').evaluate(w => { w.scrollTop = 0; });
+  // The whole cell carries the status colour; the symbol stays inside it.
+  await expect(page.locator('#wdTable td.wd-t-done').first()).toHaveCSS('background-color', 'rgb(228, 245, 233)');
+  await expect(page.locator('#wdTable td.wd-t-missing').first()).toHaveCSS('background-color', 'rgb(253, 230, 230)');
+  await expect(page.locator('#wdTable td.wd-t-notdue').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.locator('#wdEarlier').click();
   await expect(page.locator('#wdTable .wd-asg').first()).toHaveAttribute('data-assignment-id', 'h1');
   await expect(cell(page, 'h3', 'b4')).toHaveAttribute('data-cell', 'partial');
@@ -168,6 +187,9 @@ test('a cell opens his real work; Mark done and Absent go through the server and
   await shot(page, '03-cell-opens-his-work.png');
   expect(await overlapsAtEverySize(page)).toEqual([]);
   await page.setViewportSize({ width: 1366, height: 768 });
+  // Back, Previous and Next sit on one line.
+  const navTops = await page.locator('.wd-panel-nav button').evaluateAll(bs => bs.map(x => Math.round(x.getBoundingClientRect().top)));
+  expect(new Set(navTops).size).toBe(1);
   // Next boy on the same assignment.
   await page.locator('#wdNextBoy').click();
   await expect(panel.locator('h2')).toHaveText('Gedalya Mock');

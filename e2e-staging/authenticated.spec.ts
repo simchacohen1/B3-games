@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import {
   SITE, HOMEWORK_SITE, loadCredentials, watchPage, expectStagingIsolation,
-  signInStudent, signInAdult, readClassRecord, stagingFunctionAvailable, type PageWatch,, keepByAssignmentView } from './staging-common';
+  signInStudent, signInAdult, readClassRecord, stagingFunctionAvailable, type PageWatch, keepByAssignmentView } from './staging-common';
 
 // Signed-in checks with fictional staging accounts. Runs every 2 hours.
 // Without the FTT_STAGING_CREDENTIALS_JSON secret every test here is
