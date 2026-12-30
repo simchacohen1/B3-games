@@ -27,12 +27,21 @@ const call = (page: Page, fn: string, body: unknown) => page.evaluate(async ({ u
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({})); return { status: r.status, studentId: j.studentId as string | undefined, link: !!j.url };
 }, { url: FN + fn, body });
+// The recording files of one made-up boy. Says plainly when they could not be deleted.
+const FILES = 'https://storage.googleapis.com/storage/v1/b/fun-torah-tools-staging.firebasestorage.app/o', auth = { headers: { Authorization: 'Bearer ' + TOKEN } };
+async function dropFiles(id: string): Promise<string> {
+  const list = await fetch(`${FILES}?prefix=${encodeURIComponent('posukPractice/' + id + '/')}`, auth); if (!list.ok) return 'NOT DELETED, listing refused ' + list.status;
+  const names = ((await list.json()).items || []).map((x: any) => String(x.name)), codes: number[] = [];
+  for (const n of names) codes.push((await fetch(`${FILES}/${encodeURIComponent(n)}`, { method: 'DELETE', ...auth })).status);
+  return codes.every(c => c === 204) ? `${names.length} deleted` : 'NOT DELETED, ' + codes.join(' ');
+}
 type Boy = { id: string; name: string; passcode: string };
 const boys: Boy[] = []; let undo: Record<string, unknown> | null = null;
 test.afterAll(async () => {
   if (undo) await patch(undo);
   for (const { id } of boys) {
     if (!/^student_[0-9a-f]{32}$/.test(id)) continue;   // only the boys this run added
+    console.log(`cleanup, recording files of this run's made-up boy: ${await dropFiles(id)}`);
     for (const p of [`b3Games/students/${id}`, `b3Private/passcodes/${id}`, `${WS}/classes/${CLASS}/members/${id}`, `${WS}/students/${id}`,
       ...['submissions', 'attempts', 'reviews', 'excusals', 'allowedStudents'].map(k => `posukPractice/${k}/${id}`)]) await rest(p, 'DELETE');
   }
