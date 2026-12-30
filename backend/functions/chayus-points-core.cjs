@@ -4,8 +4,8 @@
 // The student's own page measures how many seconds a voice was heard (weighted: a normal voice 1x, a stronger
 // voice up to 2x) and reports that running total. It never sends sound. The server does not trust the number
 // blindly, because anyone can call this function by hand:
-//   * the day's total can only grow, and by at most 2 seconds per real second since the last report (the most
-//     a perfect, strong voice could earn), so the top level needs at least 15 real minutes;
+//   * the day's total can only grow, and no faster than real time: after one starting allowance, each real second
+//     earns at most one second, however many requests are sent, so the top level needs about 27 real minutes;
 //   * each level pays out once, under a fixed request id (chayus_<student>_<day>_L<n>), so retries, two open
 //     tabs or a replayed request can never pay a level twice;
 //   * a day can never pay more than 10 points (one per level), whatever number is reported.
@@ -17,11 +17,12 @@ const LEVEL_NAMES = Object.freeze(['Spark', 'Kindling', 'Warm Glow', 'Steady Fla
 const MAX_LEVEL = LEVEL_MINUTES.length;
 const MAX_POINTS_PER_DAY = MAX_LEVEL;
 const MAX_DAY_SECONDS = LEVEL_MINUTES[MAX_LEVEL - 1] * 60 + 60;
-const MAX_WEIGHT = 2;
-// The longest stretch of real time one report may account for. Reports come about every 30 seconds.
-const MAX_ELAPSED_SECONDS = 300;
+// What the first report of a day may bring with it (the meter may have been on before it could save).
+const FIRST_ALLOWANCE_SECONDS = 184;
+// The most unused real time kept for later, so a boy whose saves failed for a while still gets that time.
+const MAX_BANK_SECONDS = 600;
+// For a day already running when this limit arrived: a little room for timing, once.
 const SLACK_SECONDS = 4;
-const FIRST_REPORT_SECONDS = 90;
 const SOURCE = 'chayus-level';
 
 function nyDay(ms) {
@@ -38,11 +39,12 @@ function levelFor(countedSeconds) {
 const safeId = value => String(value || '').replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 100);
 const requestIdFor = (studentId, day, level) => `chayus_${safeId(studentId)}_${day}_L${level}`;
 
-// How many counted seconds this report may add, given the real time since the last one.
-function allowedGain(record, nowMs) {
-  if (!record || !Number.isFinite(record.lastAt)) return MAX_WEIGHT * FIRST_REPORT_SECONDS + SLACK_SECONDS;
-  const elapsed = Math.min(MAX_ELAPSED_SECONDS, Math.max(0, (nowMs - record.lastAt) / 1000));
-  return MAX_WEIGHT * elapsed + SLACK_SECONDS;
+// How many counted seconds the day can still take now. Unused time is carried in `bank`; a request by itself adds
+// nothing, so sending many requests gains no more than sending one.
+function budgetAt(record, nowMs) {
+  if (!record || !Number.isFinite(record.lastAt)) return FIRST_ALLOWANCE_SECONDS;
+  const bank = Number.isFinite(record.bank) ? Math.max(0, record.bank) : SLACK_SECONDS;
+  return Math.min(MAX_BANK_SECONDS, bank + Math.max(0, (nowMs - record.lastAt) / 1000));
 }
 
 // Records a student's reported total for today and pays any levels reached.
@@ -68,12 +70,16 @@ async function report({ store, award, studentId, reportedSeconds = null, nowMs =
     await store.tx(path, cur => {
       const record = cur && typeof cur === 'object' ? cur : null;
       const total = Math.min(MAX_DAY_SECONDS, Math.max(0, Number(record?.countedSeconds) || 0));
-      const gain = Math.min(Math.max(0, claimed - total), allowedGain(record, nowMs));
+      const budget = budgetAt(record, nowMs);
+      // Rounded down to a tenth: rounding up, request after request, would be free time.
+      const gain = Math.floor(Math.min(Math.max(0, claimed - total), budget) * 10 + 1e-6) / 10;
       accepted = gain;
       return {
         ...(record || {}),
         countedSeconds: Math.round((total + gain) * 10) / 10,
-        lastAt: nowMs,
+        // Never backwards: a request that arrives late must not let the same stretch of time be earned twice.
+        lastAt: Number.isFinite(record?.lastAt) ? Math.max(record.lastAt, nowMs) : nowMs,
+        bank: Math.max(0, budget - gain),
         firstAt: Number.isFinite(record?.firstAt) ? record.firstAt : nowMs,
         awardedLevel: Math.min(MAX_LEVEL, Math.max(0, Math.floor(Number(record?.awardedLevel) || 0)))
       };
@@ -140,4 +146,4 @@ async function classHistory({ get, students, days = DEFAULT_HISTORY_DAYS, nowMs 
   return { today: keys[0], days: keys, maxPoints: MAX_POINTS_PER_DAY, levelNames: LEVEL_NAMES.slice(), levelMinutes: LEVEL_MINUTES.slice(), students: out };
 }
 
-module.exports = { report, classHistory, dayKeys, levelFor, nyDay, requestIdFor, allowedGain, LEVEL_MINUTES, LEVEL_NAMES, MAX_LEVEL, MAX_POINTS_PER_DAY, MAX_DAY_SECONDS, SOURCE };
+module.exports = { report, classHistory, dayKeys, levelFor, nyDay, requestIdFor, budgetAt, LEVEL_MINUTES, LEVEL_NAMES, MAX_LEVEL, MAX_POINTS_PER_DAY, MAX_DAY_SECONDS, SOURCE };

@@ -44,8 +44,8 @@ test('levels pay one point each, once, as they are reached', async () => {
   let now = T0;
   let total = 0;
   const seen = [];
-  for (let i = 0; i < 40; i++) {            // 40 reports, 30 s apart, 1.5x voice
-    now += 30 * S; total += 45;
+  for (let i = 0; i < 62; i++) {            // 31 minutes of davening, saved every 30 s
+    now += 30 * S; total += 30;
     const r = await core.report({ store, award: awarder(paid), studentId: 's1', reportedSeconds: total, nowMs: now });
     assert.equal(r.ok, true);
     seen.push(r.points);
@@ -70,17 +70,17 @@ test('a day can never pay more than 10 points, however much time is reported', a
   assert.ok(r.countedSeconds <= core.MAX_DAY_SECONDS);
 });
 
-test('reported time can only grow as fast as 2x real time, so a hand-made request cannot jump to the top', async () => {
+test('reported time can only grow as fast as real time, so a hand-made request cannot jump to the top', async () => {
   const store = memoryStore(), paid = [];
   const first = await core.report({ store, award: awarder(paid), studentId: 's1', reportedSeconds: 1800, nowMs: T0 });
-  assert.ok(first.countedSeconds <= 2 * 90 + 4, 'first report accepted ' + first.countedSeconds);
+  assert.equal(first.countedSeconds, 184, 'only the first-report allowance');
   assert.ok(first.level <= 3);
   const second = await core.report({ store, award: awarder(paid), studentId: 's1', reportedSeconds: 1800, nowMs: T0 + 10 * S });
-  assert.ok(second.countedSeconds - first.countedSeconds <= 2 * 10 + 4 + 0.01);
+  assert.equal(second.countedSeconds - first.countedSeconds, 10);
   assert.ok(paid.length <= 3);
-  // Real elapsed time is capped per report, so waiting an hour and then asking is not a shortcut either.
+  // Unused time is kept only up to a limit, so waiting an hour and then asking is not a shortcut either.
   const third = await core.report({ store, award: awarder(paid), studentId: 's1', reportedSeconds: 1800, nowMs: T0 + 3600 * S });
-  assert.ok(third.countedSeconds - second.countedSeconds <= 2 * 300 + 4 + 0.01);
+  assert.equal(third.countedSeconds - second.countedSeconds, 600);
 });
 
 test('a lower or repeated number never lowers or double counts the day', async () => {
