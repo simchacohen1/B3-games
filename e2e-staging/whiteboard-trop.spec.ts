@@ -181,7 +181,7 @@ test('Show trop: off is the plain board, every color, zoom and full screen, two 
   await shot(t, 'teacher-my-whiteboard-zoomed-in'); await moveOne('zoomed in');
   await act('zoom-out').click(); await expect.poll(async () => Math.abs(await wide() - usual)).toBeLessThan(3); await t.waitForTimeout(500); await shot(t, 'teacher-my-whiteboard-zoomed-back');
   const isFull = () => t.evaluate(() => { const s = document.getElementById('stage')!; return s.classList.contains('lesson-fullscreen') || document.fullscreenElement === s; });
-  await act('fullscreen').click(); await expect.poll(isFull).toBe(true); await t.waitForTimeout(1200);
+  await t.locator('button:visible').filter({ hasText: /Full screen\s*$/ }).first().click(); await expect.poll(isFull).toBe(true); await t.waitForTimeout(1200);
   expect(await dots(reader, page, COLORS.Purple)).toBeGreaterThan(20); await moveOne('full screen'); await shot(t, 'teacher-my-whiteboard-full-screen');
   await act('fullscreen').click(); await expect.poll(isFull).toBe(false);
   for (const p of [A, B]) expect(await p.evaluate(() => { const b = document.querySelector('#myBoard') as HTMLElement | null; return !!b && b.getClientRects().length > 0; }), 'no boy gets a board before Send').toBe(false);
@@ -228,9 +228,10 @@ test('Show trop: off is the plain board, every color, zoom and full screen, two 
 
   // ---- Refresh, then saved in My files and opened again on an empty board ----
   const kept = await board(A), same = async () => JSON.stringify((await board(A))?.pages?.map((x: any) => [x.act, x.tiles])), want = JSON.stringify(kept.pages.map((x: any) => [x.act, x.tiles]));
-  await A.reload({ waitUntil: 'domcontentloaded' }); await expect(A.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 90000 });
-  await expect.poll(same, { timeout: 45000, message: 'the same after a refresh' }).toBe(want);
+  // The automatic save first: when it starts together with his Save button, the two files get the same name.
   await expect(A.locator('.ftt-autosave')).toHaveText('✓ Saved', { timeout: 60000 });
+  await A.reload({ waitUntil: 'domcontentloaded' }); await expect(A.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 90000 });
+  await expect.poll(same, { timeout: 45000, message: 'the same after a refresh' }).toBe(want); await A.waitForTimeout(6000);
   await A.locator('#myBoard .boards-bar').getByRole('button', { name: /Save/ }).click();
   const status = A.locator('dialog.ftt-saved-dialog .ftt-saved-status'); await expect(status).toContainText('Saved as', { timeout: 60000 });
   const name = (/Saved as "([^"]+)"/.exec(await status.innerText()) || [])[1]; expect(name).toBeTruthy(); await expect(A.locator('dialog.ftt-saved-dialog')).toHaveCount(0, { timeout: 15000 });
