@@ -27,21 +27,16 @@ const call = (page: Page, fn: string, body: unknown) => page.evaluate(async ({ u
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({})); return { status: r.status, studentId: j.studentId as string | undefined, link: !!j.url };
 }, { url: FN + fn, body });
-// The recording files of one made-up boy. Says plainly when they could not be deleted.
-const FILES = 'https://storage.googleapis.com/storage/v1/b/fun-torah-tools-staging.firebasestorage.app/o', auth = { headers: { Authorization: 'Bearer ' + TOKEN } };
-async function dropFiles(id: string): Promise<string> {
-  const list = await fetch(`${FILES}?prefix=${encodeURIComponent('posukPractice/' + id + '/')}`, auth); if (!list.ok) return 'NOT DELETED, listing refused ' + list.status;
-  const names = ((await list.json()).items || []).map((x: any) => String(x.name)), codes: number[] = [];
-  for (const n of names) codes.push((await fetch(`${FILES}/${encodeURIComponent(n)}`, { method: 'DELETE', ...auth })).status);
-  return codes.every(c => c === 204) ? `${names.length} deleted` : 'NOT DELETED, ' + codes.join(' ');
-}
+// The recording file of the made-up boy. Only the boy himself may delete it (storage rules), so his own sign-in is used. Says plainly when it is left.
+const files: { token: string; path: string }[] = [];
+const dropFile = async (f: { token: string; path: string }) => { const r = await fetch('https://firebasestorage.googleapis.com/v0/b/fun-torah-tools-staging.firebasestorage.app/o/' + encodeURIComponent(f.path), { method: 'DELETE', headers: { Authorization: 'Firebase ' + f.token } }); return r.ok ? 'deleted' : 'NOT DELETED ' + r.status; };
 type Boy = { id: string; name: string; passcode: string };
 const boys: Boy[] = []; let undo: Record<string, unknown> | null = null;
 test.afterAll(async () => {
+  for (const f of files.splice(0)) console.log(`cleanup, recording file of this run's made-up boy: ${await dropFile(f)}`);
   if (undo) await patch(undo);
   for (const { id } of boys) {
     if (!/^student_[0-9a-f]{32}$/.test(id)) continue;   // only the boys this run added
-    console.log(`cleanup, recording files of this run's made-up boy: ${await dropFiles(id)}`);
     for (const p of [`b3Games/students/${id}`, `b3Private/passcodes/${id}`, `${WS}/classes/${CLASS}/members/${id}`, `${WS}/students/${id}`,
       ...['submissions', 'attempts', 'reviews', 'excusals', 'allowedStudents'].map(k => `posukPractice/${k}/${id}`)]) await rest(p, 'DELETE');
   }
@@ -63,9 +58,9 @@ async function sendOne(browser: Browser, boy: Boy): Promise<string> {
   await page.waitForTimeout(3500); await page.locator('#combinedRecordBtn').click();
   await expect(page.locator('#combinedStatus')).toContainText(/Recorded and saved/, { timeout: 40000 });
   page.once('dialog', d => d.accept()); await page.locator('#combinedSubmitBtn').click();
-  await expect(page.locator('#combinedStateBox')).toContainText(/sent this to your teacher/i, { timeout: 60000 }); await ctx.close();
+  await expect(page.locator('#combinedStateBox')).toContainText(/sent this to your teacher/i, { timeout: 60000 }); const token = await page.evaluate(() => (window as any).firebase.auth().currentUser.getIdToken() as Promise<string>); await ctx.close();
   const saved = Object.values(await read(`posukPractice/submissions/${boy.id}`) as Record<string, any>); expect(saved).toHaveLength(1);
-  return String(saved[0].audioStoragePath);
+  files.push({ token, path: String(saved[0].audioStoragePath) }); return String(saved[0].audioStoragePath);
 }
 const playing = (page: Page, root: string) => page.waitForFunction(q => [...document.querySelectorAll(q + ' audio')].some(a => !(a as HTMLAudioElement).paused && (a as HTMLAudioElement).currentTime > 0.2), root, { timeout: 30000 }).then(() => true, () => false);
 
@@ -88,6 +83,7 @@ test('a principal opens Posuk Practice from Principal Home; in view-as the same 
   await box(pp).locator('a.pf-link', { hasText: 'Progress and recordings' }).click();
   await pp.waitForURL(/record_pesukim\/teacher\.html\?class=/, { timeout: 60000 });
   await expect(pp.locator('#dashboard')).toBeVisible({ timeout: 60000 }); await expect(pp.locator('#gate')).toBeHidden(); await expect(pp.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 30000 });
+  await expect(pp.locator('#gradeTabCount')).toHaveText('1', { timeout: 60000 }); await expect(pp.locator('#mainContent .loading')).toHaveCount(0, { timeout: 60000 }); await pp.waitForTimeout(1500);   // it has chosen its first tab
   await shot(pp, 'paccess-2-principal-posuk-first-screen');
   await pp.locator('#overviewTabBtn').click(); await expect(pp.locator('#crTbody tr', { hasText: boy.name })).toHaveCount(1, { timeout: 60000 }); await shot(pp, 'paccess-3-principal-class-report');
   await pp.locator('#gradeTabBtn').click(); await pp.locator(`#whoRecordedStrip [data-wr-sid="${boy.id}"]`).click({ timeout: 60000 }); await expect(pp.locator('#gradeBoyName')).toContainText(boy.name, { timeout: 60000 });
