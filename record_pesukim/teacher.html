@@ -834,6 +834,8 @@ td.wdi-x,i.wdi-x{background:#fecaca;color:#b91c1c;font-weight:800}
 #b3ToolVersions{margin-top:0!important}
 @media(max-width:1100px){.pp-top{flex-wrap:wrap}.pp-top h1{font-size:22px}}
 @media(max-width:700px){.pp-top h1{font-size:20px}.pp-brand{display:none}}
+body.pp-principal .admin-more{margin-top:28px;padding:10px 14px;border:1px solid #d9c3c3;border-radius:10px;background:#faf5f5;font-size:.95rem}   /* a principal: the same reset / remove buttons, apart from the report */
+body.pp-principal .admin-more .mini-tabs{gap:16px;flex-wrap:wrap}
 body.pp-principal.pp-report #dashboard .who-recorded{display:none}   /* a principal's Class Report: the table below says the same, with more room */
 body.pp-not-here #dashboard .students-panel,body.pp-not-here #dashboard .who-recorded,body.pp-not-here #dashboard .tab-bar,body.pp-not-here #dashboard .pp-pickers{display:none}   /* a principal's class without Posuk Practice: only the message */
 </style>
@@ -4262,12 +4264,18 @@ async function selectStudent(id, name, el, forcedPosukKey){
           <div style="width:100%;padding:8px 12px;border-radius:10px;background:#fff7dc;border:1px solid var(--gold);font-size:0.84rem;">
             📖 <strong>Practice window:</strong> ${formatPracticeWindow(studentPracticeLimit)}
           </div>
+          ${principalView.on() ? '' : `<div class="mini-tabs">
+            <button class="btn small" id="resetStudentBtn" style="background:var(--navy);box-shadow:0 4px 0 #0f1822;">↩️ Reset Progress</button>
+            <button class="btn small" id="removeStudentBtn" style="background:#8a3a3a;box-shadow:0 4px 0 #5c2626;">🗑️ Remove Student</button>
+          </div>`}
+        </div>
+        <div class="empty-msg">No recordings yet.</div>${principalView.on() ? `
+        <details class="admin-more"><summary>Student admin (reset / remove)</summary>
           <div class="mini-tabs">
             <button class="btn small" id="resetStudentBtn" style="background:var(--navy);box-shadow:0 4px 0 #0f1822;">↩️ Reset Progress</button>
             <button class="btn small" id="removeStudentBtn" style="background:#8a3a3a;box-shadow:0 4px 0 #5c2626;">🗑️ Remove Student</button>
           </div>
-        </div>
-        <div class="empty-msg">No recordings yet.</div>`;
+        </details>` : ''}`;
       wireStudentAdminButtons(id, name);
       return;
     }

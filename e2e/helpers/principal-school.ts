@@ -25,6 +25,8 @@ export async function principal(context: BrowserContext, type: 'principal' | 'te
       for (let v = 1; v < 6; v++) if (n % 5 || v < 3) mine['r' + v] = { id: 'r' + v, selectionKey: 'Vayigash_45_' + v, studentId: sid, sefer: 'Bereishis', parsha: 'Vayigash', perek: 45, startPosuk: v, endPosuk: v, status: (n + v) % 4 ? 'scored' : 'pending', score: (n + v) % 4 ? 7 + (n + v) % 4 : null, submittedAt: now - (v + i % 3) * 86400000, audioStoragePath: 'made-up/' + sid + '/' + v };
       db[`${SUBS}/${sid}`] = mine;
     }));
+    // His page "progress by posuk" reads the older per-posuk list. Only Avi in B3 ET (s0_0) has one; every other boy shows "No recordings yet".
+    db['posukPractice/attempts/s0_0'] = Object.fromEntries([1, 2, 3].map(v => ['Vayigash_47_' + v, { a1: { timestamp: now - v * 864e5, score: 90, translationScore: 80 } }]));
     db[`${W}/classes/other`] = { name: 'Not Mine', active: true, members: { x1: { name: 'Hidden Boy' } } };
     if (type === 'principal') db[`${W}/teachers/uPrincipal`] = { email: 'principal@example.test', role: 'teacher', accountType: 'principal', active: true, supervisedTeachers: sup, classIds: Object.fromEntries(ids.map(id => [id, true])) };
     const noop = () => {}, reads: string[] = w.__reads = [], writes: string[] = w.__writes = [];

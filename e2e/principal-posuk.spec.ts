@@ -58,6 +58,40 @@ test('a teacher is not changed: opens on Marking when recordings wait', async ({
   expect(await page.evaluate(() => sessionStorage.getItem('posukPractice_principalView'))).toBeNull();
 });
 
+// Reset Progress and Remove Student: a principal has exactly what he has today, apart from the report, with the same question first.
+const boyPage = async (page: Page, name: string) => {
+  await page.locator('#overviewTabBtn').click(); await page.locator('#crTbody tr', { hasText: name }).first().click();
+  await page.locator('#crViewProgress').click(); await expect(page.locator('#mainContent .student-head h2')).toHaveText(name, { timeout: 9000 });
+};
+const writes = (page: Page) => page.evaluate(() => (window as any).__writes.filter((w: string) => /attempts|students|allowedStudents/i.test(w)).sort());
+const press = async (page: Page, button: string, yes: boolean) => {
+  const asked: string[] = []; const answer = (d: any) => { asked.push(d.type() + ': ' + d.message()); return d.type() === 'confirm' && !yes ? d.dismiss() : d.accept(); };
+  page.on('dialog', answer); await page.locator(button).click(); await page.waitForTimeout(400); page.off('dialog', answer); return asked;
+};
+test('reset and remove are apart from the report, still ask first, and do exactly what they do for a teacher', async ({ browser }) => {
+  const did: any = {};
+  for (const type of ['principal', 'teacher'] as const) {
+    const context = await browser.newContext(); const page = await open(context, 'class=k0', type); did[type] = [];
+    for (const name of ['Avi Example', 'Berel Pretend']) {   // with and without recordings
+      await boyPage(page, name); const box = page.locator('details.admin-more');
+      if (type === 'principal') {
+        await expect(page.locator('.student-head #resetStudentBtn, .student-head #removeStudentBtn')).toHaveCount(0); await expect(page.locator('#removeStudentBtn')).toBeHidden();
+        await box.locator('summary').click(); await expect(box.locator('#resetStudentBtn')).toBeVisible(); await expect(box.locator('#removeStudentBtn')).toBeVisible();
+        const [report, admin] = [await page.locator(name === 'Avi Example' ? '#studentGridWrap' : '#mainContent .empty-msg').boundingBox(), await box.boundingBox()];
+        expect(admin!.y - (report!.y + report!.height), 'space between the report and the admin box').toBeGreaterThanOrEqual(20);
+        for (const [width, height] of [[1366, 768], [1280, 720], [1024, 768]]) { await page.setViewportSize({ width, height }); await box.scrollIntoViewIfNeeded(); expect(await findOverlaps(page), `${name} ${width}`).toEqual([]); }
+        await page.setViewportSize({ width: 1366, height: 768 }); await box.scrollIntoViewIfNeeded(); await shot(page, name === 'Avi Example' ? 'p5-admin-apart' : 'p6-admin-apart-no-recordings');
+      } else if (await box.count()) await box.locator('summary').click();
+      const before = await writes(page); did[type].push(await press(page, '#resetStudentBtn', false), await press(page, '#removeStudentBtn', false));
+      expect(await writes(page), 'Cancel changes nothing').toEqual(before);
+    }
+    did[type].push(await press(page, '#removeStudentBtn', true), await writes(page)); await context.close();
+  }
+  expect(did.principal).toEqual(did.teacher);
+  expect(did.principal[0][0]).toContain('confirm: Reset all progress for Avi Example?'); expect(did.principal[1][0]).toContain('confirm: Remove Avi Example completely?');
+  expect(did.principal.at(-1)).toHaveLength(3);
+});
+
 test('nothing overlaps at every window size', async ({ context }) => {
   const page = await open(context, 'class=k0'); await expect(page.locator('#crTbody tr').first()).toBeVisible({ timeout: 9000 }); const bad: string[] = [];
   for (const tab of ['overviewTabBtn', 'whoTabBtn']) for (const [width, height] of [[1366, 768], [1280, 720], [1024, 768]]) {
