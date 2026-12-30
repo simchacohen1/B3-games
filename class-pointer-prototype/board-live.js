@@ -42,7 +42,7 @@
     const drag=Tiles.dragger({activity:()=>work.state.act,state:()=>work.state.tiles,size:()=>({w:WIDTH,h:HEIGHT}),redraw,apply:op=>{
       const was=work.state.tiles.find(t=>t.id===op.tile.id)?.box||'',tiles=Tiles.move(work.state.act,work.state.tiles,op.tile);if(!tiles)return;
       const now=tiles.find(t=>t.id===op.tile.id).box,boxes=[was,now].filter(Boolean);
-      work.state={...work.state,tiles,result:boxes.length?Tiles.unmark(work.state.result,boxes):work.state.result};redraw();
+      work.state={...work.state,tiles,result:boxes.length?Tiles.unmark(work.state.result,Tiles.touched(work.state.act,boxes)):work.state.result};redraw();
     }});
     if(!drag.down(p))return null;
     work.move=q=>drag.move(q,false);work.end=q=>q?drag.up(q):drag.cancel();return work;
@@ -72,7 +72,7 @@
     function update(){
       const on=now();set(box,'hidden',!on);if(!on)return;
       const s=on.state,full=Tiles.isFull(s.act,s.tiles),r=s.result,fresh=!!r&&s.act.boxes.every(b=>b.id in r.marks);
-      set(go,'hidden',!s.answers);set(go,'disabled',!full||fresh);set(go,'title',full?'See how many are right':'First put a word in every box');
+      set(go,'hidden',!s.answers);set(go,'disabled',!full||fresh);set(go,'title',full?'See how many are right':s.act.word==='break'?'First put every tile in a box':'First put a word in every box');
       set(back,'hidden',!r||!Object.values(r.marks).includes(false));
       set(note,'textContent',!r?'':fresh?(r.right===r.total?'🎉 All '+r.total+' right!':r.right+' of '+r.total+' right'):'Last check: '+r.right+' of '+r.total);
     }

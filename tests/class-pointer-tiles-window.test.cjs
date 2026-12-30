@@ -9,8 +9,9 @@ const p=read('board-source-picker.js'),s=read('student-boards.js'),part=(from,to
 
 test('three steps, in this order, with the approved activities only',()=>{
   assert.match(p,/STEPS=\['Pesukim','Activity','Destination'\]/);
-  assert.match(p,/ACTS=\{text:'Show Text',meaning:'Match the Meaning',shoresh:'Find the Shoresh'\}/);
-  assert.doesNotMatch(p+s,/Build the Word|Break Down the Word/,'the eight-word pilot is not shown before it is approved');
+  assert.match(p,/ACTS=\{text:'Show Text',meaning:'Match the Meaning',shoresh:'Find the Shoresh',build:'Build the Word',break:'Break Down the Word'\}/);
+  // The eight-word pilot (this draft only, until the owner approves it): offered only where one of its words is, and called a trial.
+  assert.match(p,/if\(count\)for\(const act of \['build','break'\]\)/);assert.match(p,/trial word/);
 });
 
 test('choosing never sends: only the last button of step 3, or of the Board List, does',()=>{

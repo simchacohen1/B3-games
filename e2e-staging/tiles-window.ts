@@ -2,9 +2,9 @@ import { expect, type Page } from '@playwright/test';
 
 // The Hebrew Tiles window on the teacher's page: 1. Pesukim → 2. Activity → 3. Destination, with the live preview beside every step.
 // One place that knows its buttons, for all the whiteboard tests.
-export type Activity = 'text' | 'meaning' | 'shoresh';
+export type Activity = 'text' | 'meaning' | 'shoresh' | 'build' | 'break';
 export type Destination = 'mine' | 'students' | 'list';
-const ACTIVITY = { text: 'Show Text', meaning: 'Match the Meaning', shoresh: 'Find the Shoresh' };
+const ACTIVITY = { text: 'Show Text', meaning: 'Match the Meaning', shoresh: 'Find the Shoresh', build: 'Build the Word', break: 'Break Down the Word' };
 const DESTINATION = { mine: 'My Whiteboard', students: 'Student Whiteboards', list: 'Add to Board List' };
 
 // The board, with its answers, that the teacher's page made with exactly these words and boxes, in this order (the test notes what is made

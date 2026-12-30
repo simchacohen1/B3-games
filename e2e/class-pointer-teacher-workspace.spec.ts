@@ -1084,3 +1084,95 @@ test('trop: each boy gets his own copy with it, moves words, and it is the same 
   const back = partOf(await read(again)); expect(back.act).toEqual(act); expect(back.tiles.filter((x: any) => x.box).length).toBe(1);
   await keep(again, 'boy-1-board-opened-again'); await context.close();
 });
+
+// ---- Hebrew Tiles: Build the Word and Break Down the Word (eight trial words of Bereishis 23, for the owner to review) ----
+const PASUK_6 = 'שְׁמָעֵנוּ אֲדֹנִי נְשִׂיא אֱלֹהִים אַתָּה בְּתוֹכֵנוּ בְּמִבְחַר קְבָרֵינוּ קְבֹר אֶת־מֵתֶךָ אִישׁ מִמֶּנּוּ אֶת־קִבְרוֹ לֹא־יִכְלֶה מִמְּךָ מִקְּבֹר מֵתֶךָ׃', PASUK_13 = 'וַיְדַבֵּר אֶל־עֶפְרוֹן בְּאׇזְנֵי עַם־הָאָרֶץ לֵאמֹר אַךְ אִם־אַתָּה לוּ שְׁמָעֵנִי נָתַתִּי כֶּסֶף הַשָּׂדֶה קַח מִמֶּנִּי וְאֶקְבְּרָה אֶת־מֵתִי שָׁמָּה׃';
+const PEREK_23 = Array.from({ length: 20 }, (_, i) => i === 5 ? PASUK_6 : i === 12 ? PASUK_13 : 'וַיָּקׇם אַבְרָהָם וַיִּשְׁתַּחוּ לְעַם־הָאָרֶץ לִבְנֵי־חֵת׃'.replace('הָאָרֶץ', 'חֵת'));
+async function wireWords(context: BrowserContext) {
+  await wire(context);
+  await context.route('**/word-test-page', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>' }));
+  await context.route(/sefaria\.org\/api\/texts\//, route => route.fulfill({ json: { he: PEREK_23 }, headers: { 'access-control-allow-origin': '*' } }));
+}
+type WordMade = { activity: any; answers: Record<string, string[] | { all: string[] }> };
+const noteMade = (page: Page) => page.evaluate(() => { const w = window as any, W = w.ClassPointerWords; if (w.__words) return; w.__words = []; const make = W.make; W.make = (...a: any[]) => { const m = make(...a); w.__words.push(m); return m; }; });
+const madeFor = async (page: Page, act: any) => { const m = await page.evaluate(want => (window as any).__words.find((x: any) => JSON.stringify(x.activity.tiles) === want), JSON.stringify(act.tiles)) as WordMade; expect(m, 'the teacher’s page made this board').toBeTruthy(); return m; };
+const placesOf = (m: WordMade) => m.activity.boxes.flatMap((b: any) => { const a = m.answers[b.id]; return (Array.isArray(a) ? a.slice(0, 1) : a.all).map((id: string) => [id, b.id]); }) as [string, string][];
+
+for (const [width, height] of [[1366, 768], [1024, 768]] as const) test(`words: Build and Break Down are offered only where a trial word is, chosen and tried privately, and work on My Whiteboard (${width}x${height})`, async ({ browser }) => {
+  test.setTimeout(150000);
+  const context = await browser.newContext(); await wireWords(context); const page = await context.newPage(), errors = await openTeacher(page); await page.setViewportSize({ width, height });
+  const W = tilesWindow(page), size = `words-${width}-`, radios = W.picker.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio'), clean = async (what: string) => expect(await W.clean(), what).toEqual([]);
+  const open = () => page.evaluate(() => (window as any).ClassPointerBoards.pickWords());
+  await open(); await W.perek(23); await W.tap(1); await W.activity('text'); await expect(radios).toHaveCount(3);
+  await W.tap(6); await W.activity('meaning'); await expect(radios).toHaveCount(5); await clean('five activities'); await noteMade(page);
+  await W.activity('build'); await expect(W.tabs).toHaveCount(2); await expect(W.side.locator('.ht-cue')).toHaveText('listen to us'); await clean('build'); await keep(page, size + '1-build-preview');
+  await W.activity('break'); await expect(W.side.locator('.ht-cue')).toContainText('listen to us'); await clean('break'); await keep(page, size + '2-break-preview');
+  // Choosing words: a practice word says why it is there, and none is added by itself.
+  await W.picker.getByRole('button', { name: /Choose words/ }).click(); const chips = W.side.locator('.boards-word-chip');
+  await expect(W.side.locator('.boards-word-chip[aria-pressed=true]')).toHaveCount(2); await chips.nth(2).click(); await expect(chips.nth(2)).toContainText('same shoresh'); await clean('choose words'); await keep(page, size + '3-choose-words');
+  await W.side.getByRole('button', { name: 'Boys match the meanings' }).click(); await W.picker.getByRole('button', { name: 'Use these words' }).click();
+  await expect(W.tabs).toHaveCount(3); await expect(W.boxes).toHaveCount(6); await clean('match the meanings'); await keep(page, size + '4-match-the-meanings');
+  // The private practice board.
+  await W.activity('build'); await W.tryIt(); const practice = page.getByRole('dialog', { name: 'My practice board' }); await expect(practice).toBeVisible();
+  await expect(practice.getByRole('button', { name: /🔊 listen to us/ })).toBeVisible(); await expect(practice.getByRole('button', { name: /Check answers/ })).toBeDisabled(); await page.waitForTimeout(500); await keep(page, size + '5-practice-board');
+  await practice.getByRole('button', { name: '✕' }).click();
+  // My Whiteboard: the pieces move and the check is the same.
+  if (!await W.dialog.isVisible()) { await open(); await W.perek(23); await W.tap(6); await W.activity('build'); }
+  await W.to('mine'); await W.next.click(); await expect(W.dialog).toBeHidden({ timeout: 30000 });
+  const live = () => page.evaluate(() => { const on = (window as any).ClassPointerPdf.liveActivity(); return on ? { act: on.state.act, tiles: on.state.tiles } : null; }) as Promise<any>;
+  await expect.poll(async () => (await live())?.act.word, { timeout: 20000 }).toBe('build'); await page.waitForTimeout(800);
+  const first = await live(), made = await madeFor(page, first.act);
+  const spot = (x: number, y: number) => page.evaluate(([x, y]) => { const w = window as any, id = w.ClassPointerPdf.liveActivity().id, [a, b] = w.ClassPointerBridge.highlights().find((s: any) => s.id === id).points, r = document.querySelector('#pdfContent')!.getBoundingClientRect(); return { x: r.left + (a.x + (b.x - a.x) * x) * r.width, y: r.top + (a.y + (b.y - a.y) * y) * r.height }; }, [x, y]);
+  for (const [id, box] of placesOf(made)) {
+    const tile = (await live()).tiles.find((x: any) => x.id === id), to = await page.evaluate(([act, id]) => { const b = (window as any).ClassPointerTiles.boxLayout(act).find((x: any) => x.id === id); return { x: b.x, y: b.y + b.h * .2 }; }, [first.act, box]), a = await spot(tile.x, tile.y), b = await spot(to.x, to.y);
+    await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 }); await page.mouse.move(b.x, b.y, { steps: 4 }); await page.mouse.up();
+    await expect.poll(async () => (await live()).tiles.find((x: any) => x.id === id).box).toBe(box);
+  }
+  await page.locator('.cp-live-tiles-btn', { hasText: 'Check answers' }).click(); await expect(page.locator('.cp-live-tiles-note')).toContainText('All'); await keep(page, size + '6-my-whiteboard-checked');
+  expect(errors).toEqual([]); await context.close();
+});
+
+test('words: two boys get their own copies, one drags with a mouse and one taps, and the board is the same when saved and opened again', async ({ browser }) => {
+  test.setTimeout(150000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true }); await wireWords(context);
+  const boards = async (teacher: boolean) => {
+    const page = await context.newPage(); await page.goto(BASE + '/class-pointer-prototype/word-test-page');
+    for (const f of ['classroom.css', 'student-boards.css', 'teacher-dashboard.css']) await page.addStyleTag({ url: BASE + '/class-pointer-prototype/' + f });
+    await page.evaluate(teacher => {
+      document.body.innerHTML = '<div id="tbStudentsMenu"></div><button id="studentBoards">Student boards</button><button id="openWhiteboard">Whiteboard</button><select id="teacherTool"><option value="pen">Pen</option></select><select id="teacherColor"><option value="#1f2937">Black</option></select><div id="stage" style="width:1240px;height:640px;position:relative"></div>';
+      const w = window as any, members = new Map(); w.__out = [];
+      if (teacher) for (const [id, name] of [['pt1', 'Pointer Test Student One'], ['pt2', 'Pointer Test Student Two']]) members.set(id, { id, studentId: id, name, admitted: true, peerId: id, connection: { id } });
+      w.ClassPointerBridge = { isTeacher: teacher, started: () => true, members: () => members, send: (c: any, message: any) => w.__out.push({ id: c.id, message }), sendTeacher: (message: any) => w.__out.push(message), status: () => {}, fail: () => {} };
+    }, teacher);
+    for (const f of ['classroom-core', 'annotation-toolbar', 'board-clipboard', 'board-pages-core', 'board-tiles-core', ...(teacher ? ['board-source-core', 'board-source-picker', 'board-posuk-core'] : []), 'student-boards']) await page.addScriptTag({ url: BASE + '/class-pointer-prototype/' + f + '.js' });
+    return page;
+  };
+  const teacher = await boards(true), one = await boards(false), two = await boards(false), boys: Record<string, Page> = { pt1: one, pt2: two };
+  const deliver = async () => { const items: any[] = await teacher.evaluate(() => (window as any).__out.splice(0)); for (const { id, message } of items) await boys[id]?.evaluate(m => (window as any).ClassPointerBoards.fromTeacher(m), message); return items; };
+  await teacher.locator('#studentBoards').click(); await teacher.getByRole('button', { name: '📝 Whiteboards', exact: true }).click(); await deliver();
+  const W = tilesWindow(teacher), read = (p: Page) => p.evaluate(() => (window as any).ClassPointerBoards.exportBoard()) as Promise<any>, canvas = (p: Page) => p.locator('#myBoard .boards-focus canvas').first();
+  const partOf = (b: any) => b.pages ? { act: b.pages.find((x: any) => x.act)?.act, tiles: b.pages.find((x: any) => x.act)?.tiles } : { act: b.activity, tiles: b.tiles };
+  for (const kind of ['build', 'break'] as const) {
+    await teacher.evaluate(() => (window as any).ClassPointerBoards.pickWords()); await W.perek(23); await W.tap(6); await W.activity('meaning'); await noteMade(teacher); await W.tap(6); await W.activity(kind);
+    // One word only: קִבְרוֹ.
+    await W.picker.getByRole('button', { name: /Choose words/ }).click(); await W.side.locator('.boards-word-chip[data-word^="שְׁמָעֵנוּ"]').click(); await W.picker.getByRole('button', { name: 'Use these words' }).click();
+    teacher.once('dialog', d => d.accept()); await W.to('students'); await W.next.click(); await expect(W.dialog).toBeHidden({ timeout: 30000 });
+    expect(JSON.stringify(await deliver()), 'no answers go to a boy').not.toMatch(/"answers"|"all"/);
+    const { act, tiles } = partOf(await read(one)), made = await madeFor(teacher, act); expect(act.word).toBe(kind); expect(tiles.every((x: any) => !x.box)).toBe(true); expect(partOf(await read(two)).act).toEqual(act);
+    expect(await one.evaluate(() => typeof (window as any).ClassPointerWords), 'the word list is not on a boy’s page').toBe('undefined');
+    await one.waitForTimeout(500); await keep(one, `words-boy-${kind}`);
+    for (const p of [one, two]) for (const [id, box] of placesOf(made)) {
+      const tile = partOf(await read(p)).tiles.find((x: any) => x.id === id), to = await p.evaluate(([act, id]) => { const T = (window as any).ClassPointerTiles, b = T.boxLayout(T.cleanActivity(act)).find((x: any) => x.id === id); return { x: b.x, y: b.y + b.h * .2 }; }, [act, box]), r = (await canvas(p).boundingBox())!;
+      if (p === one) { await p.mouse.move(r.x + tile.x * r.width, r.y + tile.y * r.height); await p.mouse.down(); await p.mouse.move(r.x + to.x * r.width, r.y + to.y * r.height, { steps: 8 }); await p.mouse.up(); }
+      else { await p.touchscreen.tap(r.x + tile.x * r.width, r.y + tile.y * r.height); await p.waitForTimeout(120); await p.touchscreen.tap(r.x + to.x * r.width, r.y + to.y * r.height); }
+      await expect.poll(async () => partOf(await read(p)).tiles.find((x: any) => x.id === id).box, { message: kind + ' ' + id }).toBe(box);
+      if (p === one) expect(partOf(await read(two)).tiles.every((x: any) => !x.box), 'the other boy has his own copy').toBe(true);
+    }
+    const done = partOf(await read(two)).tiles; expect(await teacher.evaluate(([answers, tiles]) => (window as any).ClassPointerPosuk.isRight(answers, tiles), [made.answers, done])).toBe(true);
+    await keep(one, `words-boy-${kind}-done`);
+    const saved = JSON.parse(JSON.stringify(await read(two))), again = await boards(false);
+    await again.evaluate(() => (window as any).ClassPointerBoards.fromTeacher({ type: 'board-mode', on: true, mode: 'boards', blocked: false, strokes: [], text: null }));
+    expect(await again.evaluate(data => (window as any).ClassPointerBoards.importBoard(data), saved)).toBe(true); expect(partOf(await read(again))).toEqual({ act, tiles: done }); await again.close();
+  }
+  await context.close();
+});

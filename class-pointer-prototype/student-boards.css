@@ -99,6 +99,15 @@
 .boards-bar .boards-check-go:enabled{background:#15803d;border-color:#15803d;color:#fff;font-weight:800}
 .boards-check-note{font-size:14px;color:#142642}
 .board-score-large{padding:4px 10px;border-radius:999px;background:#eef3fc;color:#142642;font-size:14px;font-weight:700}
+/* 🧱 ✂️ One word on each board: the words to choose, and the 🔊 buttons on such a board */
+.boards-word{display:grid;gap:16px;align-content:start}
+.boards-word-list{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.boards-word .boards-word-chip{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:2px 12px;font-size:15px;background:#fff;color:#142642;border:2px solid #94a3b8}
+.boards-word .boards-word-chip bdi[lang]{font:400 25px/1.3 "David Libre","Frank Ruehl CLM","Times New Roman",serif}
+.boards-word .boards-word-chip::before{content:'☐';font-size:17px}
+.boards-word .boards-word-chip[aria-pressed="true"]{border-color:#3268e8;background:#e6eefc}
+.boards-word .boards-word-chip[aria-pressed="true"]::before{content:'☑';color:#1d4ed8}
+.boards-sounds{display:inline-flex;gap:6px;flex-wrap:wrap}.boards-sounds[hidden]{display:none}
 /* 👁 The teacher's practice board */
 .boards-tiles-panel.styling>*:not(.boards-style){display:none!important}
 .boards-style{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:10px 16px;align-items:start}
