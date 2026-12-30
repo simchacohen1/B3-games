@@ -290,10 +290,10 @@ test('subjects: the quiz\'s own subject is chosen beforehand only under exactly 
   assert.equal(near.topics[0][0].chosen, ''); assert.equal(near.sent.length, 0); assert.match(near.status, /No Nigri subject chosen/);
 });
 
-test('subjects: B3 is as before: no reading, no extra question, no number', async () => {
+test('subjects: B3 is shown its own nine with the suggested one chosen; nothing is read from Nigri and no number is sent', async () => {
   for (const id of ['et', 'wt']) {
     const r = await runQuiz({ classId: id, boys: [{ id: 'berel_raichik', name: 'Berel Raichik' }], subjects: () => 'must not be asked' });
-    assert.deepEqual([r.reads, r.topics], [[], []]); assert.equal(r.sent[0].topic, 'Chumash'); assert.ok(!('topic_id' in r.sent[0]));
+    assert.deepEqual(r.reads, []); assert.equal(r.topics.length, 1); assert.equal(r.topics[0][0].options.length, 9); assert.equal(r.topics[0][0].chosen, 'Chumash'); assert.equal(r.sent[0].topic, 'Chumash'); assert.ok(!('topic_id' in r.sent[0]));
   }
   const any = await runQuiz({ classId: 'et', skill: 'general', boys: [{ id: 'berel_raichik', name: 'Berel Raichik' }], pick: ['Parsha'] });
   assert.equal(any.topics[0][0].options.length, 9); assert.equal(any.sent[0].topic, 'Parsha'); assert.equal(any.updates[0].nigriTopic, 'Parsha');
@@ -310,7 +310,7 @@ test('subjects: B4 ET 1+2 asks for each Nigri class from its own list; one list 
   const r = await runQuiz(Object.assign({ boys, subjects: s => lists[s], pick: [null, 'Mishnah'] }, AFT));
   assert.deepEqual([...r.topics[0].map(t => t.chosen)], ['Chumash', '']);
   assert.deepEqual(r.sent.map(b => [b.class_section, b.topic, b.topic_id]), [['B4 ET 1', 'Chumash', '10'], ['B4 ET 2', 'Mishnah', '21']]);
-  assert.match(r.dialogs[0], /Nigri subject: B4 ET 1 → Chumash, B4 ET 2 → Mishnah/);
+  assert.match(r.dialogs[0], /▶ B4 ET 1 [^▶]*\nNigri subject: Chumash\nDate in Nigri: [\s\S]*▶ B4 ET 2 [^▶]*\nNigri subject: Mishnah\nDate in Nigri: /);
   const bad = await runQuiz(Object.assign({ boys, subjects: s => (s === 'B4 ET 1' ? lists[s] : 'No list.') }, AFT));
   assert.equal(bad.sent.length, 0);
 });
@@ -319,6 +319,7 @@ test('subjects: a follow-up mark goes under the first mark\'s subject without as
   const liveExtra = { nigriMarksEntry: { testId: '5', name: 'Quiz' }, nigriTopics: { 'B7 ET 1': 'Mishnah' } };
   const r = await runQuiz({ classId: B7K, boys: [oneOf(B7K)], subjects: () => B7, liveExtra });
   assert.equal(r.topics.length, 0); assert.equal(r.sent[0].topic_id, '802'); assert.equal(r.sent[0].test_name, 'Quiz (late boys)');
+  assert.match(r.confirms.at(-1), /Nigri subject: Mishnah \(the same as the first mark, so this quiz stays under one subject/);
   const gone = await runQuiz({ classId: B7K, boys: [oneOf(B7K)], subjects: () => B7.slice(0, 1), liveExtra, pick: null });
   assert.equal(gone.topics.length, 1); assert.equal(gone.sent.length, 0);
 });
