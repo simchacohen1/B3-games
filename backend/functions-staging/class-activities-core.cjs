@@ -44,7 +44,7 @@ const FEATURE='class-activities';
 const MAX_MB=25;
 const MAX_BYTES=MAX_MB*1024*1024;
 const megabytes=bytes=>(bytes/1048576).toFixed(1);
-const MAX_CLASSES=20;
+const MAX_CLASSES=40; // B2 to B6 alone are 22 site classes (Morning and Afternoon are two)
 const MAX_PER_CLASS=40;
 const MAX_PER_TEACHER=60;
 const TOKEN_SECONDS=5*60;
@@ -99,10 +99,14 @@ async function lockedFor({get,classId,studentId,now}){
   return!lockAllow.allowedThroughLock({item:FEATURE,classId,settings:settings||{},classRow:{access:access||{},siteEnabled,schedule},itemAccess:await get(`multiplayerCenter/workspaces/${WS}/classes/${classId}/itemAccess`),date:new Date(now())});
 }
 
-// The same question for ONE activity: a running mivtza (class-activities-mivtza.cjs) is open for its classes while everything else stays locked.
+// The same question for ONE activity. A mivtza (class-activities-mivtza.cjs) has its own answer, whatever the class's lock says: open for its
+// classes while everything else is locked, and closed when it is off or paused even while Class Activities is open. '' = open.
 async function lockedForActivity({get,classId,studentId,now,record}){
-  return await lockedFor({get,classId,studentId,now})&&!await mivtza.through({get,record,classId,studentId,now});
+  const m=await mivtza.load(get,record.id);
+  if(m)return await mivtza.through({get,record,m,classId,studentId,now})?'':'closed';
+  return await lockedFor({get,classId,studentId,now})?'locked':'';
 }
+const CLOSED={locked:'Class Activities are locked for your class right now.',closed:'The mivtza is closed for your class right now.'};
 
 async function loadRecord({get,id}){
   const [profile,state,off,owner]=await Promise.all([get(`${ROOT}profile/${id}`),get(`${ROOT}state/${id}`),get(`${ROOT}admin/${id}/disabled`),get(`${ROOT}owners/${id}`)]);
@@ -110,7 +114,7 @@ async function loadRecord({get,id}){
   return{id,profile,state,disabled:off===true,owner};
 }
 const publicRow=(r,teacher)=>({id:r.id,name:r.profile.name,icon:r.profile.icon||'🧩',version:r.profile.version||1,updatedAt:r.profile.updatedAt||0,
-  ...(teacher?{hidden:r.state.hidden===true,archived:r.state.archived===true,folder:typeof r.state.folder==='string'?r.state.folder:'',disabled:r.disabled,size:r.state.size||0,classIds:Object.keys(r.profile.classIds||{}),mine:true}:{})});
+  ...(teacher?{...(r.state.approval===true?{approval:true}:{}),hidden:r.state.hidden===true,archived:r.state.archived===true,folder:typeof r.state.folder==='string'?r.state.folder:'',disabled:r.disabled,size:r.state.size||0,classIds:Object.keys(r.profile.classIds||{}),mine:true}:{})});
 
 // Can this teacher / admin / owner manage this activity? (its owner, an admin, or the site owner)
 async function canManage({get,identity,record,ownerEmail,stagingPassword}){
@@ -252,7 +256,8 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     const {classId,studentId}=await authorizeStudent({get,identity}).catch(e=>{throw Object.assign(e,{reason:'not_in_class'})}),id=body?.id;
     const r=validAddonId(id)?await loadRecord({get,id}):null;
     if(!r||r.disabled||r.state.hidden===true||!(r.profile.classIds&&r.profile.classIds[classId]===true))throw no('That activity is not available.',404,'not_available');
-    if(await lockedForActivity({get,classId,studentId,now,record:r}))throw no('Class Activities are locked for your class right now.',403,'locked');
+    const shut=await lockedForActivity({get,classId,studentId,now,record:r});
+    if(shut)throw no(CLOSED[shut],403,shut);
     if(r.state.approval!==true)throw no('This activity does not use Teacher approval.',400,'not_enabled');
     if(action==='approvalState'){
       const s=await approval.state({get,classId,id,studentId}),m=await mivtza.load(get,id);
@@ -267,7 +272,9 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     if(action==='approvals'){
       await authorize({get,identity,classId,ownerEmail,stagingPassword});
       const live=(await Promise.all((await idsForClass(get,classId)).map(id=>loadRecord({get,id})))).filter(Boolean).map(r=>({id:r.id,name:r.profile.name,approval:r.state.approval===true}));
-      return approval.classList({get,classId,live,names:new Map((await roster({get,classId})).map(r=>[r.id,r.name]))});
+      const [list,running]=await Promise.all([approval.classList({get,classId,live,names:new Map((await roster({get,classId})).map(r=>[r.id,r.name]))}),
+        Promise.all(live.filter(a=>a.approval).map(async a=>mivtza.forStaff({m:await mivtza.load(get,a.id),id:a.id,classId,now})))]);
+      return{...list,mivtza:running.find(Boolean)||null};
     }
     const id=body?.id,studentId=body?.studentId;
     // studentId as text, always: leaving it out must not skip the "is he in this class" check.
@@ -317,6 +324,8 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       for(const id of await idsForClass(get,classId)){
         const r=await loadRecord({get,id});
         if(!r||r.disabled||(!teacherView&&r.state.hidden===true))continue;
+        // A mivtza that is closed for him is not offered here either.
+        if(student&&r.state.approval===true&&await mivtza.load(get,id)&&await lockedForActivity({get,classId,studentId,now,record:r}))continue;
         rows.push(publicRow(r,false));
       }
       rows.sort((a,b)=>b.updatedAt-a.updatedAt);
@@ -336,7 +345,8 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     if(!r||r.disabled||!(r.profile.classIds&&r.profile.classIds[classId]===true))throw fail('That activity is not available.',404);
     if(student){
       if(r.state.hidden===true)throw fail('Your teacher has hidden that activity.',404);
-      if(await lockedForActivity({get,classId,studentId,now,record:r}))throw fail('Class Activities are locked for your class right now.');
+      const shut=await lockedForActivity({get,classId,studentId,now,record:r});
+      if(shut)throw fail(CLOSED[shut]);
     }else if(r.state.hidden===true&&!await canManage({get,identity,record:r,ownerEmail,stagingPassword}))throw fail('That activity is hidden.',404);
     await pruneTokens({store,now}).catch(()=>{});
     const exp=Math.floor(now()/1000)+TOKEN_SECONDS;

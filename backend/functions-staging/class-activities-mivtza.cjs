@@ -12,7 +12,7 @@ const approval=require('./class-activities-approval.cjs');
 const WS='b3-2026';
 const ROOT=`classActivityMivtza/${WS}/`;
 const marker=classId=>`b3Games/workspaces/${WS}/classes/${classId}/toolGrants/mivtza`;
-const TOOL='class-activities',MAX_CLASSES=20,CACHE_MS=60000,DAY=/^\d{4}-\d\d-\d\d$/;
+const TOOL='class-activities',MAX_CLASSES=40,CACHE_MS=60000,DAY=/^\d{4}-\d\d-\d\d$/;
 const fail=(message,code,reason)=>Object.assign(new Error(message),{code,reason});
 const entries=o=>Object.entries(o||{});
 const approvedIds=list=>entries(list).filter(([,e])=>e&&e.status==='approved').map(([id])=>id);
@@ -23,12 +23,13 @@ const inClass=(m,classId)=>!!(m&&m.classes&&m.classes[classId]&&m.classes[classI
 // Is the mivtza itself running for this class? (Nothing about locks.)
 function running(m,classId,now){return !!m&&m.on===true&&inClass(m,classId)&&m.classes[classId].paused!==true&&!(m.startAt>now)}
 
-// The one exception to the locks. Asked only after the normal check said "locked". These always win: the owner's emergency lock, Class Activities
+// May this boy open the mivtza now? This is the ONLY question for an activity that is (or was) a mivtza, also while Class Activities is open:
+// off, paused, not started or not his class = closed everywhere, by any address. The class's own locks do not close it. These always win: the owner's emergency lock, Class Activities
 // switched off for the whole site or for this class, and a boy his teacher took Class Activities away from. The one lock does not look at the
 // last ones, so they are asked here, whichever lock is in use. Anything that cannot be read throws, which refuses.
-async function through({get,record,classId,studentId,now}){
+async function through({get,record,m,classId,studentId,now}){
   if(!record||record.disabled||record.state.hidden===true||record.state.approval!==true||!given(record,classId))return false;
-  if(!running(await load(get,record.id),classId,now()))return false;
+  if(!running(m,classId,now()))return false;
   const [settings,tools]=await Promise.all([get('b3Games/siteSettings'),get(`b3Games/workspaces/${WS}/classes/${classId}/members/${studentId}/toolAccess`)]),s=settings||{};
   return s.siteEnabled!==false&&s.games?.[TOOL]!==false&&s.classGames?.[classId]?.[TOOL]!==false&&!(tools&&tools[TOOL]===false);
 }
@@ -64,7 +65,8 @@ const sum=rows=>Object.values(rows).reduce((n,ids)=>n+ids.length,0);
 //   Every class it was ever opened for still counts (open:false stays in the list), so leaving a class loses nothing.
 async function boyView({get,id,m,classId,studentId,own,cache,now}){
   const mine=new Set(own.filter(e=>e.status==='approved').map(e=>e.id));
-  for(const c of Object.keys(m.classes||{}))if(c!==classId)for(const act of approvedIds(await get(`${approval.ROOT}${c}/${id}/students/${studentId}`)))mine.add(act);
+  const others=await Promise.all(Object.keys(m.classes||{}).filter(c=>c!==classId).map(c=>get(`${approval.ROOT}${c}/${id}/students/${studentId}`)));
+  for(const list of others)for(const act of approvedIds(list))mine.add(act);
   return{title:m.title,day:m.day||'',submitUntil:m.submitUntil||0,open:running(m,classId,now())&&!(m.submitUntil&&now()>=m.submitUntil),mine:mine.size,classTotal:sum(await approvedIn({get,id,classId,cache,now}))};
 }
 
@@ -72,6 +74,12 @@ async function boyView({get,id,m,classId,studentId,own,cache,now}){
 async function forBoy({m,classId,record,locked,now}){
   if(!running(m,classId,now())||record.state.approval!==true||await locked(record))return null;
   return{id:record.id,title:m.title,day:m.day||'',submitUntil:m.submitUntil||0,icon:record.profile.icon||'🧩'};
+}
+
+// For the rebbi's Pause button: the mivtza of his class, also while it is paused or has not started. Nothing when the owner turned it off.
+function forStaff({m,id,classId,now}){
+  if(!m||m.on!==true||!inClass(m,classId))return null;
+  return{id,title:m.title,paused:m.classes[classId].paused===true,startAt:m.startAt||0,submitUntil:m.submitUntil||0,open:running(m,classId,now())};
 }
 
 // Staff of one class: its own boys only.
@@ -82,8 +90,9 @@ async function classTotals({get,id,classId}){
 // The owner: numbers only. total counts one act of one boy once, whoever approved it. twice = acts of one boy approved in two classes.
 async function programTotals({get,id,m}){
   const seen=new Set(),classes=[];let all=0;
-  for(const c of Object.keys(m.classes||{})){
-    const rows=await approvedIn({get,id,classId:c,now:Date.now}),n=sum(rows);
+  const ids=Object.keys(m.classes||{}),lists=await Promise.all(ids.map(classId=>approvedIn({get,id,classId,now:Date.now})));
+  for(const [i,c] of ids.entries()){
+    const rows=lists[i],n=sum(rows);
     all+=n;classes.push({id:c,approved:n});
     for(const [boy,ids] of entries(rows))for(const act of ids)seen.add(boy+'/'+act);
   }
@@ -136,4 +145,4 @@ async function pause({store,record,classId,paused,now}){
   return{paused};
 }
 
-module.exports={ROOT,marker,load,through,checkSubmit,checkReview,boyView,forBoy,classTotals,programTotals,save,sync,pause,forget};
+module.exports={ROOT,marker,load,through,checkSubmit,checkReview,boyView,forBoy,forStaff,classTotals,programTotals,save,sync,pause,forget};

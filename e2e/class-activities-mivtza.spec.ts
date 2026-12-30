@@ -70,6 +70,7 @@ async function person(context: BrowserContext, who: any): Promise<Page> {
     if (u.origin !== SITE) return route.abort();
     if (name.startsWith('/__db/')) return json(await w.get(name.slice(6)));
     if (name.includes('/vendor/firebase/')) return route.fulfill({ contentType: 'text/javascript', body: name.includes('app-compat') ? FIREBASE(who) : '' });
+    if (!who.b3StudentId && name.endsWith('.js') && !/^\/(class-activities\/|site-class\.js)/.test(name)) return route.fulfill({ contentType: 'text/javascript', body: '' });
     if (LEFT_OUT.test(name)) return route.fulfill({ contentType: 'text/javascript', body: '' });
     const file = path.join(ROOT, name === '/' ? 'index.html' : name);
     return fs.existsSync(file) && fs.statSync(file).isFile() ? route.fulfill({ contentType: TYPES[path.extname(file)] || 'application/octet-stream', headers, body: fs.readFileSync(file) }) : route.fulfill({ status: 404, body: '' });
@@ -145,4 +146,47 @@ test('an open mivtza closes when his rebbi pauses it, and only covers itself whe
   await w.run(teacher('tB4'), { action: 'mivtzaPause', id, classId: 'b4et', paused: true });
   await expect(avi.locator('#msgText')).toHaveText('The mivtza is closed right now.', { timeout: 15_000 }); await expect(avi.locator('iframe')).toHaveCount(0); await shot(avi, '07-closed');
   await ctx.close();
+});
+
+test('the owner sets up the mivtza: nothing changes before he agrees, and turning it off closes it', async ({ browser }) => {
+  for (let i = 0; i < 20; i++) await w.set(CLS + 'more' + i, { name: 'B' + (2 + i % 5) + (i % 2 ? ' ET Morning ' : ' WT Afternoon ') + i, active: true, schoolId: 'main', members: {} });
+  await w.run(owner, { action: 'assign', id, add: Array.from({ length: 20 }, (_, i) => 'more' + i) });
+  const ctx = await browser.newContext(), p = await person(ctx, owner), dlg = p.locator('#dlg');
+  const menu = async (name: string) => { await p.locator(`#list .row[data-id="${name}"]`).getByRole('button', { name: 'More actions' }).click(); };
+  await p.goto(SITE + '/class-activities/teacher.html'); await expect(p.locator('#app')).toBeVisible();
+  await menu(id); await p.getByRole('menuitem', { name: 'Mivtza settings' }).click(); await expect(dlg.locator('.mzclasses input')).toHaveCount(22);
+  expect(await dlg.locator('.mzclasses input:checked').count(), 'no class is chosen by itself').toBe(0); await expect(dlg.getByLabel('The mivtza is on')).not.toBeChecked();
+  await dlg.getByLabel('The mivtza is on').check(); await dlg.getByLabel('Title', { exact: true }).fill('Yud Shevat Mivtza'); await dlg.getByRole('button', { name: 'Save' }).click(); await expect(dlg.locator('.err')).toHaveText('Choose at least one class.');
+  await dlg.locator('[data-class=b4et] input').check(); await dlg.locator('[data-class=b4wt] input').check();
+  await dlg.getByLabel('Day for the countdown').fill('2027-01-18'); await dlg.getByLabel('Last time to send').fill('2027-01-18T15:30'); await shot(p, '10-owner-settings');
+  expect(await dlg.locator('#dlgBody').evaluate(b => b.scrollHeight - b.clientHeight), 'the form fits').toBeLessThanOrEqual(0); expect(await dlg.locator('.mzclasses').evaluate(b => b.scrollHeight - b.clientHeight), 'all 22 classes show').toBeLessThanOrEqual(0); expect(await overlapsAtEverySize(p)).toEqual([]); await p.setViewportSize({ width: 1366, height: 768 });
+  await dlg.getByRole('button', { name: 'Save' }).click(); await expect(dlg).toContainText('Boys in these classes can open it now (2)'); await expect(dlg).toContainText('Mon, Jan 18, 3:30 PM'); await shot(p, '11-owner-confirm');
+  expect(await w.get('classActivityMivtza')).toBeNull();
+  await dlg.getByRole('button', { name: 'Turn on' }).click(); await expect(p.locator('#status')).toHaveText('The mivtza is on.');
+  const m = await w.get('classActivityMivtza/b3-2026/' + id); expect(m.on).toBe(true); expect(Object.keys(m.classes).sort()).toEqual(['b4et', 'b4wt']); expect(new Date(m.submitUntil).toISOString()).toBe('2027-01-18T20:30:00.000Z');
+  await menu(id); await p.getByRole('menuitem', { name: 'Mivtza settings' }).click(); await expect(dlg.getByLabel('Last time to send')).toHaveValue('2027-01-18T15:30'); await expect(dlg).toContainText('0 acts approved in all');
+  await dlg.getByLabel('The mivtza is on').uncheck(); await dlg.getByRole('button', { name: 'Save' }).click(); await expect(dlg).toContainText('closed for every boy'); await dlg.getByRole('button', { name: 'Save as off' }).click(); await expect(p.locator('#status')).toHaveText('Saved. The mivtza is off.');
+  expect((await w.get('classActivityMivtza/b3-2026/' + id)).on).toBe(false);
+  await ctx.close();
+});
+
+test('a rebbi pauses it for his class on the approvals page: an open copy closes, and the other class goes on', async ({ browser }) => {
+  await save();
+  const ctx = await browser.newContext(), avi = await person(ctx, boy('s4', 'b4et')), rebbi = await person(await browser.newContext(), teacher('tB4')), strip = rebbi.locator('#mivtza');
+  await avi.goto(SITE + '/class-activities/mivtza.html'); await inside(avi).locator('#text').fill('I helped'); await inside(avi).locator('#send').click(); await expect(inside(avi).locator('#counts')).toHaveText('0 approved, 1 waiting, 0 sent back');
+  await rebbi.goto(SITE + '/class-activities/approvals.html'); await expect(strip).toContainText('Locking the class does not close it'); await shot(rebbi, '12-rebbi-open'); expect(await overlapsAtEverySize(rebbi)).toEqual([]); await rebbi.setViewportSize({ width: 1366, height: 768 });
+  await strip.getByRole('button', { name: 'Pause for my class' }).click(); await expect(strip).toContainText('Paused.'); await shot(rebbi, '13-rebbi-paused');
+  await expect(avi.locator('#msgText')).toHaveText('The mivtza is closed right now.', { timeout: 15_000 });
+  await expect(rebbi.locator('.item')).toHaveCount(1); expect((await w.run(boy('s5', 'b4wt'), { action: 'mivtza' })).mivtza.id).toBe(id);
+  await strip.getByRole('button', { name: 'Open it again' }).click(); await expect(strip).toContainText('Open for your class'); await avi.reload(); await expect(inside(avi).locator('#counts')).toHaveText('0 approved, 1 waiting, 0 sent back');
+  await ctx.close(); await rebbi.context().close();
+});
+
+test('a teacher does not get the owner settings, and an activity without Teacher approval has none', async ({ browser }) => {
+  const mine = (await w.run(teacher('tB4'), { action: 'upload', name: 'Mine', classIds: ['b4et'], html: SAMPLE })).id, plain = (await w.run(owner, { action: 'upload', name: 'Plain', classIds: ['b4et'], html: '<!doctype html><p>game</p>' })).id;
+  for (const [who, act] of [[teacher('tB4'), mine], [owner, plain]] as [any, string][]) {
+    const ctx = await browser.newContext(), p = await person(ctx, who); await p.goto(SITE + '/class-activities/teacher.html');
+    await p.locator(`#list .row[data-id="${act}"]`).getByRole('button', { name: 'More actions' }).click(); await expect(p.getByRole('menuitem', { name: 'Which classes' })).toBeVisible(); await expect(p.getByRole('menuitem', { name: 'Mivtza settings' })).toHaveCount(0);
+    await ctx.close();
+  }
 });

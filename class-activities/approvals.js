@@ -3,7 +3,7 @@
   'use strict';
   var api = window.ClassActivitiesApi, el = api.el, PAGE = 25, EVERY_MS = 30000;
   var $ = function (id) { return document.getElementById(id); };
-  var classes = [], acts = null, tab = 'pending', limit = PAGE, busy = false, noteFor = '', asked = 0, statusTimer = null;
+  var classes = [], acts = null, mivtza = null, tab = 'pending', limit = PAGE, busy = false, noteFor = '', asked = 0, statusTimer = null;
   var EMPTY = { pending: 'Nothing is waiting for you.', approved: 'Nothing approved yet.', sent_back: 'Nothing was sent back.' };
 
   function say(text, bad) { var s = $('status'); s.textContent = text || ''; s.className = bad ? 'bad' : ''; clearTimeout(statusTimer); if (text) statusTimer = setTimeout(function () { s.textContent = ''; }, 6000); }
@@ -78,6 +78,28 @@
     var now = box.querySelector('.back input'); if (now && words) now.value = words;
   }
 
+  // The mivtza stays open while the class is locked, so this is the one place where a rebbi closes it for his class.
+  function when(ms) { return new Date(ms).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  function drawMivtza() {
+    var box = $('mivtza'), m = mivtza; box.textContent = ''; box.hidden = !m;
+    if (!m) return;
+    box.className = 'mz' + (m.paused ? ' off' : '');
+    box.appendChild(el('b', { dir: 'auto' }, m.title));
+    box.appendChild(el('span', null, m.paused ? 'Paused. Your class can’t open it. Everything sent and approved is kept.'
+      : (m.startAt > Date.now() ? 'Starts ' + when(m.startAt) + '.' : m.submitUntil && m.submitUntil <= Date.now() ? 'Sending is over. Boys can still see their list.' : 'Open for your class.') + ' Locking the class does not close it. Pause does.'));
+    var b = button(m.paused ? '▶ Open it again' : '⏸ Pause for my class', '', function () { pause(m); }); box.appendChild(b);
+  }
+  function pause(m) {
+    if (busy) return;
+    var cls = $('cls').value, to = !m.paused;
+    busy = true; asked++; draw(); drawMivtza();
+    api.call({ action: 'mivtzaPause', classId: cls, id: m.id, paused: to }).then(function (d) {
+      busy = false; m.paused = d.paused === true;
+      if (cls === $('cls').value) say(m.paused ? 'Paused for your class.' : 'Open again for your class.');
+      draw(); drawMivtza();
+    }, function (e) { busy = false; say(e.message || 'That did not work. Please try again.', true); draw(); drawMivtza(); if (e.status === 404) load(true); });
+  }
+
   function drawActs() {
     var pick = $('act'), keep = pick.value;
     pick.textContent = '';
@@ -95,7 +117,7 @@
     return api.call({ action: 'approvals', classId: cls }).then(function (d) {
       if (mine !== asked || cls !== $('cls').value) return;
       if (!d || !Array.isArray(d.activities)) throw new Error('The list could not be read.');
-      acts = d.activities; drawActs(); draw();
+      acts = d.activities; mivtza = d.mivtza || null; drawActs(); draw(); drawMivtza();
       $('msg').hidden = true; $('app').hidden = false;
     }).catch(function (e) {
       if (mine !== asked) return;

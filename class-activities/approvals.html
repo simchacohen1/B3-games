@@ -31,6 +31,9 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
 .b[disabled]{opacity:.5;cursor:default}
 .back{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#fff8e6}
 .back input{flex:1;min-width:180px;height:40px;padding:0 10px;border:1px solid #b9c7d6;border-radius:8px;font:16px system-ui}
+/* The mivtza of this class, with the rebbi's Pause button. */
+.mz{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 14px;border-radius:14px;background:#e9f7ee;border:1px solid #9fd3b3}.mz[hidden]{display:none}
+.mz.off{background:#fff3d6;border-color:#e8bf62}.mz b{font-size:17px}.mz span{flex:1;min-width:220px;font-size:15px}
 .none{padding:40px 16px;text-align:center;color:var(--muted);font-size:17px}
 .more{padding:10px;text-align:center}
 @media (max-width:760px){.item{grid-template-columns:minmax(0,1fr)}}
@@ -46,6 +49,7 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
 </header>
 <p class="msg" id="msg" role="status">Loading…</p>
 <div id="app" hidden>
+  <div id="mivtza" class="mz" role="group" aria-label="Mivtza" hidden></div>
   <div class="bar">
     <span role="group" aria-label="Show">
       <button class="tab" type="button" data-tab="pending" aria-pressed="true">Waiting</button>
@@ -62,6 +66,6 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="common.js?v=20261229-approval1"></script>
-<script src="approvals.js?v=20261229-approval1"></script>
+<script src="approvals.js?v=20261230-mivtza2"></script>
 </body>
 </html>

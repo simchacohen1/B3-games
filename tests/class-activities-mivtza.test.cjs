@@ -31,11 +31,55 @@ test('locked: only the mivtza opens, for its classes only', async () => {
   assert.equal(await opens(x, x.s4), true); assert.equal(await stays(x, x.s4), true);
   assert.equal(await opens(x, x.s4, x.other), false, 'the other activity stays locked'); assert.equal(await stays(x, x.s4, x.other), false);
   assert.equal((await x.w.run(x.s4, { action: 'list' })).locked, true, 'Class Activities itself stays locked');
-  assert.equal(await opens(x, x.s5), false, 'a class that was not chosen'); await no(x.send(x.s5, 'a1'), 403, 'locked');
+  assert.equal(await opens(x, x.s5), false, 'a class that was not chosen'); await no(x.send(x.s5, 'a1'), 403, 'closed');
   assert.equal(await opens(x, boy('s6', 'b5')), false, 'a class without the activity');
   await assert.rejects(x.w.run(boy('s4', 'b4wt'), { action: 'mivtza' }), 'not a boy of that class');
   assert.deepEqual((await x.w.run(x.s4, { action: 'mivtza' })).mivtza, { id: x.id, title: 'Yud Shevat Mivtza', day: '2027-01-18', submitUntil: 0, icon: '🧩' });
   assert.equal((await x.w.run(x.s5, { action: 'mivtza' })).mivtza, null);
+});
+
+// Dot's review (comment 8233395103): Class Activities is OPEN, so nothing else would stop a boy who has the address.
+test('Class Activities open: off, paused, not started or not his class closes every way in', async () => {
+  const H = 3600000;
+  for (const [name, close] of Object.entries({
+    'off': x => x.save({ on: false }), 'paused': x => x.w.run(x.t4, { action: 'mivtzaPause', id: x.id, classId: 'b4et', paused: true }),
+    'not started': x => x.save({ startAt: x.w.clock.t + H }), 'class not chosen': x => x.save({ classes: ['b4wt'] }),
+    'boy blocked': x => x.w.set(CLS + 'b4et/members/s4/toolAccess', { 'class-activities': false }),
+  })) {
+    const x = await setup(); await x.w.set('b3Games/siteSettings', { classAccess: {} });
+    for (const c of ['b4et', 'b4wt']) { await x.w.set(CLS + c + '/access', null); await x.w.set(CLS + c + '/toolGrants/class-activities', true); }
+    const has = async id => (await x.w.run(x.s4, { action: 'list' })).activities.some(a => a.id === id);
+    await x.save(); assert.equal(await has(x.id), true); await x.send(x.s4, 'a1');
+    const pass = new URL((await x.w.run(x.s4, { action: 'open', id: x.id })).url).searchParams.get('t');
+    await close(x);
+    assert.equal(await opens(x, x.s4), false, name + ': open'); assert.equal(await stays(x, x.s4), false, name + ': check');
+    assert.equal((await core.serve({ id: x.id, token: pass, store: x.w.store, bucket: x.w.bucket, now: () => x.w.clock.t, fetchDest: 'iframe' })).status, 404, name + ': a link he already has');
+    for (const action of ['approvalState', 'approvalSubmit']) await no(x.w.run(x.s4, { action, id: x.id, entry: { id: 'a2', date: nyDay(x.w.clock.t), text: 'late' } }), 403, 'closed');
+    assert.equal(await has(x.id), false, name + ': the list'); assert.equal((await x.w.run(x.s4, { action: 'mivtza' })).mivtza, null, name + ': home');
+    assert.equal(await opens(x, x.s4, x.other), true, name + ': the other activity is not affected');
+    assert.equal((await x.w.run(x.t4, { action: 'approvals', classId: 'b4et' })).activities[0].students[0].entries.length, 1, name + ': what he sent is kept');
+  }
+});
+
+test('emergency setting: on or unreadable closes it, never written counts as no emergency, like the rest of the site', async () => {
+  const x = await setup(); await x.save(); await x.w.set('b3Games/siteSettings', null); assert.equal(await opens(x, x.s4), true);
+  await x.w.set('b3Games/siteSettings', { siteEnabled: false }); assert.equal(await opens(x, x.s4), false);
+});
+
+test('the rebbi sees his class’s mivtza with its Pause; nobody else’s, and not when it is off', async () => {
+  const x = await setup(), at = async (who, classId) => (await x.w.run(who, { action: 'approvals', classId })).mivtza;
+  assert.equal(await at(x.t4, 'b4et'), null); await x.save({ classes: ['b4et'] });
+  assert.deepEqual(await at(x.t4, 'b4et'), { id: x.id, title: 'Yud Shevat Mivtza', paused: false, startAt: 0, submitUntil: 0, open: true });
+  assert.equal(await at(x.tW, 'b4wt'), null); await no(at(x.tW, 'b4et'), 403);
+  await x.w.run(x.t4, { action: 'mivtzaPause', id: x.id, classId: 'b4et', paused: true }); const p = await at(x.t4, 'b4et'); assert.equal(p.paused, true); assert.equal(p.open, false);
+  await x.save({ on: false }); assert.equal(await at(x.t4, 'b4et'), null);
+});
+
+test('the settings form: New York times both ways, also around the clock change', () => {
+  const { toBox, fromBox } = require('../class-activities/mivtza-settings.js');
+  assert.equal(new Date(fromBox('2027-01-18T15:30')).toISOString(), '2027-01-18T20:30:00.000Z'); assert.equal(new Date(fromBox('2027-06-01T09:00')).toISOString(), '2027-06-01T13:00:00.000Z');
+  for (const t of ['2027-01-18T00:00', '2027-03-14T03:00', '2027-11-07T01:30', '2027-11-07T12:00']) assert.equal(toBox(fromBox(t)), t);
+  assert.equal(fromBox(''), 0); assert.equal(toBox(0), ''); assert.equal(fromBox('2027-03-14T02:30'), null, 'skipped in March'); assert.equal(fromBox('x'), null);
 });
 
 test('the new lock: the same answer', async () => {
@@ -185,6 +229,15 @@ test('the owner form refuses what cannot work', async () => {
   await no(x.w.run(owner, { action: 'upload', id: x.id, name: 'New', classIds: ['b4et'], html: PLAIN }), 400);
   await x.w.run(owner, { action: 'upload', id: x.id, name: 'New', classIds: ['b4et'], html: HTML });
   assert.equal(await x.w.get(CLS + 'b4et/toolGrants/mivtza'), true); assert.equal(await x.w.get(CLS + 'b4wt/toolGrants/mivtza'), null);
+});
+
+test('one mivtza for all 22 classes of B2 to B6', async () => {
+  const w = world(), ids = Array.from({ length: 22 }, (_, i) => 'g' + i);
+  for (const c of ids) await w.set(CLS + c, { name: 'B2 class ' + c, active: true, schoolId: 'main', members: { ['m' + c]: { active: true, name: 'Boy' } } });
+  const id = (await w.run(owner, { action: 'upload', name: 'All', classIds: ids, html: HTML })).id;
+  await w.run(owner, { action: 'mivtzaSave', id, on: true, title: 'All', classes: ids });
+  for (const c of [ids[0], ids[21]]) assert.ok((await w.run(boy('m' + c, c), { action: 'open', id })).url);
+  assert.equal((await w.run(owner, { action: 'mivtzaTotals', id })).classes.length, 22);
 });
 
 test('the class total is read once a minute, and an approval shows at once', async () => {

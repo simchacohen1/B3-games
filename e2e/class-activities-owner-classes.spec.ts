@@ -55,7 +55,7 @@ test('the owner changes the classes: only what he changed is saved', async ({ pa
   const w = world(); await w.run(owner, { action: 'upload', name: 'Yud Shvat', classIds: ['et', 'b2', 'b4et'], html: HTML });
   await w.set('b3Games/workspaces/b3-2026/classes/b4et/active', false);
   await open(page, w, owner);
-  const dlg = page.locator('#dlg'), start = async () => { await page.getByRole('button', { name: 'More actions' }).click(); await page.getByRole('menuitem', { name: 'Which classes' }).click(); await expect(dlg.locator('.sharesum')).toContainText('3 classes chosen (up to 20), 1 of them not in use now'); };
+  const dlg = page.locator('#dlg'), start = async () => { await page.getByRole('button', { name: 'More actions' }).click(); await page.getByRole('menuitem', { name: 'Which classes' }).click(); await expect(dlg.locator('.sharesum')).toContainText('3 classes chosen (up to 40), 1 of them not in use now'); };
   await start(); await dlg.getByRole('button', { name: 'Next' }).click(); await expect(dlg).toBeHidden(); expect(given(w)).toEqual(['b2', 'b4et', 'et']);
   await start(); await dlg.getByRole('checkbox', { name: 'B2', exact: true }).uncheck(); await dlg.getByRole('checkbox', { name: 'B10', exact: true }).check(); await dlg.getByRole('button', { name: 'Next' }).click();
   await expect(dlg).toContainText('Their saved progress is kept'); await expect(dlg).toContainText('2 other classes stay as before'); await shot(page, '04-owner-change');

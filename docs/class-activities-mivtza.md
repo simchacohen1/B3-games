@@ -37,6 +37,9 @@ The normal lock is asked first. If it says locked, this activity still opens whe
 - The same check runs for opening, the "still open?" question every 4 seconds, the page file, and sending.
 - These always close it, with the old and the new lock: the owner's emergency lock, Class Activities switched off for the whole site or the class, and a boy whose teacher took Class Activities away from him. Anything that cannot be read = closed.
 - It does pass: Class Activities closed, class time, and the class locked, **also with a teacher's big LOCK button**. Only Pause (or the owner) closes it for one class, so the Pause button must be easy to find and say so.
+- **Its own switch decides, also while Class Activities is open.** Off, paused, not started, or a class that was not chosen: closed by any address, with a link he already has, and in an open copy. It is not in the Class Activities list either. What was sent is kept and shows again when it opens. After the last time to send it stays open to read.
+- A setting that was never written is not an emergency, like on the rest of the site. A setting that cannot be read is closed.
+- A class does not need Class Activities itself (its grant): the owner's choice of classes is the permission.
 - Every other activity, and the Class Activities list, stay locked. The boy uses his own page, `class-activities/mivtza.html`, whose address names no activity.
 
 ## Counting
@@ -61,8 +64,7 @@ The server puts a sign on the class (`toolGrants/mivtza`), which the page alread
 3. Goals for a boy and a class, by grade or not.
 4. Limits: acts in a day, how far back a date may be (now: a year), flags.
 5. Prizes, raffle, reports for the office. Nothing is built.
-6. LOCK does not close the mivtza, only Pause does. Is that right?
-7. A boy in two classes can open it while his other class is meeting (the new lock normally asks all his classes). Is that right?
+6. A boy in two classes can open it while his other class is meeting (the new lock normally asks all his classes). Is that right?
 
 ## Server parts and what they need
 | Part | Needs |
@@ -71,4 +73,7 @@ The server puts a sign on the class (`toolGrants/mivtza`), which the page alread
 | Database rules | none |
 | New server-only records `classActivityMivtza/...`, and the sign on the class | none |
 
-Not built yet: the owner's settings form and the rebbi's Pause button. Until then the settings can only be made by a test.
+## Screens
+- **Owner:** Class Activities, the ⋯ menu of an activity that uses Teacher approval, "Mivtza settings". Dates are empty until he fills them in. Nothing is saved before he sees the classes by name.
+- **Rebbi:** the Approvals page shows the mivtza of his class with "Pause for my class". Locking the class does not close the mivtza (the owner decided this on 30 December 2026); Pause does.
+- One activity can now be in 40 classes (it was 20): B2 to B6 are 22 site classes, because Morning and Afternoon are two.
