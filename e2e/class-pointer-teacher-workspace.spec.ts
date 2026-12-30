@@ -1084,3 +1084,16 @@ test('trop: each boy gets his own copy with it, moves words, and it is the same 
   const back = partOf(await read(again)); expect(back.act).toEqual(act); expect(back.tiles.filter((x: any) => x.box).length).toBe(1);
   await keep(again, 'boy-1-board-opened-again'); await context.close();
 });
+
+// ---- Hebrew Tiles: the owner's pasuk, Bereishis 6:19. Five of its fourteen words were ready; now all of them are ----
+for (const [width, height] of [[1366, 768], [412, 780]] as const) test(`Bereishis 6:19: all fourteen words are ready to match (${width}x${height})`, async ({ browser }) => {
+  const six = 'וּמִכׇּל־הָחַי מִכׇּל־בָּשָׂר שְׁנַיִם מִכֹּל תָּבִיא אֶל־הַתֵּבָה לְהַחֲיֹת אִתָּךְ זָכָר וּנְקֵבָה יִהְיוּ׃';
+  const context = await browser.newContext(); await wire(context);
+  await context.route(/sefaria\.org\/api\/texts\//, route => route.fulfill({ json: { he: Array(22).fill(six) }, headers: { 'access-control-allow-origin': '*' } }));
+  const page = await context.newPage(), errors = await openTeacher(page); await page.setViewportSize({ width, height });
+  const W = tilesWindow(page); await page.evaluate(() => (window as any).ClassPointerBoards.pickWords()); await W.perek(6); await W.tap(19); await W.activity('meaning');
+  await expect(W.words).toHaveCount(14); await expect(W.boxes).toHaveCount(14);
+  for (const english of ['and from all', 'the living', 'two', 'you will bring', 'to keep alive', 'with you', 'they will be']) await expect(W.boxes.filter({ hasText: english }).first()).toBeVisible();
+  await test.info().attach(`six-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  expect(errors).toEqual([]); await context.close();
+});
