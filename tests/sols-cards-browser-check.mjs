@@ -7,7 +7,7 @@ import http from "node:http";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
-const {chromium} = createRequire(import.meta.url)("@playwright/test");
+const require = createRequire(import.meta.url), {chromium} = require("@playwright/test"), {blockLiveNetwork} = require("./helpers/block-live-network.cjs");
 const PORT = Number(process.argv[2]), SHOTS = process.argv[3], ROOT = fileURLToPath(new URL("..", import.meta.url)), NS = "demo-sols-cards-ui", W = "b3Games/workspaces/b3-2026";
 fs.mkdirSync(SHOTS, {recursive: true});
 const rest = async (p, method, body) => { const r = await fetch(`http://127.0.0.1:${PORT}/${p}.json?ns=${NS}`, {method, headers: {Authorization: "Bearer owner"}, body: body === undefined ? undefined : JSON.stringify(body)}); assert.ok(r.ok, p + " " + r.status); return r.json(); };
@@ -30,11 +30,13 @@ async function open(uid, page, claims = {}) {
   const signIn = `window.B3_FIREBASE_CONFIG={apiKey:"x",projectId:"${NS}",databaseURL:"https://${NS}.firebaseio.com"};firebase.initializeApp(B3_FIREBASE_CONFIG);firebase.database().useEmulator("127.0.0.1",${PORT},{mockUserToken:${JSON.stringify(token)}});
     (()=>{const u={uid:"${uid}",email:"${uid}@example.test",getIdTokenResult:async()=>({claims:${JSON.stringify(claims)}})};Object.defineProperty(firebase,"auth",{value:()=>({currentUser:u,onAuthStateChanged:f=>{setTimeout(()=>f(u));return()=>{}}})});
     window.B3SiteSettings={workspaceId:"b3-2026",onAuthStateChanged:f=>setTimeout(()=>f(u,true,{role:"teacher",classIds:["n5"]}))};window.FunTorahStudentClass={resolve:async()=>({classId:"n5"})};${boy ? `sessionStorage.setItem("b3Games_studentId","${boy}");sessionStorage.setItem("b3Games_studentName","${boy}")` : ""}})()`;
-  await ctx.route("**/*", route => {
+  await blockLiveNetwork(p);
+  await p.route("**/*", route => { // stricter than the blocker, and it answers first
+
     const u = new URL(route.request().url());
     if (u.hostname !== "127.0.0.1") { outside.push(u.href); return route.abort(); }
     if (/\/(firebase-config)\.js$/.test(u.pathname)) return route.fulfill({contentType: "text/javascript", body: signIn});
-    if (/\/(game-gate|student-lock|guest-mode|teacher-page-guard|site-settings|class-confirm-gate|student-class|domain-redirect|back-nav)\.js$/.test(u.pathname)) return route.fulfill({contentType: "text/javascript", body: ""});
+    if (/\/(game-gate|student-lock|guest-mode|teacher-page-guard|site-settings|class-confirm-gate|student-class|domain-redirect|back-nav|activity-share)\.js$/.test(u.pathname)) return route.fulfill({contentType: "text/javascript", body: ""});
     return route.continue();
   });
   ctx.on("page", () => {}); p.on("pageerror", e => errors.push(uid + ": " + e.message)); p.on("console", m => { if (m.type() === "error" && !/favicon|404/.test(m.text())) errors.push(uid + ": " + m.text()); });

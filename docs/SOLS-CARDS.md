@@ -34,7 +34,7 @@ Each boy can read only his own answers. The rules take one tap a round, only fro
 
 ## Needs separate approval, in this order
 
-1. **Tile and lock.** Add `sols-cards` to `arcade-open-policy.js` and `student-lock-core.js`. Both have exact copies in `backend/functions` and `backend/functions-staging`, and a merge deploys the live copies. Until then the boys' page stays closed and two tests fail on purpose: `student-lock-pages` and `arcade-close-remaining-tools`.
+1. **Tile and lock.** Add `sols-cards` to `arcade-open-policy.js` and `student-lock-core.js`. Both have exact copies in `backend/functions` and `backend/functions-staging`, and a merge deploys the live copies. Until then the boys' page stays closed and three tests fail on purpose: `student-lock-pages`, `arcade-close-remaining-tools` and `arcade-default-off`.
 2. **Staging rules.** Add the `solsCards` part of `security/proposed/sols-cards.rules.json` (made by `scripts/build-sols-cards-rules.cjs`) to a fresh copy of the staging rules. New node only. No new function is needed.
 3. **Staging test** with made-up accounts: real sign-in, class switching, the lock, two schools.
 4. **Live rules**, then the **merge**, each with its own OK.
