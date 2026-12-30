@@ -49,14 +49,25 @@
   /* the approved address of a word, or '' (only an approved https picture is ever shown to a boy) */
   const approvedOf = (approved, id) => { const p = approved && approved[id]; return p && parse(p.url) ? p.url : ''; };
 
+  /* A word that is on more than one of our cards (My Path, Booklet, Perek 18 / 19) uses the picture approved for any of them, its own first (owner 2026-12-28).
+     Which cards are the same word with the same meaning was checked by hand: perakim.json "same". A card that can also mean something else ("noPicture")
+     neither lends nor borrows, and a word the owner gave "no picture" stays without one. */
+  function twins(data) {
+    const map = new Map(), out = new Set((data && data.noPicture) || []), words = (data && data.words) || {};
+    Object.keys(words).forEach(id => { const all = [id].concat(words[id].same || []).filter(x => !out.has(x)); if (all.length > 1) all.forEach(x => map.set(x, all)); });
+    return map;
+  }
+  const isNone = (approved, id) => !!(approved && approved[id] && approved[id].url === NONE);
+  const pictureOf = (approved, id, map) => approvedOf(approved, id) || (map && !isNone(approved, id) && (map.get(id) || []).map(x => approvedOf(approved, x)).find(Boolean)) || '';
+
   /* Pictures on the English answers of a Hebrew-to-English question (owner 2026-12-20): every answer shows the picture of ITS OWN word.
      All or nothing: if even one answer has no approved picture, the question shows none, so a picture can never point at the right answer.
      Returns { <wordId>: url } for every id, or null. */
-  function choicePics(approved, ids) {
+  function choicePics(approved, ids, map) {
     const list = Array.isArray(ids) ? ids : [];
     if (list.length < 2) return null;
     const out = {};
-    for (const id of list) { const u = approvedOf(approved, id); if (!u) return null; out[id] = u; }
+    for (const id of list) { const u = pictureOf(approved, id, map); if (!u) return null; out[id] = u; }
     return out;
   }
   /* The picture inside an answer button. Decorative (aria-hidden) and without text inside, so the button's text and its spoken name stay
@@ -68,5 +79,5 @@
     return '<span class="cpic" aria-hidden="true"><img class="picimg" alt="" src="' + escAttr(p.src) + '" referrerpolicy="no-referrer" decoding="async"></span>';
   }
 
-  return { HOME, EMOJI, NONE, HTTPS, count, isEmojiText, emojiUrl, parse, html, approvedOf, choicePics, choicePicHTML };
+  return { HOME, EMOJI, NONE, HTTPS, count, isEmojiText, emojiUrl, parse, html, approvedOf, twins, isNone, pictureOf, choicePics, choicePicHTML };
 });

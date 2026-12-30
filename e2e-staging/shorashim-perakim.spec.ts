@@ -78,6 +78,7 @@ test('Perakim: pick a perek, practice its words, one progress with My Path', asy
   const sugg = (await (await fetch(SITE + '/shorashim/revamp/picture-suggestions.json')).json()).words, pics: Record<string, string> = {};
   data.perakim['23'].forEach((id: string) => { const w = data.words[id], p = [id, ...(w.same || [])].map((x: string) => sugg[x]?.p?.[0]).find(Boolean), bk = (w.same || []).find((x: string) => x.startsWith('bk-')); if (w.en === 'Cave') pics[id] = 'cave'; else if (p) pics[bk || id] = p; });
   expect(Object.keys(pics).length).toBeGreaterThan(40);
+  const ownOnly = Object.keys(pics).filter(id => (data.noPicture || []).includes(id));   // a picture on a card that can also mean something else stays on that card (issue 1602)
   await ctx.addInitScript((given: any) => {
     let real: any; Object.defineProperty(window, 'ShorashimStore', { configurable: true, get: () => real, set: v => { real = Object.assign({}, v, { readPictures: async () => {
       const P = (window as any).ShorashimPics, out: any = {}; for (const id of Object.keys(given)) out[id] = { url: given[id] === 'cave' ? P.HOME + 'vocab-cave.webp' : P.emojiUrl(given[id]) }; return out;
@@ -134,7 +135,9 @@ test('Perakim: pick a perek, practice its words, one progress with My Path', asy
     expect(list.map(x => x.id), 'mastered last, the rest in the order of the perek').toEqual(data.perakim['23'].filter((id: string) => !doneIds.includes(id)).concat(doneIds));
     expect(list.slice(-2).map(x => x.tag)).toEqual(['✓ Mastered', '✓ Mastered']); expect(list[0].tag).toBe('Learning'); expect(list[1].tag).toBe('New');
     for (const x of list) { expect(x.he).toBe(data.words[x.id].he); expect(x.en).toBe(data.words[x.id].en); }
-    expect(await s.locator('#allBox .wpic').evaluateAll(l => l.filter(x => x.children.length).length), 'every word that has a picture shows it, a word without one shows none').toBe(Object.keys(pics).length);
+    expect(await s.locator('#allBox .wpic').evaluateAll(l => l.filter(x => x.children.length).length), 'every word that has a picture shows it, a word without one shows none').toBe(Object.keys(pics).length - ownOnly.length);
+    expect(ownOnly.length, 'cards of this perek that can also mean something else').toBeGreaterThan(0);
+    for (const id of ownOnly) { const row = data.perakim['23'].find((x: string) => (data.words[x].same || []).includes(id)); await expect(s.locator(`#allBox [data-id="${row}"] .wpic > *`), row + ': never the picture of a card with another meaning').toHaveCount(0); }
     await expect(s.locator(`#allBox [data-id="${twin}"] .picemoji`), 'the picture on his other card of the same word').toHaveCount(1);
     expect(await s.evaluate(() => (window as any).__said), 'nothing plays by itself').toEqual([]);
     await rows.first().locator('.hear').click();

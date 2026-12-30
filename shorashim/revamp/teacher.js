@@ -45,7 +45,7 @@
     // the list this class uses (the words of every game and test), and the teacher's own lists
     // never guessed: when it cannot be read the page says so, and nothing can be changed (owner 2026-12-28)
     let settings, custom, perakim;
-    try { [settings, custom, perakim] = await Promise.all([S.readSettings(db, ws, classId), S.readAllLists(db, ws, classId), fetch('perakim.json?v=20261221-perakim').then(r => { if (!r.ok) throw new Error('perakim ' + r.status); return r.json(); })]); }
+    try { [settings, custom, perakim] = await Promise.all([S.readSettings(db, ws, classId), S.readAllLists(db, ws, classId), fetch('perakim.json?v=20261228-shemos1').then(r => { if (!r.ok) throw new Error('perakim ' + r.status); return r.json(); })]); }
     catch (e) { console.error(e); throw new Error('Could not load the words of this class. Please refresh the page.'); }
     const srcLog = custom[Src.LOG_ID] || null; delete custom[Src.LOG_ID];   // which source the class was on, and when (source.js); not a list
     const week = custom[L.WEEK_ID] || null; delete custom[L.WEEK_ID];   // the booklet week is kept beside the lists, but it is not a list

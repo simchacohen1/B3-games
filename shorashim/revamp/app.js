@@ -60,7 +60,7 @@
   /* One learning source (owner 2026-12-28): the teacher alone chooses it for the class (source.js), and the boy goes straight into it. There is nothing here to
      change it with: no tabs, no link and nothing kept on the computer. A perek is a "side" list next to the regular path: its place is worked out from the words he
      mastered in it, so nothing new is saved for it and what is saved for the path stays as it is. "My previous booklet words" is a side list too. */
-  const tabOfKey = key => key === 'booklet' ? 'booklet' : (/^b\d+$/.test(key) ? 'perek' : 'vocab1');
+  const tabOfKey = key => key === 'booklet' ? 'booklet' : (Src.place(key.slice(1)) && key[0] === 'b' ? 'perek' : 'vocab1');
   /* A step of the list he is on: in the Booklet it is "Week 3" */
   const byWeek = () => !!(st.bank && st.bank.week), doneText = n => (byWeek() ? lvName(n) + ' complete!' : 'You finished a set of words!');
   const lvNum = n => (byWeek() ? (st.bank.levels[n - 1] || {}).week : n), lvName = n => 'Week ' + lvNum(n);   // only weeks have a name a boy sees; the steps of the other lists stay inside
@@ -76,17 +76,17 @@
   let builtinLists = null;
   const loadBuiltin = async () => builtinLists || (builtinLists = ((await (await fetch('lists.json?v=20261215-vocab3')).json()).lists || []));
   let perakimData = null;
-  const loadPerakim = async () => { if (!perakimData) { const r = await fetch('perakim.json?v=20261221-perakim'); if (!r.ok) throw new Error('perakim.json ' + r.status); perakimData = await r.json(); } return perakimData; };
+  const loadPerakim = async () => { if (!perakimData) { const r = await fetch('perakim.json?v=20261228-shemos1'); if (!r.ok) throw new Error('perakim.json ' + r.status); perakimData = await r.json(); } return perakimData; };
   const RANK = { mastered: 3, learning: 2, needs: 1 }, rank = w => RANK[E.statusOf(w)] || 0;
   /* View all words (owner 2026-12-21): every word of the perek he is on, in one list: Hebrew, English, picture, and mastered / learning / new.
      Mastered words last, the rest in the order of the perek. Only for looking: nothing is saved, and sound only when he presses Hear it. */
   function renderAllWords() {
     const all = L.perekList(st.bank, st.words, E.statusOf), m = all.filter(x => x.status === 'mastered').length;
     const TAG = { mastered: '<span class="ktag m">✓ Mastered</span>', learning: '<span class="ktag l">Learning</span>', new: '<span class="ktag w">New</span>' };
-    $('allTitle').textContent = 'Perek ' + st.side.slice(1) + ': all words';
+    $('allTitle').textContent = Src.perekName(perekNo()) + ': all words';
     $('allCount').textContent = m + ' of ' + all.length + ' mastered';
     $('allBox').innerHTML = all.map(({ e, status: s }) => {
-      const pic = [e.id].concat(e.same || []).map(pictureOf).find(Boolean);   // the picture may be on his other card of the same word
+      const pic = pictureOf(e.id);   // the picture may be on his other card of the same word
       return '<li class="allrow" data-id="' + esc(e.id) + '" data-status="' + s + '"><span class="wpic">' + (pic ? Pics.html(pic, '') : '') + '</span><span class="he" dir="rtl" lang="he">' + esc(e.he) + '</span><span class="en">' + esc(e.en) + '</span><button type="button" class="say hear" data-say="' + esc(e.en) + '" aria-label="Hear ' + esc(e.en) + '">🔊 Hear it</button>' + TAG[s] + '</li>';
     }).join('');
     show('v-allwords'); $('allBox').scrollTop = 0;
@@ -132,7 +132,7 @@
   async function leaveOld() { const p = st.oldBack; await useTab(p ? 'perek' : 'vocab1', p); await openOld(); }
   async function useTab(tab, perek) {
     const want = tab === 'perek' ? 'b' + perek : (tab === 'booklet' ? 'booklet' : ''), perakim = tab === 'perek' ? await loadPerakim() : null;
-    if (perakim && !perakim.perakim[perek]) throw new Error('no perek ' + perek);
+    if (perakim && !Src.perekIds(perakim, perek)) throw new Error('no perek ' + perek);
     keepWords(); st.borrowed = {};
     if (st.side) st.main.profile = Object.assign({}, st.main.profile, { theme: st.profile.theme });
     if (!want || st.main.key === want) {   // back to the class list
@@ -150,7 +150,7 @@
   const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); $('topPts').textContent = '⭐ ' + st.pointsTotal; $('topStreak').textContent = '🔥 ' + st.streak; if (st.bank && st.profile) paintTop(); paintSide(); };
   const topName = () => 'Week ' + st.bank.week;   // the Booklet always shows the week his class is in
   /* No level at the top of the page (owner 2026-12-26): only the perek he is on, or the week when his class's own list is the Booklet. */
-  const paintTop = () => { $('lvlTag').textContent = st.side === 'booklet' ? 'Previous booklet' : onPerek() ? 'Perek ' + perekNo() : byWeek() ? topName() : ''; $('lvlTag').dataset.level = levelInfo().n; };
+  const paintTop = () => { $('lvlTag').textContent = st.side === 'booklet' ? 'Previous booklet' : onPerek() ? Src.perekName(perekNo()) : byWeek() ? topName() : ''; $('lvlTag').dataset.level = levelInfo().n; };
   const STAR_AT = [1, 10, 25, 50, 100];   // words mastered (all levels) for 1..5 stars under My words on home
   /* The set of words he is on: "3 of 5 mastered, 2 more to finish". Its number (the level) stays inside: no level is shown to a boy (owner 2026-12-28). */
   function levelInfo(at) {
@@ -458,10 +458,11 @@
     return (wordBook = { words: WB.book({ vocab: st.vocab, lists: lists.filter(l => l.entries), perakim: data, own }), lists, data, own });
   }
   const whereOptions = b => '<option value="">All words</option><option value="vocab1">Vocab 1 to 3</option>' + (b.own.length ? '<option value="own">My class list</option>' : '') + b.lists.filter(l => l.entries && !/^perek/.test(l.key)).map(l => '<option value="' + esc(l.key) + '">' + esc(l.name) + '</option>').join('')
-    + '<optgroup label="Bereishis">' + Object.keys(b.data.perakim).map(n => '<option value="p' + n + '">Perek ' + n + '</option>').join('') + '</optgroup>';
-  const findIn = (b, q, where) => WB.find(b.words, { q, where, order: /^p\d+$/.test(where) ? b.data.perakim[where.slice(1)] : null });
-  const cardPic = c => c.ids.map(pictureOf).find(Boolean) || '';   // only an approved picture, never a stand-in
-  const placeText = c => { const p = c.perakim; return p.length ? 'Perek ' + p.slice(0, 4).join(', ') + (p.length > 4 ? ' +' + (p.length - 4) : '') : c.sources.includes('booklet') ? 'Booklet' : c.sources.includes('vocab1') ? 'Vocab' : ''; };
+    + Src.seforim(b.data).map(s => '<optgroup label="' + s.name + '">' + s.refs.map(r => '<option value="p' + r + '">' + Src.perekName(r) + '</option>').join('') + '</optgroup>').join('');
+  const findIn = (b, q, where) => WB.find(b.words, { q, where, order: /^p/.test(where) ? Src.perekIds(b.data, where.slice(1)) : null });
+  const cardPic = c => Pics.isNone(st.pictures, c.id) ? '' : pictureOf(c.id) || c.ids.filter(id => !(perakimData.noPicture || []).includes(id)).map(pictureOf).find(Boolean) || '';   // only an approved picture, never a stand-in
+  const placeText = c => { const p = c.perakim.filter(x => typeof x === 'number'), m = c.perakim.filter(x => typeof x !== 'number'), few = m.length ? 2 : 4;
+    return c.perakim.length ? [p.length ? 'Perek ' + p.slice(0, few).join(', ') + (p.length > few ? ' +' + (p.length - few) : '') : '', m.length ? Src.perekName(m[0]).replace(', Perek', '') + (m.length > 1 ? ' +' + (m.length - 1) : '') : ''].filter(Boolean).join(' · ') : c.sources.includes('booklet') ? 'Booklet' : c.sources.includes('vocab1') ? 'Vocab' : ''; };
   const DICT_STEP = 60;
   async function openDict() {
     const b = await loadBook(); if (st.round || st.mode === 'speed' || st.mode === 'review' || st.mode === 'place') return;
@@ -483,7 +484,7 @@
   async function openPrint() {
     const b = await loadBook(); if (st.round || st.mode === 'speed' || st.mode === 'review' || st.mode === 'place') return;
     const mine = st.demo ? '' : '<optgroup label="My words"><option value="my:learn">Words I am learning</option><option value="my:review">My review words</option></optgroup>';
-    $('prWhat').innerHTML = mine + (st.demo ? '<optgroup label="Lists">' + whereOptions(b).replace('<optgroup label="Bereishis">', '</optgroup><optgroup label="Bereishis">') : '<option value="' + classWhere() + '">' + (onPerek() ? 'All the words of Perek ' + perekNo() : 'All my class words') + '</option>');   // a boy prints his own words or his class's, not any list he likes
+    $('prWhat').innerHTML = mine + (st.demo ? '<optgroup label="Lists">' + whereOptions(b).replace('<optgroup label="Bereishis">', '</optgroup><optgroup label="Bereishis">') : '<option value="' + classWhere() + '">' + (onPerek() ? 'All the words of ' + Src.perekName(perekNo()) : 'All my class words') + '</option>');   // a boy prints his own words or his class's, not any list he likes
     $('prWhat').value = onPerek() ? 'p' + perekNo() : st.demo ? '' : 'my:learn'; $('prFind').value = '';
     st.printPick = new Set(printList().slice(0, onPerek() || !st.demo ? WB.MAX_CARDS : 0).map(c => c.id));
     renderPrint(); show('v-print');
@@ -791,7 +792,7 @@
   }
 
   const Pics = window.ShorashimPics;
-  const pictureOf = id => Pics ? Pics.approvedOf(st.pictures, id) : '';   // only an owner-approved picture; a word without one shows none
+  const pictureOf = id => Pics ? Pics.pictureOf(st.pictures, id, st.twins) : '';   // only an owner-approved picture, on this card or on another card of the same word (pics.js twins); a word without one shows none
   /* The picture on a Hebrew word (owner 2026-12-23): a help while the word is new, in every activity; gone for the question that would master it (engine
      needsPicture), back after a miss. Never in the level test and never in the Shoresh mode. act = the activity the answer will be saved as. */
   const helpPic = (id, act) => (st.mode === 'place' || (st.round && st.round.sh && !st.round.extra) || !E.needsPicture(st.words[id], act, E.gapSince(st.hist, id)) ? '' : pictureOf(id));
@@ -799,7 +800,7 @@
   /* Hebrew answers (he sees the English and picks the Hebrew): a picture on every one, or on none, so a lone picture never points at the right answer */
   function hebPics(q) {
     if (!Pics || !q || !helpPic(q.target, q.activity)) return null;
-    const pics = Pics.choicePics(st.pictures, q.choices.map(c => c.id)); if (!pics) return null;
+    const pics = Pics.choicePics(st.pictures, q.choices.map(c => c.id), st.twins); if (!pics) return null;
     return Object.keys(pics).reduce((o, id) => { o[id] = Pics.choicePicHTML(pics[id]).replace('class="cpic', 'class="hpic cpic'); return o; }, {});
   }
   // a picture that does not load leaves just the word; among Hebrew answers all of them go, so what is left never gives the answer away
@@ -815,7 +816,7 @@
      All or nothing: one answer without an approved picture, or one picture that does not load, and the whole question shows none,
      so a picture can never give the answer away. The English and the 🔊 always stay. Nothing about the words asked or the scoring changes. */
   function choicePics(q) { if (q && q.type === 'heb_to_meaning' && helpPic(q.target, q.activity)) return null;   // the picture is on the Hebrew word: the same picture on its answer would leave nothing to read
-    return Pics && q && q.type === 'heb_to_meaning' && Array.isArray(q.choices) ? Pics.choicePics(st.pictures, q.choices.map(c => c.id)) : null; }
+    return Pics && q && q.type === 'heb_to_meaning' && Array.isArray(q.choices) ? Pics.choicePics(st.pictures, q.choices.map(c => c.id), st.twins) : null; }
   function enChoice(c, pics) {
     const pic = pics && pics[c.id] ? Pics.choicePicHTML(pics[c.id]) : '';
     if (!pic) return '<div class="cw hasSay"><button type="button" class="choice" data-id="' + esc(c.id) + '">' + esc(c.label) + '</button>' + say(c.label) + '</div>';
@@ -1207,7 +1208,7 @@
       return t;
     } catch (e) { return null; }
   }
-  const onPerek = () => /^b\d+$/.test(st.side), perekNo = () => st.side.slice(1);
+  const onPerek = () => tabOfKey(st.side) === 'perek', perekNo = () => st.side.slice(1);
   const checkedToday = () => { const at = E.perekCheck(st.unlocked, perekNo()).at; return !!at && S.schoolDay(new Date(at)) === S.schoolDay(); };
 
   /* ---------- "Test my level again" (owner 2026-12-16): he asks for it himself. The same test, from his current level and up. Only moves him up,
@@ -1222,7 +1223,7 @@
   }
   function retestIntro() {
     const kept = keptTest(), left = onPerek() ? (checkedToday() ? 0 : 1) : testsLeft(); if ((st.side && !onPerek()) || (!left && !kept)) return renderHome();
-    $('rintroTitle').textContent = kept ? 'Finish my check' : onPerek() ? 'Check what I know in Perek ' + perekNo() : 'Check what I know';
+    $('rintroTitle').textContent = kept ? 'Finish my check' : onPerek() ? 'Check what I know in ' + Src.perekName(perekNo()) : 'Check what I know';
     $('rstartBtn').textContent = kept ? 'Go on with my check' : 'Start the check';
     $('rintroRule').textContent = kept ? 'You already answered ' + kept.pl.asked.length + (kept.pl.asked.length === 1 ? ' word.' : ' words.') + ' You go on from there, and it is still the same check.' : onPerek() ? 'You can do this once a day in each perek. Words you know are skipped.' : (left === 1 ? 'This is your last check for today.' : 'You can do this ' + left + ' more times today.') + ' Once you start, finish it.';
     $('rstartBtn').disabled = false;
@@ -1362,7 +1363,8 @@
       st.store = st.demo ? S.forDemo() : S.forStudent(db, info.workspaceId, info.classId, studentId);
       if (!st.demo && !st.readOnly) await st.store.finishPoints();   // stars of a tab that was closed right after an answer
       const data = await st.store.load();
-      st.pictures = await S.readPictures(db).catch(() => ({}));
+      const same = loadPerakim().catch(() => null);   // it also says which cards are the same word (pictureOf); without it each card has only its own picture
+      st.pictures = await S.readPictures(db).catch(() => ({})); st.twins = Pics ? Pics.twins(await same) : null;
       st.allWords = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n) st.allWords[id] = n; });
       st.words = wordsOf(bank);
       const v = Src.view({ data, settings, log: srcLog, key }), kept = weekly || v.keep;   // which list his saved level belongs to

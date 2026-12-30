@@ -1,6 +1,6 @@
-/* Shorashim: the ONE learning source of a class (owner 2026-12-28). The teacher alone chooses it: the regular path (vocab1), one perek of Bereishis, or a list.
+/* Shorashim: the ONE learning source of a class (owner 2026-12-28). The teacher alone chooses it: the regular path (vocab1), one perek, or a list.
    Pure: no DOM, no Firebase.
-   A perek is saved as listKey "c-perek12": the database rules accept a key of that shape already, so nothing in them changes. It is a name only, never a stored list.
+   A perek is saved as listKey "c-perek12" (Bereishis) or "c-shemos2" (another sefer): the database rules accept a key of that shape already, so nothing in them changes. It is a name only, never a stored list.
    Every word keeps its own progress on every source. The saved starting level (profile.start, one for each boy) is different: it is a place in ONE list. So each
    switch is written down beside the class's lists (lists/c-sourcelog, one small "word" for each switch: en = "<from> <to> <when> <the setting's time before>"), and a
    level counts only on the list the class was on when the boy got it. On any other list his place comes from the words he mastered, and the saved level is left alone.
@@ -12,9 +12,19 @@
   root.ShorashimSource = api;
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
-  const LOG_ID = 'c-sourcelog', PATH = 'vocab1', PEREK = /^c-perek([1-9]|[1-4][0-9]|50)$/, KEY = /^[a-z0-9-]{3,40}$/;
-  const perekOf = key => { const m = PEREK.exec(String(key || '')); return m ? m[1] : ''; };
-  const perekKey = n => { const k = 'c-perek' + n; if (!PEREK.test(k)) throw new Error('no perek ' + n); return k; };
+  const LOG_ID = 'c-sourcelog', PATH = 'vocab1', KEY = /^[a-z0-9-]{3,40}$/;
+  /* A perek has one short name everywhere (the class's key, the boy's place in it, the dictionary): "12" = Bereishis 12, exactly as it always was, and
+     "shemos2" = Shemos 2. So Shemos 1 can never be taken for Bereishis 1. */
+  const SEFORIM = [{ book: '', name: 'Bereishis', torah: 'Genesis', last: 50 }, { book: 'shemos', name: 'Shemos', torah: 'Exodus', last: 40 }, { book: 'vayikra', name: 'Vayikra', torah: 'Leviticus', last: 27 },
+    { book: 'bamidbar', name: 'Bamidbar', torah: 'Numbers', last: 36 }, { book: 'devarim', name: 'Devarim', torah: 'Deuteronomy', last: 34 }];
+  function place(ref) { const m = /^([a-z]*)([1-9][0-9]?)$/.exec(String(ref == null ? '' : ref)), s = m && SEFORIM.find(x => x.book === m[1]); return s && Number(m[2]) <= s.last ? Object.assign({ n: Number(m[2]) }, s) : null; }
+  const perekName = ref => { const p = place(ref); return p ? (p.book ? p.name + ', Perek ' : 'Perek ') + p.n : ''; };
+  const perekOf = key => { const m = /^c-(?:perek([0-9]+)|([a-z]+[0-9]+))$/.exec(String(key || '')), ref = m ? m[1] || m[2] : ''; return place(ref) ? ref : ''; };
+  const perekKey = ref => { const p = place(ref); if (!p) throw new Error('no perek ' + ref); return p.book ? 'c-' + ref : 'c-perek' + ref; };
+  /* perakim.json: the word ids of one perek, or null; and every perek that is ready, in order */
+  const perekIds = (data, ref) => (data && ((data.perakim && data.perakim[ref]) || (data.more && data.more[ref]))) || null;
+  const perekRefs = data => (data ? Object.keys(data.perakim || {}).concat(Object.keys(data.more || {})) : []);
+  const seforim = data => SEFORIM.map(s => Object.assign({ refs: perekRefs(data).filter(r => place(r) && place(r).book === s.book) }, s)).filter(s => s.refs.length);
   const kindOf = key => (key === PATH ? 'path' : perekOf(key) ? 'perek' : key === 'booklet' ? 'booklet' : 'list');
 
   /* one switch, as it is written: { id, word } */
@@ -51,5 +61,5 @@
     const side = {}; ['theme', 'totalActiveSeconds', 'lastActive', 'audioOn', 'createdAt'].forEach(k => { if (p[k] != null) side[k] = p[k]; });
     return { profile: Object.assign({ start: 1 }, side), teacher, unlocked, own: false, keep: !teacher.startLevel };
   }
-  return { LOG_ID, PATH, perekOf, perekKey, kindOf, entry, readLog, sourceAt, view };
+  return { LOG_ID, PATH, SEFORIM, place, perekName, perekIds, perekRefs, seforim, perekOf, perekKey, kindOf, entry, readLog, sourceAt, view };
 });

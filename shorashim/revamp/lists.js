@@ -89,7 +89,7 @@
     if (key === 'vocab1') return { key, name: (meta && meta.name) || 'Vocab Levels 1-3', count: o.vocabBank.entries.length, bank: halves(o.vocabBank) };
     if (meta && meta.entries) return { key, name: meta.name, count: meta.entries.length, bank: toBank(meta.entries, { key, name: meta.name }) };
     const perek = Src.perekOf(key);   // one perek (source.js); perakim = perakim.json
-    if (perek) { if (!o.perakim) return { key, error: 'The perek your teacher chose could not be loaded.' }; const bank = perekBank(o.perakim, perek, halves(o.vocabBank).entries); return { key, perek, name: 'Perek ' + perek, count: bank.entries.length, bank }; }
+    if (perek) { if (!Src.perekIds(o.perakim, perek)) return { key, error: 'The perek your teacher chose could not be loaded.' }; const bank = perekBank(o.perakim, perek, halves(o.vocabBank).entries); return { key, perek, name: Src.perekName(perek), count: bank.entries.length, bank }; }
     if (/^c-[a-z0-9]{3,38}$/.test(key)) {
       const entries = fromStored(o.custom), v = validate(entries);
       if (!entries.length) return { key, error: 'The list your teacher chose could not be found.' };
@@ -104,12 +104,12 @@
      same word with the same progress. `same` = the ids of its other cards (Booklet, Perek 18 / 19). */
   function perekBank(data, n, mainEntries) {
     const main = new Map((mainEntries || []).map(e => [e.id, e])), same = {}, used = new Set();
-    const entries = ((data && data.perakim && data.perakim[n]) || []).map(id => {
+    const entries = (Src.perekIds(data, n) || []).map(id => {
       const w = data.words[id], all = [id].concat(w.same || []), own = all.find(x => main.has(x)), use = own || id;
       same[use] = all.filter(x => x !== use);
       return own ? main.get(own) : { id, he: w.he, en: w.en };
     }).filter(e => !used.has(e.id) && used.add(e.id));
-    const bank = toBank(entries, { key: 'b' + n, name: 'Perek ' + n });
+    const bank = toBank(entries, { key: 'b' + n, name: Src.perekName(n) });
     bank.entries.forEach(e => { e.same = same[e.id] || []; });
     return bank;
   }

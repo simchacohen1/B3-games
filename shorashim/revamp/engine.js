@@ -395,9 +395,9 @@
     if (s.results[s.level] && s.hi - s.lo > 1) return placementFinish(s, s.lo + 1);
     return s;
   }
-  /* "Check what I know" on a perek (owner 2026-12-23): kept like a retest, next to his rewards: points/unlocked/"perek:<perek>-<level>" = when.
+  /* "Check what I know" on a perek (owner 2026-12-23): kept like a retest, next to his rewards: points/unlocked/"perek:<perek>-<level>" = when (perek = "12", or "shemos2" in another sefer).
      The highest one is where he starts in that perek. Nothing of My Path changes. */
-  const PEREK_RE = /^perek:([0-9]{1,2})-([0-9]{1,3})$/;
+  const PEREK_RE = /^perek:([a-z]{0,8}[0-9]{1,2})-([0-9]{1,3})$/;
   const perekKey = (perek, level) => 'perek:' + perek + '-' + level;
   function perekCheck(unlocked, perek) {
     return Object.keys(unlocked || {}).reduce((o, k) => { const m = PEREK_RE.exec(k); if (!m || m[1] !== String(perek)) return o; return { start: Math.max(o.start, Number(m[2])), at: Math.max(o.at, Number(unlocked[k]) || 0) }; }, { start: 1, at: 0 });

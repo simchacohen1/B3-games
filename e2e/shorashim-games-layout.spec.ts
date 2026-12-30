@@ -551,7 +551,7 @@ for (const size of [...SIZES, { width: 1093, height: 526 }, { width: 910, height
     await page.locator('#knowBack').click(); await expect(page.locator('#tally .review')).toHaveAttribute('data-n', '1'); await expect(page.locator('#tally .mastered')).toHaveAttribute('data-n', '0');
     const before = await page.evaluate(() => JSON.stringify((window as any).__mem));
     await page.locator('#dictBtn').click(); await expect(page.locator('#dictBox .dictrow')).toHaveCount(60); await look('dictionary');
-    await page.locator('#dictFind').fill(bank.entries[0].en); await expect(page.locator('#dictBox .dictrow').first().locator('.en')).toHaveText(bank.entries[0].en);
+    await page.locator('#dictFind').fill(bank.entries[0].en); await expect(page.locator('#dictBox .dictrow').first().locator('.en')).toHaveText(bank.entries[0].en); await look('dictionary-search');
     await page.locator('#dictFind').fill(''); await page.locator('#dictWhere').selectOption('p23'); await expect(page.locator('#dictCount')).toHaveText(/^7\d words$/);
     await page.locator('#dictBack').click();
     await page.locator('#printBtn').click(); await expect(page.locator('#v-print')).toBeVisible(); // he prints his own words or his class's, never another list or perek: the teacher alone chooses the source (owner 2026-12-28)

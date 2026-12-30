@@ -131,7 +131,7 @@ async function source(o) {
   const cls = await read(classPath(id)); if (!cls || cls.tempTestClass !== true) fail('refusing: ' + id + ' was not created by this helper');
   const set = (await read(shorashimPath(id) + '/settings')) || {}, from = set.listKey || Src.PATH, at = Math.max(Date.now(), (Number(set.updatedAt) || 0) + 1);
   const n = Src.perekOf(key), e = Src.entry(from, key, at, set.updatedAt), p = shorashimPath(id);
-  await multi({ [`${p}/settings/listKey`]: key, [`${p}/settings/listName`]: n ? 'Perek ' + n : key, [`${p}/settings/updatedAt`]: at, [`${p}/lists/${Src.LOG_ID}/name`]: 'Source log', [`${p}/lists/${Src.LOG_ID}/updatedAt`]: at, [`${p}/lists/${Src.LOG_ID}/words/${e.id}`]: e.word });
+  await multi({ [`${p}/settings/listKey`]: key, [`${p}/settings/listName`]: n ? Src.perekName(n) : key, [`${p}/settings/updatedAt`]: at, [`${p}/lists/${Src.LOG_ID}/name`]: 'Source log', [`${p}/lists/${Src.LOG_ID}/updatedAt`]: at, [`${p}/lists/${Src.LOG_ID}/words/${e.id}`]: e.word });
   console.log(id);
 }
 // The class's Shorashim settings and lists go with the class, so the next class of the same name starts on the regular path.

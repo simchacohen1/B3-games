@@ -216,7 +216,7 @@ test('the placement test moves on by itself after every answer, with no feedback
 
 /* ---------- pictures: a spot, but nothing shows until the owner approves ---------- */
 test('the picture spot only shows an approved https picture', () => {
-  assert.match(games, /picspot/); assert.ok(games.includes('ShorashimPics.html(d.pic') && app.includes('Pics.approvedOf(st.pictures, id)'), 'pictures go through pics.js (approved https only)');
+  assert.match(games, /picspot/); assert.ok(games.includes('ShorashimPics.html(d.pic') && app.includes('Pics.pictureOf(st.pictures, id, st.twins)'), 'pictures go through pics.js (approved https only)');
   assert.match(app, /readPictures/);
   assert.match(store, /\^\[a-z0-9-\]\{3,40\}\$/);
   assert.ok(!/<img[^>]*src="(?!\$\{)/.test(games + app), 'no fixed picture is shipped to boys');
