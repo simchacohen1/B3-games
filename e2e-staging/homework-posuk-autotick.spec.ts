@@ -1,7 +1,7 @@
 import { test, expect, type Page, type BrowserContext } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS, keepByAssignmentView } from './staging-common';
 
 // #1574 (27 Dec 2026), on the REAL staging homework server and Posuk Practice. Fictional teacher, fresh fictional boys.
 // The teacher gives a Posuk Practice homework (Bereishis 1:5, Reading). Boy 1 goes STRAIGHT to Posuk Practice (no homework link),
@@ -93,6 +93,7 @@ test('Posuk Practice homework ticks by itself when the boy sends straight from P
   let assignmentId = '';
   const contexts: BrowserContext[] = [];
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, HW_SITE);
     await t.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);
     // Open Bereishis 1 for sending in this class (Posuk Practice teacher page), then give the homework.

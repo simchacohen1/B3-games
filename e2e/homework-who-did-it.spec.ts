@@ -109,9 +109,7 @@ test('Who did it?: boys by assignments, honest marks and totals, fits one screen
   const w = world(), calls: Rec[] = [];
   await openPage(page, w, calls);
   await page.locator('#openAssignments').click();
-  await expect(page.locator('#viewAssignments')).toHaveAttribute('aria-pressed', 'true'); // first visit: as before
-  await page.locator('#viewMatrix').click();
-  await expect(page.locator('#viewMatrix')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#viewMatrix')).toHaveAttribute('aria-pressed', 'true'); // a teacher who never picked: Who did it? first
   await expect(page.locator('#wdTable tbody tr')).toHaveCount(12);
   // Only the columns that fit, newest by default, oldest of them on the left; Earlier brings older ones.
   const shown = await page.locator('#wdTable .wd-asg').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.assignmentId));
@@ -139,7 +137,14 @@ test('Who did it?: boys by assignments, honest marks and totals, fits one screen
   await expect(feivel).toHaveText(/^\d+\/\d+$/);
   await shot(page, '02-who-did-it-earlier.png');
   expect(await overlapsAtEverySize(page)).toEqual([]);
-  // The choice is remembered on this device.
+  // By assignment stays one tap away, and the teacher's own pick is remembered on this device.
+  await page.locator('#viewAssignments').click();
+  await expect(page.locator('#asgTabs')).toBeVisible();
+  await page.reload();
+  await page.locator('#openAssignments').click();
+  await expect(page.locator('#viewAssignments')).toHaveAttribute('aria-pressed', 'true');
+  await shot(page, '06-by-assignment-still-there.png');
+  await page.locator('#viewMatrix').click();
   await page.reload();
   await page.locator('#openAssignments').click();
   await expect(page.locator('#viewMatrix')).toHaveAttribute('aria-pressed', 'true');
@@ -151,7 +156,6 @@ test('a cell opens his real work; Mark done and Absent go through the server and
   const w = world(), calls: Rec[] = [];
   await openPage(page, w, calls);
   await page.locator('#openAssignments').click();
-  await page.locator('#viewMatrix').click();
   await cell(page, 'h8', 'b5').click();
   const panel = page.locator('#boyPanel');
   await expect(panel.locator('h2')).toHaveText('Feivel Demo');
@@ -200,7 +204,6 @@ test('a name opens his page with a status filter, and ← Assignments comes back
   const w = world(), calls: Rec[] = [];
   await openPage(page, w, calls);
   await page.locator('#openAssignments').click();
-  await page.locator('#viewMatrix').click();
   await page.locator('#wdTable tr[data-boy="b5"] .wd-name').click();
   await expect(page.locator('#oneStudentHeading')).toHaveText('Feivel Demo');
   const f = page.locator('#studentStatusFilter');

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { HOMEWORK_SITE, loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { HOMEWORK_SITE, loadCredentials, watchPage, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
 
 // Fictional TEST-ALEF teacher and student only. Not part of the scheduled monitor (no @auth tag).
 const credentials = loadCredentials();
@@ -14,6 +14,7 @@ test('teacher can permanently delete a homework with the boy\'s work', async ({ 
   const tw = await watchPage(t), sw = await watchPage(s);
   const title = 'Delete Test ' + Date.now();
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, adult, HOMEWORK_SITE);
     await t.goto(HOMEWORK_SITE + '/assignment-center/teacher.html?class=TEST-ALEF', { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
 
 // Workbook homework, end to end on the REAL staging homework server (no mocks). The fictional TEST-ALEF teacher adds a
 // workbook name, gives pages 31-33 with the Create Assignment form, and a fresh fictional boy sends a photo of each page.
@@ -50,6 +50,7 @@ test('workbook pages: given on the form, sent page by page, checked, sent back a
     await expect(card()).toBeVisible({ timeout: 45000 }); await card().locator('summary').first().click(); await expect(box()).toBeVisible(); };
   try {
     // ---- the teacher ----
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, SITE);
     await openTeacher();
     expect(await t.locator('#cls').inputValue()).toBe(classId);

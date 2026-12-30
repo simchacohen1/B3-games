@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
+import { loadCredentials, watchPage, signInAdult, FORBIDDEN_HOSTS, keepByAssignmentView } from './staging-common';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const RC = require('../class-reports/core.js');
 
@@ -85,6 +85,7 @@ test('Assignments report: class switch mid-drilldown (shared and other boy) and 
   const detailRows = t.locator('#oneStudent table.report-table tbody tr');
   const switchClass = async (cls: string) => { await t.locator('#cls').selectOption(cls); await expect(t.locator('#cls')).toHaveValue(cls); };
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, HW_SITE);
     await t.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);
     await openTeacher(C1);

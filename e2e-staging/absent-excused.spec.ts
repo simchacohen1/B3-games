@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, keepByAssignmentView } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Absent / Excused (21 Dec 2026, the owner): one tap per boy per item marks a Posuk Practice recording, a missed pasuk, a whole day
@@ -190,6 +190,7 @@ test('Homework: Absent / Excused for one boy, one tap: not late, not missing, sh
     await r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: branchPage.slice(0, i) + added + branchPage.slice(i) });
   });
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, owner!, HW_SITE);
     // Teacher Home moves on by itself after the sign-in; let it settle first, so it cannot pull this page back to Home.
     await t.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);

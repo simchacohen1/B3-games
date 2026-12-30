@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { HOMEWORK_SITE, loadCredentials, watchPage, expectStagingIsolation, signInStudent, signInAdult } from './staging-common';
+import { HOMEWORK_SITE, loadCredentials, watchPage, expectStagingIsolation, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
 
 // Issue #629: a teacher records spoken instructions on an assignment; students press play to hear them.
 // Chromium's fake microphone plays a tone, so real recordings are made without a person.
@@ -204,6 +204,7 @@ test('fictional teacher records instructions and the student replays them @auth 
   const stamp = 'Fictional recorded instructions ' + Date.now();
   let published = false;
   try {
+    await keepByAssignmentView(teacherPage);
     await signInAdult(teacherPage, adult, HOMEWORK_SITE);
     await teacherPage.goto(HOMEWORK_SITE + '/assignment-center/teacher.html?class=TEST-ALEF', { waitUntil: 'domcontentloaded' });
     await expectStagingIsolation(teacherPage);

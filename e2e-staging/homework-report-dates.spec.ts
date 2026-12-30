@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS, keepByAssignmentView } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const RC = require('../class-reports/core.js');
@@ -103,6 +103,7 @@ test('Assignments report: week / chosen days, labelled date rule, same counts on
   const detailRows = t.locator('#oneStudent table.report-table tbody tr');
   const sameClass = async () => expect(await t.locator('#cls').inputValue()).toBe(classId);
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, HW_SITE);
     await t.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);
     await openTeacher();

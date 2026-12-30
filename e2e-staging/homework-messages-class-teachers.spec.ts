@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
 import { openItem, stagingDb } from './fresh-boys';
 
 // B3 ET, 15 Dec 2026: boys saw no teacher in Messages, because both teachers had only the owner's assignment (the owner
@@ -35,6 +35,7 @@ test('a boy sees every teacher of his class in Messages and can write to them', 
   const tw = await watchPage(t), sw = await watchPage(s);
   let seeded = false;
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, owner!, SITE);
     seeded = true;
     await seed({

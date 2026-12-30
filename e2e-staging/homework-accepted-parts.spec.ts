@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS, keepByAssignmentView } from './staging-common';
 
 // #347 (29 Dec 2026 classroom report): after the teacher's whole-assignment Mark done, the single Workbook part still said
 // "Not done yet" with its own Mark done. On the REAL staging homework server (no mocks), with the run's own fictional class:
@@ -77,6 +77,7 @@ test('accepted homework: one clear Done, no redundant part Mark done, real pages
     return aid;
   };
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, HW_SITE);
     await t.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);
     await openTeacher();

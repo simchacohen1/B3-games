@@ -1,7 +1,7 @@
 import { test, expect, type Page, type FrameLocator } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInAdult, watchPage } from './staging-common';
+import { loadCredentials, signInAdult, watchPage, keepByAssignmentView } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Class Reports: the tools on the left, one filter bar on top, and each tool's own by-boy page on the right.
@@ -91,6 +91,7 @@ test('one filter bar for every tool, each showing its own by-boy view', async ({
   const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage(), problems: string[] = [];
   page.on('pageerror', e => problems.push(String(e).slice(0, 300)));
   await relay(page);
+  await keepByAssignmentView(page);
   await signInAdult(page, teacher!, SITE);
 
   // Teacher Home has the link
@@ -246,6 +247,7 @@ test('Assignments: By boy, with the shared filters', async ({ browser }) => {
     const i = branchPage.indexOf('<head>') + 6;
     await r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: branchPage.slice(0, i) + added + branchPage.slice(i) });
   });
+  await keepByAssignmentView(page);
   await signInAdult(page, teacher!, HW_SITE);
   await page.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);
   await page.goto(`${HW_SITE}/assignment-center/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });

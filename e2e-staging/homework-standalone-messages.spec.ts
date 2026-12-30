@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { HOMEWORK_SITE, loadCredentials, watchPage, expectStagingIsolation, signInStudent, signInAdult } from './staging-common';
+import { HOMEWORK_SITE, loadCredentials, watchPage, expectStagingIsolation, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
 
 // Issue #621: standalone "Message your teacher" / "Messages from students" threads,
 // Since #647 these older shared threads live under "Earlier messages" in the Messages tab/screen
@@ -188,6 +188,7 @@ test('fictional student sends a standalone voice note and the teacher replies @a
     await expect(panel).toContainText(stamp);
     await studentPage.screenshot({ path: testInfo.outputPath('homework-student-standalone-real.png'), fullPage: true });
 
+    await keepByAssignmentView(teacherPage);
     await signInAdult(teacherPage, adult, HOMEWORK_SITE);
     await teacherPage.goto(HOMEWORK_SITE + '/assignment-center/teacher.html?class=TEST-ALEF', { waitUntil: 'domcontentloaded' });
     await expectStagingIsolation(teacherPage);

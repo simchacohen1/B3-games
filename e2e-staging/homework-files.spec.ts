@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
 
 // Homework photos and files, end to end on the REAL staging homework server (no mocks):
 // the fictional TEST-ALEF teacher gives a fresh fictional boy an "Other: send images of workbook" homework;
@@ -58,6 +58,7 @@ test('a boy sends workbook photos and a PDF with his homework; his teacher opens
   }, { classId, ...body });
   try {
     // ---- teacher gives the homework (one "Other" part: send images of workbook) ----
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, SITE);
     await t.goto(SITE + '/assignment-center/teacher.html?class=' + classId, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });

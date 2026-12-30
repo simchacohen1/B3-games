@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, keepByAssignmentView } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Teacher Home "Waiting for you": red totals on the tiles / menu and one line on top with a class tag, for ALL of the teacher's own classes.
@@ -115,6 +115,7 @@ async function openHome(page: Page, account: { email: string; password: string }
   await allowHomework(page);
   if (two) await onlyMyTwo(page);
   await page.context().addInitScript(() => { try { localStorage.setItem('b3Games_workspaceSeedAt', String(Date.now())); } catch { /* no storage on this page */ } });
+  await keepByAssignmentView(page);
   await signInAdult(page, account, SITE);
   // The once-a-day school setup at the owner's sign-in (migrateWorkspaceData) replaces the owner's teacher record and so empties the class list.
   // Here it counts as already done today (below); other runs' sign-ins can still do it, so this run's own two temporary classes are put back when gone.

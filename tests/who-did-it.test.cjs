@@ -118,11 +118,22 @@ test('only the columns that fit: newest by default, Earlier/Later stay inside th
   assert.deepStrictEqual(WD.page(3, 4, null), { start: 0, end: 3, per: 4 });
 });
 
-test('teacher.html: Who did it? is the first view button; the page remembers the view the teacher picked', () => {
-  assert.match(html, /<div class="view-switch"[^>]*><button class="sec" id="viewMatrix" aria-pressed="false">Who did it\?<\/button><button class="sec on" id="viewAssignments"/);
+test('teacher.html: Who did it? opens first for a teacher who never picked; a picked view is remembered', () => {
+  assert.match(html, /<div class="view-switch"[^>]*><button class="sec on" id="viewMatrix" aria-pressed="true">Who did it\?<\/button><button class="sec" id="viewAssignments" aria-pressed="false">By assignment<\/button><button class="sec" id="viewStudents"/);
   assert.match(html, /reportView:savedView\(\)/);
-  assert.match(html, /function savedView\(\)\{try\{var v=localStorage\.getItem\('hwReportView'\);return v==='matrix'\|\|v==='students'\?v:'assignments'\}/);
   assert.match(html, /\$\('viewMatrix'\)\.onclick=function\(\)\{pickView\('matrix'\)/);
+  assert.match(html, /\$\('viewAssignments'\)\.onclick=function\(\)\{pickView\('assignments'\)/);
+  const src = html.match(/function savedView\(\)\{.*?\}\}/)[0];
+  const run = (stored, broken) => {
+    const store = { getItem: (k) => { if (broken) throw new Error('blocked'); return k === 'hwReportView' ? stored : null; } };
+    return vm.runInNewContext(src + ';savedView()', { localStorage: store });
+  };
+  assert.strictEqual(run(null), 'matrix', 'never picked: Who did it?');
+  assert.strictEqual(run('assignments'), 'assignments', 'picked By assignment: kept');
+  assert.strictEqual(run('students'), 'students', 'picked By boy: kept');
+  assert.strictEqual(run('matrix'), 'matrix');
+  assert.strictEqual(run('junk'), 'matrix', 'unknown value: Who did it?');
+  assert.strictEqual(run(null, true), 'matrix', 'storage blocked: Who did it?');
 });
 
 function fnBody(name) {

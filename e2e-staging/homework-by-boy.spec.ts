@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Assignments "By boy" (21 Dec 2026), on the REAL staging homework server. The fictional teacher gives five fresh fictional boys three
@@ -84,6 +84,7 @@ test('By boy: one row per boy, worst first, coloured bar, missing names, small t
     await expect(t.locator('#app')).toBeVisible({ timeout: 15000 });
   }
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, HW_SITE);
     // Teacher Home moves on by itself after the sign-in; let it settle first, so it cannot pull this page back to Home.
     await t.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);

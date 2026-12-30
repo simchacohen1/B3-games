@@ -1,7 +1,7 @@
 import { test, expect, type Page, type Browser } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
 
 // Homework teacher page, one Assignments view, end to end on the REAL staging homework server (no mocks).
 // The fictional TEST-ALEF teacher gives fresh fictional boys two homeworks:
@@ -60,6 +60,7 @@ test('teacher sees waiting work on top, every boy coloured by status, and can Ma
   const boyCtxs: any[] = [];
   try {
     // ---- the teacher gives two homeworks ----
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, SITE);
     await t.goto(SITE + '/assignment-center/teacher.html?class=' + classId, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });

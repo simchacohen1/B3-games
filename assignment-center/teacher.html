@@ -527,7 +527,7 @@ button.send-back-go:hover{background:#a04a00}
   </section>
   <section class="screen" id="screenAssignments" hidden aria-labelledby="assignmentHeading"><div class="asg-head"><button class="sec backHome">← Home</button><h1 id="assignmentHeading">Assignments</h1><span class="badge wait waiting-big" id="waitBadge" title="Work waiting for your check">0 waiting</span>
       <span class="spacer"></span>
-      <div class="view-switch" role="group" aria-label="View by"><button class="sec" id="viewMatrix" aria-pressed="false">Who did it?</button><button class="sec on" id="viewAssignments" aria-pressed="true">By assignment</button><button class="sec" id="viewStudents" aria-pressed="false">By boy</button></div>
+      <div class="view-switch" role="group" aria-label="View by"><button class="sec on" id="viewMatrix" aria-pressed="true">Who did it?</button><button class="sec" id="viewAssignments" aria-pressed="false">By assignment</button><button class="sec" id="viewStudents" aria-pressed="false">By boy</button></div>
       <div class="asg-tabs" id="asgTabs" role="group" aria-label="Which assignments"></div>
       <label class="sort-box" id="sortWrap"><select id="reportSort" aria-label="Sort assignments"><option value="newest">Newest first</option><option value="due">Due date (soonest first)</option><option value="fewest">Fewest handed in</option><option value="most">Most handed in</option></select></label>
       <div class="report-range" id="rangeBox" role="group" aria-label="Which days"><label class="sort-box"><span aria-hidden="true">📅</span><select id="rangeTime" aria-label="Which days"></select></label><span class="report-range" id="rangeDays" hidden><input type="date" id="rangeFrom" aria-label="First day"><span aria-hidden="true">–</span><input type="date" id="rangeTo" aria-label="Last day"></span><label class="sort-box" id="rangeBasisWrap" hidden><select id="rangeBasis" aria-label="Which date of an assignment counts"></select></label></div>
@@ -567,7 +567,7 @@ if(!H.isAllowedRuntime()){$('signinMsg').textContent='Homework is not available 
 if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
 var auth=firebase.auth();
 // The view the teacher last picked on this device (Who did it?, By assignment or By boy); By assignment the first time.
-function savedView(){try{var v=localStorage.getItem('hwReportView');return v==='matrix'||v==='students'?v:'assignments'}catch(e){return 'assignments'}}
+function savedView(){try{var v=localStorage.getItem('hwReportView');return v==='assignments'||v==='students'?v:'matrix'}catch(e){return 'matrix'}} // Who did it? first, until the teacher picks another view
 function pickView(v){state.reportView=v;try{localStorage.setItem('hwReportView',v)}catch(e){}}
 var state={sel:null,listTab:'current',markNotes:{},sendBack:{},classId:'',data:null,editing:null,editingPublication:null,createStep:1,reportView:savedView(),matrixStart:null,matrixScroll:{left:0,top:0},studentFilter:'all',reportSort:'newest',detailSort:'name',openAssignmentId:null,openStudentId:null,openNotes:null,reviewDrafts:{},range:{time:'all',from:'',to:'',basis:'open'},detailAll:false,backToStudent:null};
 // Recorded instructions (#629): one optional voice message per assignment. Only the teacher who created
