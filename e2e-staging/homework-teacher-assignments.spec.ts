@@ -1,7 +1,8 @@
-import { test, expect, type Page, type Browser } from '@playwright/test';
+import { test as base, expect, type Page, type Browser } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
+import { branchTest } from './branch-build';
 
 // Homework teacher page, one Assignments view, end to end on the REAL staging homework server (no mocks).
 // The fictional TEST-ALEF teacher gives fresh fictional boys two homeworks:
@@ -15,6 +16,7 @@ import { loadCredentials, watchPage, signInStudent, signInAdult } from './stagin
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-teacher-assignments.spec.ts"
 //     -f students=5 -f preview_url=https://fun-torah-tools-staging--homework-406-preview-<hash>.web.app
 const SITE = String(process.env.FTT_HWASSIGN_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWASSIGN_PREVIEW must be a fun-torah-tools-staging address.');
 const BOYS_FILE = process.env.FTT_HWASSIGN_BOYS || '';
 const SHOTS = process.env.FTT_HWASSIGN_SHOTS || path.join('staging-results', 'hwassign-shots');
@@ -60,6 +62,7 @@ test('teacher sees waiting work on top, every boy coloured by status, and can Ma
   const boyCtxs: any[] = [];
   try {
     // ---- the teacher gives two homeworks ----
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, SITE);
     await t.goto(SITE + '/assignment-center/teacher.html?class=' + classId, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });

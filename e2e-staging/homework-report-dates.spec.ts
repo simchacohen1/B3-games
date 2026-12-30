@@ -1,8 +1,9 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, FORBIDDEN_HOSTS, keepByAssignmentView } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
+import { branchTest } from './branch-build';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const RC = require('../class-reports/core.js');
 
@@ -18,6 +19,7 @@ const RC = require('../class-reports/core.js');
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-report-dates.spec.ts" -f students=5
 // students=5 is required: fewer gives no fresh boys and the test skips itself (NOT VERIFIED).
 const SITE = String(process.env.FTT_HWDATES_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWDATES_PREVIEW must be a fun-torah-tools-staging address.');
 const HW_SITE = 'https://fun-torah-tools-staging.web.app';
 const BOYS_FILE = process.env.FTT_HWDATES_BOYS || '';
@@ -37,6 +39,7 @@ const fits = (page: Page) => page.evaluate(() => document.documentElement.scroll
 const LIVE_SERVERS = FORBIDDEN_HOSTS.filter(h => /firebaseio|cloudfunctions|firebaseapp|firebasestorage/.test(h));
 const namesLiveServer = (text: string) => { const t = text.toLowerCase(); return LIVE_SERVERS.some(h => t.includes(h)); };
 async function serveBranch(page: Page) {
+  if (SITE === HW_SITE) return;   // no free preview place: branchTest already gives this browser the branch's own pages
   await page.route(u => u.origin === HW_SITE, async r => {
     if (r.request().method() !== 'GET') return r.continue();
     const u = new URL(r.request().url());
@@ -103,6 +106,7 @@ test('Assignments report: week / chosen days, labelled date rule, same counts on
   const detailRows = t.locator('#oneStudent table.report-table tbody tr');
   const sameClass = async () => expect(await t.locator('#cls').inputValue()).toBe(classId);
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, HW_SITE);
     await t.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);
     await openTeacher();

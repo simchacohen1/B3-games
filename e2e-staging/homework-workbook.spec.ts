@@ -1,7 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
+import { branchTest } from './branch-build';
 
 // Workbook homework, end to end on the REAL staging homework server (no mocks). The fictional TEST-ALEF teacher adds a
 // workbook name, gives pages 31-33 with the Create Assignment form, and a fresh fictional boy sends a photo of each page.
@@ -11,6 +12,7 @@ import { loadCredentials, watchPage, signInStudent, signInAdult } from './stagin
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-workbook.spec.ts"
 //     -f students=5 -f preview_url=https://fun-torah-tools-staging--homework-406-preview-<hash>.web.app
 const SITE = String(process.env.FTT_HWBOOK_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWBOOK_PREVIEW must be a fun-torah-tools-staging address.');
 const BOYS_FILE = process.env.FTT_HWBOOK_BOYS || '';
 const SHOTS = process.env.FTT_HWBOOK_SHOTS || path.join('staging-results', 'hwbook-shots');
@@ -50,6 +52,7 @@ test('workbook pages: given on the form, sent page by page, checked, sent back a
     await expect(card()).toBeVisible({ timeout: 45000 }); await card().locator('summary').first().click(); await expect(box()).toBeVisible(); };
   try {
     // ---- the teacher ----
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, SITE);
     await openTeacher();
     expect(await t.locator('#cls').inputValue()).toBe(classId);

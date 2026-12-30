@@ -80,7 +80,8 @@ export async function watchPage(page: Page): Promise<PageWatch> {
   });
   await page.route('**/*', route => {
     const url = route.request().url().toLowerCase();
-    return FORBIDDEN_HOSTS.some(host => url.includes(host)) ? route.abort('blockedbyclient') : route.continue();
+    // fallback, not continue: a context route (branch-build.ts serving the branch's own pages) must still get the request.
+    return FORBIDDEN_HOSTS.some(host => url.includes(host)) ? route.abort('blockedbyclient') : route.fallback();
   });
   page.on('request', request => {
     const url = request.url().toLowerCase();
@@ -163,6 +164,12 @@ export async function signInStudent(page: Page, student: { name: string; passcod
   await chooseClassIfAsked(page, student.classId);
   // The server can take 10-15 s to wake up.
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+}
+
+/** Assignments opens on Who did it? for a teacher who never picked a view. Tests written for the By assignment cards act as a
+ *  teacher who picked By assignment before: set only when nothing is saved, so a pick made during the test still counts. */
+export async function keepByAssignmentView(page: Page) {
+  await page.context().addInitScript(() => { try { if (!localStorage.getItem('hwReportView')) localStorage.setItem('hwReportView', 'assignments'); } catch (e) {} });
 }
 
 export async function signInAdult(page: Page, adult: { email: string; password: string }, site = SITE) {

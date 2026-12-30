@@ -1,7 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
+import { branchTest } from './branch-build';
 
 // Homework "Send back", end to end on the REAL staging homework server (no mocks). The fictional TEST-ALEF teacher gives a
 // fresh fictional boy a workbook homework. He sends a photo; the teacher sends it back with a note; he sees "Sent back by
@@ -11,6 +12,7 @@ import { loadCredentials, watchPage, signInStudent, signInAdult } from './stagin
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-send-back.spec.ts"
 //     -f students=5 -f preview_url=https://fun-torah-tools-staging--homework-406-preview-<hash>.web.app
 const SITE = String(process.env.FTT_HWBACK_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWBACK_PREVIEW must be a fun-torah-tools-staging address.');
 const BOYS_FILE = process.env.FTT_HWBACK_BOYS || '';
 const SHOTS = process.env.FTT_HWBACK_SHOTS || path.join('staging-results', 'hwback-shots');
@@ -59,6 +61,7 @@ test('hand in, send back with a note, hand in again, mark done; the teacher sees
     await expect(card().locator('[data-files-box] .conversation-feedback')).toContainText(/sent to your teacher/i, { timeout: 60000 });
   };
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, SITE);
     await t.goto(SITE + '/assignment-center/teacher.html?class=' + classId, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });
