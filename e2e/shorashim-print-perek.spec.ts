@@ -47,7 +47,10 @@ for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, 
     // the words left out for their root: why, and one tap puts one back or takes it off again
     const same = page.locator('#prList .prword'); await expect(page.locator('#prSame')).toHaveText('2 from old roots'); await page.locator('#prSame').click(); await expect(same).toHaveCount(2);
     await expect(same.nth(1)).toContainText('Appearance'); await expect(same.nth(1).locator('.prroot')).toHaveText('Root ר־א־ה'); await expect(same.nth(1).locator('.prnote')).toContainText('Same root as רָאָה (Saw), in Perek י״ח–כ״ב');
-    await same.nth(1).click(); await expect(count).toHaveText('10 cards, 2 sheets of paper'); await look('7-same-root'); await same.nth(1).click(); await expect(count).toHaveText('9 cards, 2 sheets of paper'); await page.locator('#prSame').click();
+    await same.nth(1).click(); await expect(count).toHaveText('10 cards, 2 sheets of paper'); await look('7-same-root'); 
+    // a short list and a window that grows: the Report a bug button must not stay behind on the empty end of the list (staging run 52716064835)
+    await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(600); await page.setViewportSize({ width: 1366, height: 768 }); await page.waitForTimeout(600); expect(await problems(page), 'after the window grew').toEqual([]); await page.setViewportSize(size); await page.waitForTimeout(400);
+    await same.nth(1).click(); await expect(count).toHaveText('9 cards, 2 sheets of paper'); await page.locator('#prSame').click();
     // words of these pesukim without a card: only shown
     await expect(page.locator('#prNoCard')).toHaveText('6 without a card'); await page.locator('#prNoCard').click(); await expect(page.locator('#prList .nocard')).toHaveCount(6); await expect(page.locator('#prAll')).toBeDisabled(); await expect(count).toHaveText('9 cards, 2 sheets of paper'); await look('6-no-card'); await page.locator('#prNoCard').click();
     // he puts one left out word back, and takes a new one off

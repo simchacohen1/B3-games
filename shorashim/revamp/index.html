@@ -118,7 +118,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
     <div class="card printcard">
       <div class="rwhead"><h2>🖨️ Print cards</h2><span class="knowcount" id="prCount" role="status"></span><select id="prPart" class="hidden" aria-label="Print all of it or one part"></select><button class="btn primary" id="prGo" type="button">Print</button><button class="btn ghost" id="prBack" type="button">&larr; Back</button></div>
       <div class="printcols">
-        <div class="printpick" id="prPick">
+        <div class="printpick" id="prPick" data-bug-avoid>
           <select id="prWhat" aria-label="Which words to print"></select>
           <div class="prperek hidden" id="prPerek"><button class="btn ghost small" id="prPesukim" type="button" aria-expanded="false" aria-controls="prPanel"></button><button class="btn ghost small" id="prSkip" type="button" aria-expanded="false" aria-controls="prPanel"></button></div>
           <div class="prpanel hidden" id="prPanel" role="group" aria-labelledby="prPanelTitle"><h3 id="prPanelTitle"></h3><div class="prrange"><label>From <select id="prA"></select></label><label>to <select id="prB"></select></label><button class="btn ghost small" id="prAB" type="button">Choose only these</button></div><label class="prroots hidden" id="prRoots"><input type="checkbox" id="prRootsOn" checked> Also leave out other words from the same root</label><div class="prchips" id="prChips" dir="rtl"></div><div class="prrange"><button class="btn ghost small" id="prChipAll" type="button">All</button><button class="btn ghost small" id="prChipNone" type="button">None</button><button class="btn primary small" id="prDone" type="button">Done</button></div></div>
