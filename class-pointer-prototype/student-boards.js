@@ -1966,6 +1966,8 @@
     };
     const font=el('select');font.setAttribute('aria-label','Font');
     for(const [value,label] of STYLE_FONTS){const x=el('option',null,label);x.value=value;font.append(x)}
+    // While trop shows, the box says which font the words really have. The teacher's own choice stays in style.font and is back at once.
+    const tropFont=el('option',null,'Noto Serif Hebrew (trop)');tropFont.value='trop';
     font.addEventListener('change',()=>set('font',font.value==='david'?undefined:font.value));
     const colors=el('div','boards-style-colors');colors.setAttribute('role','group');colors.setAttribute('aria-label','Color');
     Tiles.STYLE.colors.forEach(([value,label],i)=>{const b=button('',label,()=>set('color',i?value:undefined)),dot=el('i');dot.style.background=value;b.append(dot,label);b.dataset.key='color';b.dataset.value=i?value:'';colors.append(b)});
@@ -2000,13 +2002,14 @@
     const repaint=scheduler(()=>{if(view.isConnected)for(const [canvas,board] of sets)paint(canvas,board,null)});
     const watch=new ResizeObserver(repaint);watch.observe(shows);
     function draw(){
-      font.value=style.font||'david';bold.setAttribute('aria-pressed',String(style.bold===true));
+      bold.setAttribute('aria-pressed',String(style.bold===true));
       const sung=!!sing&&style.trop===true;if(sing){sing.setAttribute('aria-pressed',String(sung));sing.textContent=sung?'✓ Show trop':'Show trop';tropColors.hidden=!sung}
-      font.disabled=sung;font.title=sung?'Words with trop use one font, which has a place for every trop mark':'';
+      if(sung)font.append(tropFont);else tropFont.remove();
+      font.value=sung?'trop':style.font||'david';font.disabled=sung;
       if(sung)void Tiles.loadTrop(style).then(repaint);
       for(const b of controls.querySelectorAll('[data-key]'))b.setAttribute('aria-pressed',String((style[b.dataset.key]||'')===b.dataset.value));
       sets=o.items(style).map(item=>{const canvas=el('canvas');canvas.setAttribute('role','img');canvas.setAttribute('aria-label',item.made?'How the tiles will look':'How the words will look');return[canvas,makeSet([localPage(item)])]});
-      shows.replaceChildren(...sets.map(x=>x[0]));note.textContent=[sung?'Words with trop use one font of their own.':'',o.note?.(style)||''].filter(Boolean).join(' ');repaint();
+      shows.replaceChildren(...sets.map(x=>x[0]));note.textContent=o.note?.(style)||'';repaint();
     }
     view.append(el('h3',null,'🎨 Style'+(o.title?': ':'')),controls,shows);
     if(o.title)view.firstChild.append(el('bdi',null,o.title));

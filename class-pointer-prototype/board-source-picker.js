@@ -89,19 +89,19 @@
     let made=0;const marksOf=page=>S.boardMarks(page,{width:measure,hebNum,id:()=>'t'+Date.now().toString(36)+'-'+(++made).toString(36)});
     const pagesOf=board=>S.pagesOf(board,{width:measure,aspect:16/9})||[];
     const pagesNote=board=>{const n=pagesOf(board).length;return n>1?'In this size the words go on to '+n+' boards.':''};
-    const LATER='Words you show as text can still be changed on the board, with its own tools.',CHECKS='Red and green are left for wrong and right.';
+    const LATER='Words you show as text can still be changed on the board, with its own tools.',CHECKS='Red and green are left for wrong and right.',TROP='Trop uses Noto Serif Hebrew to keep nekudos aligned. Red and green are reserved for answer feedback.';
     // The look of what is picked now, or of one board on the list.
     function styleNow(){
       let boards=current(),sample=st.kind==='pasuk'?o.chooser.sample():null;if(!boards.length)return;
       const trop=st.kind==='pasuk'?async()=>{const why=await loadTrop();boards=current();sample=sample&&o.chooser.sample();return why}:null;
       o.style({style:st.style,trop,text:true,tiles:!!sample,items:style=>[{marks:marksOf(pagesOf(dressed(boards[0],style))[0])},...(sample?[{made:o.styledMade(sample,style)}]:[])],
-        note:style=>[pagesNote(dressed(boards[0],style)),sample&&/large/.test(style.size||'')?'On tiles, Large is as large as the boxes have room for.':'',sample&&CHECKS,LATER].filter(Boolean).join(' '),
+        note:style=>[pagesNote(dressed(boards[0],style)),sample&&/large/.test(style.size||'')?'On tiles, Large is as large as the boxes have room for.':'',...(style.trop?[TROP]:[sample&&CHECKS,LATER])].filter(Boolean).join(' '),
         done:style=>{st.style=style;draw()}});
     }
     function styleOne(i){
       const b=st.list[i],tiles=!!b.made,has=tiles?b.made.activity.source?.some(s=>s.trop):b.items.some(x=>x.trop);
       o.style({trop:has?async()=>'':null,style:tiles?b.made.activity.style:b.style,text:!tiles,tiles,title:b.title,items:style=>[tiles?{made:o.styledMade(b.made,style)}:{marks:marksOf(pagesOf(dressed(b,style))[0])}],
-        note:style=>[tiles?(style.size?'Large is as large as the boxes have room for. ':'')+CHECKS:pagesNote(dressed(b,style)),!tiles&&LATER].filter(Boolean).join(' '),
+        note:style=>[tiles?style.size&&'Large is as large as the boxes have room for.':pagesNote(dressed(b,style)),style.trop?TROP:tiles?CHECKS:LATER].filter(Boolean).join(' '),
         done:style=>{st.list[i]=tiles?{...b,made:o.styledMade(b.made,style)}:dressed(b,style);draw()}});
     }
 

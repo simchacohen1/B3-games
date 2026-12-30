@@ -1011,7 +1011,13 @@ for (const [width, height] of [[1366, 768], [1024, 768]]) test(`trop: Style has 
   await clean('off'); await keep(page, size + '1-trop-off');
   await openStyle();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false'); await expect(style.getByRole('group', { name: 'Trop color' })).toBeHidden();
-  await toggle.click(); await expect(toggle).toHaveAttribute('aria-pressed', 'true'); await expect(tropColor(page, 'Same as text')).toHaveAttribute('aria-pressed', 'true');
+  // The box names the real font while trop is on, read-only, and the teacher's own choice is back the moment it is off.
+  const font = style.getByLabel('Font', { exact: true }), says = () => font.evaluate((s: HTMLSelectElement) => s.selectedOptions[0].textContent);
+  await expect(font.locator('option')).toHaveCount(4); await font.selectOption('frank');
+  await toggle.click(); await expect(toggle).toHaveAttribute('aria-pressed', 'true'); expect(await says()).toBe('Noto Serif Hebrew (trop)'); await expect(font).toBeDisabled();
+  await expect(style.getByRole('status')).toHaveText('Trop uses Noto Serif Hebrew to keep nekudos aligned. Red and green are reserved for answer feedback.');
+  await toggle.click(); expect(await says()).toBe('Frank Ruehl'); await expect(font).toBeEnabled(); await expect(font.locator('option')).toHaveCount(4); await expect(style.getByRole('status')).not.toContainText('Trop');
+  await font.selectOption('david'); await toggle.click(); await expect(toggle).toHaveAttribute('aria-pressed', 'true'); expect(await says()).toBe('Noto Serif Hebrew (trop)'); await expect(tropColor(page, 'Same as text')).toHaveAttribute('aria-pressed', 'true');
   await page.waitForTimeout(500); await clean('Style, same color'); await keep(page, size + '2-style-same-as-text');
   await tropColor(page, 'Blue').click(); await expect(tropColor(page, 'Blue')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => (await style.locator('canvas').last().evaluate(tropInk)).blue).toBeGreaterThan(20);
@@ -1031,6 +1037,7 @@ for (const [width, height] of [[1366, 768], [1024, 768]]) test(`trop: Style has 
   // Turned off again: the plain words at once.
   await start([1]); await W.activity('meaning'); await openStyle();
   if (await toggle.getAttribute('aria-pressed') === 'true') await toggle.click();
+  expect(await says()).toBe('David (usual)');
   await use(); expect(await above()).not.toMatch(TROP_MARK); expect((await W.words.allInnerTexts()).join('')).not.toMatch(TROP_MARK);
   expect(errors).toEqual([]); await context.close();
 });
