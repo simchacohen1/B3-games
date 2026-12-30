@@ -201,6 +201,18 @@ test('a full class of 10 to 12 boys fits under the player on a laptop screen', a
     await t.setViewportSize({ width: 1366, height: 768 });
   }
 
+  // A fresh class starts with everything closed: the teacher opens it from 'What can the boys use?' before any boy goes in.
+  const access = await t.context().newPage();
+  const id = encodeURIComponent(fresh!.classId);
+  await access.goto(SITE + `/multiplayer/index.html?classId=${id}&class=${id}`, { waitUntil: 'domcontentloaded' });
+  await access.locator('#whatBoysBtn').click({ timeout: 45000 });
+  const openAll = access.locator('[id^="chooserOpenGroup-"]');
+  await expect(openAll.first()).toBeVisible({ timeout: 30000 });
+  for (let k = 0; k < await openAll.count(); k++) await openAll.nth(k).click();
+  await access.locator('#chooserCloseBtn').click();
+  await expect(access.locator('#gameLockStatus')).toContainText('open', { timeout: 30000 });
+  await access.close();
+
   // Three boys turn their meters on, so longer statuses are on screen beside "off" ones.
   await openTeacher(t, 'et', boys.length);
   for (const b of boys.slice(0, 3)) {
