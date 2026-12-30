@@ -1,5 +1,5 @@
 {
-"note": "Which card every single word of a perek belongs to, so cards can be printed for chosen pesukim. Checked by hand, word by word. cards: the words as written there. unsure: the letters of the card, but another meaning here (the teacher sees the note, nothing is dropped). at: one place only (pasuk.word). none: names and words we have no card for. related: another card of the same root; the teacher sees a note when that one is in a perek he skips.",
+"note": "Which card every single word of a perek belongs to, so cards can be printed for chosen pesukim. Checked by hand, word by word. cards: the words as written there. unsure: the letters of the card, but another meaning here (the teacher sees the note, nothing is dropped). at: one place only (pasuk.word). names, small: names, and small words like אֶת and לְךָ, that get no card. missing: real words of the perek we have no card for, by root or basic word; only listed, never guessed. roots: the root of a card when shoresh-bank.js does not have it. related: another card of the same root; the teacher sees a note when that one is in a perek he skips.",
 "perakim": {"24": {
 "cards": {
 "cv-l2-090": ["זָקֵן", "זְקַן", "זִקְנָתָהּ"],
@@ -175,7 +175,36 @@
 },
 "unsure": {"נַהֲרַיִם": ["cv-l2-131", "Only in the name of a place: אֲרַם נַהֲרַיִם."], "עֵין": ["cv-l1-084", "Here עַיִן is a spring of water, not an eye."], "הַנַּעֲרָ": ["cv-l1-183", "In this perek the word is נַעֲרָה, a girl."], "וְהַנַּעֲרָ": ["cv-l1-183", "In this perek the word is נַעֲרָה, a girl."], "הָעַיְנָה": ["cv-l1-084", "Here עַיִן is a spring of water, not an eye."], "הַשֹּׁקֶת": ["cv-l1-177", "Here שֹׁקֶת is the trough the camels drink from."], "הָעָיִן": ["cv-l1-084", "Here עַיִן is a spring of water, not an eye."], "עָשׂוֹר": ["cv-l1-088", "Here עָשׂוֹר means ten months."], "לַנַּעֲרָ": ["cv-l1-183", "In this perek the word is נַעֲרָה, a girl."], "וְנַעֲרֹתֶיהָ": ["cv-l1-183", "In this perek the word is נַעֲרָה, a girl."], "רֹאִי": ["cv-l1-096", "Only in the name of a place: בְּאֵר לַחַי רֹאִי."]},
 "at": {"62.4": ["cv-l1-023", "Only in the name of a place: בְּאֵר לַחַי רֹאִי."]},
-"none": ["וְאַבְרָהָם", "וַיהֹוָה", "אֶת", "אַבְרָהָם", "בַּיהֹוָה", "אֱלֹהֵי", "וֵאלֹהֵי", "הַכְּנַעֲנִי", "לְיִצְחָק", "לְךָ", "יְהֹוָה", "אֲרַם", "נָחוֹר", "וַיַּבְרֵךְ", "הַשֹּׁאֲבֹת", "לִשְׁאֹב", "אֹתָהּ", "הֹכַחְתָּ", "וּבָהּ", "רִבְקָה", "לִבְתוּאֵל", "מִלְכָּה", "שִׁכְמָהּ", "הַגְמִיאִינִי", "אֶשְׁאָב", "וַתְּעַר", "וַתִּשְׁאַב", "מִשְׁתָּאֵה", "לָהּ", "נֶזֶם", "בֶּקַע", "צְמִידִים", "לָנוּ", "בְּתוּאֵל", "לְנָחוֹר", "תֶּבֶן", "מִסְפּוֹא", "וַיִּקֹּד", "לַיהֹוָה", "נָחַנִי", "וּלְרִבְקָה", "לָבָן", "הַנֶּזֶם", "וְאֶת", "הַצְּמִדִים", "פִּנִּיתִי", "וּמִסְפּוֹא", "שָׂרָה", "לָךְ", "הָעַלְמָה", "הֹכִיחַ", "וַתִּשְׁאָב", "וְהַצְּמִידִים", "וָאֶקֹּד", "הִנְחַנִי", "וְאֶפְנֶה", "וּבְתוּאֵל", "מֵיְהֹוָה", "לְרִבְקָה", "וּמִגְדָּנֹת", "תְּאַחֲרוּ", "אֹתִי", "מֵנִקְתָּהּ", "רְבָבָה", "אֵת", "שֹׂנְאָיו", "וְיִצְחָק", "לַחַי", "יִצְחָק", "לָשׂוּחַ", "לִפְנוֹת", "הַלָּזֶה", "הַצָּעִיף", "וַיִּנָּחֵם"],
-"related": {"cv-l1-176": ["cv-l1-096", "Its root is ראה, like רָאָה (Saw)."], "bk-w10-4": ["cv-l2-011", "Its root is שתה, like מִשְׁתֶּה (Feast)."], "cv-l3-104": ["cv-l1-162", "Close to לִקְרַאת (Toward)."]}
+"names": ["וְאַבְרָהָם", "וַיהֹוָה", "אַבְרָהָם", "בַּיהֹוָה", "אֱלֹהֵי", "וֵאלֹהֵי", "הַכְּנַעֲנִי", "לְיִצְחָק", "יְהֹוָה", "אֲרַם", "נָחוֹר", "רִבְקָה", "לִבְתוּאֵל", "מִלְכָּה", "בְּתוּאֵל", "לְנָחוֹר", "לַיהֹוָה", "וּלְרִבְקָה", "לָבָן", "שָׂרָה", "וּבְתוּאֵל", "מֵיְהֹוָה", "לְרִבְקָה", "וְיִצְחָק", "לַחַי", "יִצְחָק"],
+"small": ["אֶת", "לְךָ", "אֹתָהּ", "וּבָהּ", "לָהּ", "לָנוּ", "וְאֶת", "לָךְ", "אֹתִי", "אֵת"],
+"missing": {
+"ברך": ["וַיַּבְרֵךְ"],
+"שאב": ["הַשֹּׁאֲבֹת", "לִשְׁאֹב", "אֶשְׁאָב", "וַתִּשְׁאַב", "וַתִּשְׁאָב"],
+"יכח": ["הֹכַחְתָּ", "הֹכִיחַ"],
+"שכם": ["שִׁכְמָהּ"],
+"גמא": ["הַגְמִיאִינִי"],
+"ערה": ["וַתְּעַר"],
+"שאה": ["מִשְׁתָּאֵה"],
+"נזם": ["נֶזֶם", "הַנֶּזֶם"],
+"בקע": ["בֶּקַע"],
+"צמיד": ["צְמִידִים", "הַצְּמִדִים", "וְהַצְּמִידִים"],
+"תבן": ["תֶּבֶן"],
+"מספוא": ["מִסְפּוֹא", "וּמִסְפּוֹא"],
+"קדד": ["וַיִּקֹּד", "וָאֶקֹּד"],
+"נחה": ["נָחַנִי", "הִנְחַנִי"],
+"פנה": ["פִּנִּיתִי", "וְאֶפְנֶה", "לִפְנוֹת"],
+"עלמה": ["הָעַלְמָה"],
+"מגדנות": ["וּמִגְדָּנֹת"],
+"אחר": ["תְּאַחֲרוּ"],
+"ינק": ["מֵנִקְתָּהּ"],
+"רבבה": ["רְבָבָה"],
+"שנא": ["שֹׂנְאָיו"],
+"שוח": ["לָשׂוּחַ"],
+"הלזה": ["הַלָּזֶה"],
+"צעיף": ["הַצָּעִיף"],
+"נחם": ["וַיִּנָּחֵם"]
+},
+"roots": {"cv-l1-038": "גמל", "bk-w10-4": "שתה", "cv-l2-191": "בתל", "cv-l2-203": "חרש", "cv-l2-108": "ימן"},
+"related": {"cv-l1-176": ["cv-l1-096", "Same root as רָאָה (Saw), from a perek you skip."], "bk-w10-4": ["cv-l2-011", "Same root as מִשְׁתֶּה (Feast), from a perek you skip."], "cv-l3-104": ["cv-l1-162", "May be close to לִקְרַאת (Toward), from a perek you skip."], "cv-l1-078": ["cv-l1-229", "May be the same root as שִׁפְחָה (Maidservant), from a perek you skip."]}
 }}
 }

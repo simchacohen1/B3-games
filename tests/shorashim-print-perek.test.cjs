@@ -17,9 +17,9 @@ test('the index is built from the checked file, and every one of the 918 words o
 });
 test('a word nobody accounted for, or a wrong place, stops the build instead of being guessed', () => {
   const copy = () => JSON.parse(JSON.stringify(source));
-  let s = copy(); s.perakim['24'].none.shift(); assert.throws(() => B.build(s), /not accounted for/);
-  s = copy(); s.perakim['24'].none.push('שלום'); assert.throws(() => B.build(s), /is not in the perek/);
-  s = copy(); const camel = Object.keys(s.perakim['24'].cards).find(i => perakim.words[i].en === 'Camel'); s.perakim['24'].cards[camel].push(s.perakim['24'].none[0]); assert.throws(() => B.build(s), /twice/);
+  let s = copy(); s.perakim['24'].names.shift(); assert.throws(() => B.build(s), /not accounted for/);
+  s = copy(); s.perakim['24'].small.push('שלום'); assert.throws(() => B.build(s), /is not in the perek/);
+  s = copy(); const camel = Object.keys(s.perakim['24'].cards).find(i => perakim.words[i].en === 'Camel'); s.perakim['24'].cards[camel].push(s.perakim['24'].names[0]); assert.throws(() => B.build(s), /twice/);
 });
 test('every pasuk of a word, not only its first one (read in the Chumash)', () => {
   assert.deepEqual(pesukimOf('Camel'), [10, 11, 14, 19, 20, 22, 30, 31, 32, 35, 44, 46, 61, 63, 64]);
@@ -52,6 +52,20 @@ test('a word that may not be new, or that means something else here, is printed 
   const r = pick(upTo(1, 20), upTo(18, 23)), note = name => r.notes[r.all.find(c => c.en === name).id] || '';
   assert.match(note('Appearance'), /רָאָה/); assert.match(note('drink'), /מִשְׁתֶּה/); assert.match(note('River'), /אֲרַם/); assert.match(note('Eye'), /spring/); assert.match(note('Young man'), /girl/); assert.equal(note('Camel'), '');
   const whole = pick(null, new Set()); assert.ok(!whole.notes[whole.all.find(c => c.en === 'Eye').id], 'pasuk 63 has a real eye'); assert.ok(!whole.notes[whole.all.find(c => c.en === 'Appearance').id], 'nothing skipped: nothing to say');
+});
+test('the Hebrew root of a card, and the earlier word it may belong with (review of 2026-12-30)', () => {
+  const r = pick(upTo(1, 20), upTo(18, 23)), root = name => r.roots[r.all.find(c => c.en === name).id];
+  assert.equal(root('Appearance'), 'ר־א־ה'); assert.equal(root('drink'), 'ש־ת־ה'); assert.equal(root('Camel'), 'ג־מ־ל'); assert.equal(root('Pitcher'), undefined, 'no root is made up');
+  assert.match(pick(null, new Set([20])).notes[r.all.concat(list('24')).find(c => c.en === 'Family').id], /May be the same root as/); assert.equal(pick(null, new Set([18])).notes[list('24').find(c => c.en === 'Family').id], undefined, 'only when that word is in a skipped perek');
+  // every note about a root names a card that is really in one of the perakim
+  Object.values(index.related).forEach(([id]) => assert.ok([18, 19, 20, 21, 22, 23].some(n => perakim.perakim[n].includes(id)), id));
+  // no other new card of the perek shares a known root with an earlier card without a note
+  const B = require('../shorashim/shoresh-bank.js'), rootOf = c => (B.rootOfItem({ front: c.he, english: c.en }) || {}).id, old = new Set([18, 19, 20, 21, 22, 23].flatMap(n => list(String(n))).map(rootOf).filter(Boolean)), whole = pick(null, upTo(18, 23));
+  whole.cards.filter(c => old.has(rootOf(c))).forEach(c => assert.match(whole.notes[c.id] || '', /root/, c.en));
+});
+test('real words without a card are listed with their pesukim, never printed or guessed', () => {
+  const r = pick(upTo(1, 20), new Set()); assert.deepEqual(r.missing.map(m => m.root), ['ברך', 'שאב', 'יכח', 'שכם', 'גמא', 'ערה']); assert.deepEqual(r.missing[1].at.map(a => a[0]), [11, 13, 19, 20, 20]);
+  assert.equal(pick(null, new Set()).missing.length, 25); assert.deepEqual(pick(new Set([22]), new Set()).missing.map(m => m.root), ['נזם', 'בקע', 'צמיד']); assert.deepEqual(pick(null, new Set([22]), '23').missing, []);
 });
 test('Hebrew numbers', () => {
   assert.deepEqual([1, 15, 16, 20, 24, 67, 115].map(WB.heNum), ['א׳', 'ט״ו', 'ט״ז', 'כ׳', 'כ״ד', 'ס״ז', 'קט״ו']); assert.equal(WB.heList([18, 19, 20, 23]), 'י״ח–כ׳, כ״ג');

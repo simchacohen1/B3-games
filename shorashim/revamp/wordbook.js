@@ -79,22 +79,25 @@
   /* The cards of one perek for printing (issue 1608). list = the perek's cards in its own order; o.pesukim = a Set of chosen pesukim, or null = all; o.skip = a Set of perakim whose words he
      does not want again; o.index = that perek in pesukim.json (every pasuk each card is in), or null when that perek was not checked word by word yet.
      cards: to print. left: [{ c, from }] cards left out because they are in a skipped perek. notes: id -> what the teacher should know; a card with a note is never dropped.
+     roots: id -> its root. missing: real words in these pesukim that we have no card for: only shown, never printed. So the count is of our existing cards, not of every new shoresh.
      With chosen pesukim the order is the first place inside them. A card is the same word everywhere through its ids, so another spelling of a known word is not new. */
   function perekCards(list, o) {
-    const x = o.index, skip = o.skip || new Set(), notes = {}, rows = [];
+    const x = o.index, skip = o.skip || new Set(), notes = {}, roots = {}, rows = [];
     if (o.pesukim && !x) throw new Error('This perek has no pesukim yet.');
     list.forEach((c, i) => {
       let at = null;
       if (x) {
         const id = c.ids.find(k => x.at[k]), all = (id && x.at[id]) || []; if (!all.length) throw new Error('No pasuk for ' + c.id);
         const mine = o.pesukim ? all.filter(p => o.pesukim.has(Math.floor(p / 100))) : all; if (!mine.length) return; at = mine[0];
+        if (x.roots[id]) roots[c.id] = x.roots[id].split('').join('־');
         const why = x.notes[id] || {}, rel = x.related[id], other = rel && (o.words || []).find(w => w.ids.includes(rel[0]));
         const say = (mine.every(p => why[p]) ? [why[at]] : []).concat(other && other.perakim.some(p => skip.has(p)) ? [rel[1]] : []); if (say.length) notes[c.id] = say.join(' ');
       }
       rows.push({ c, i, at, from: c.perakim.filter(p => skip.has(p)) });
     });
     if (o.pesukim) rows.sort((a, b) => a.at - b.at || a.i - b.i);
-    return { all: rows.map(r => r.c), cards: rows.filter(r => !r.from.length).map(r => r.c), left: rows.filter(r => r.from.length).map(r => ({ c: r.c, from: r.from })), notes };
+    return { all: rows.map(r => r.c), cards: rows.filter(r => !r.from.length).map(r => r.c), left: rows.filter(r => r.from.length).map(r => ({ c: r.c, from: r.from })), notes, roots,
+      missing: x ? x.missing.map(([root, at]) => ({ root, at: at.filter(p => !o.pesukim || o.pesukim.has(p[0])) })).filter(m => m.at.length) : [] };
   }
   return { heNum, heList, perekCards, PER_PAGE, COLS, PART_SHEETS, range, parts, plain, letters, book, find, sheets };
 });

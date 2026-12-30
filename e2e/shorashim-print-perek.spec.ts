@@ -25,15 +25,16 @@ for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, 
     const count = page.locator('#prCount'), memory = () => page.evaluate(() => JSON.stringify((window as any).__mem)), before = await memory();
     await expect(page.locator('#prPerek')).toBeHidden();
     await page.locator('#prWhat').selectOption('p24'); await expect(page.locator('#prPesukim')).toContainText('all 67'); await expect(page.locator('#prSkip')).toContainText('none');
-    await page.locator('#prAll').click(); await expect(count).toHaveText('170 cards, 22 sheets of paper');
+    await page.locator('#prAll').click(); await expect(count).toHaveText('170 cards, 22 sheets of paper'); await expect(page.locator('#prSumText')).toHaveText('170 existing vocabulary cards'); await look('0-full-list');
     // pesukim 1 to 20
     await page.locator('#prPesukim').click(); await expect(page.locator('#prChips .prchip')).toHaveCount(67); await page.locator('#prA').selectOption('1'); await page.locator('#prB').selectOption('20'); await page.locator('#prAB').click();
     await expect(page.locator('#prChips .prchip.on')).toHaveCount(20); await expect(count).toHaveText('100 cards, 13 sheets of paper'); await expect(page.locator('#prPesukim')).toContainText('א׳–כ׳'); await look('1-pesukim');
     // without the words of perakim 18 to 23
     await page.locator('#prSkip').click(); await expect(page.locator('#prChips .prchip')).toHaveCount(23); await page.locator('#prA').selectOption('18'); await page.locator('#prB').selectOption('23'); await page.locator('#prAB').click();
     await expect(page.locator('#prSkip')).toContainText('י״ח–כ״ג'); await expect(count).toHaveText('11 cards, 2 sheets of paper'); await look('2-skip');
-    await page.locator('#prDone').click(); await expect(page.locator('#prSumText')).toHaveText('11 new words, 89 left out'); await expect(page.locator('#prList .prword.on')).toHaveCount(11);
-    await expect(page.locator('#prList .prword').nth(9).locator('.prnote')).toContainText('רָאָה'); await look('3-new-words');
+    await page.locator('#prDone').click(); await expect(page.locator('#prSumText')).toHaveText('11 existing vocabulary cards, 89 left out'); await expect(page.locator('#prList .prword.on')).toHaveCount(11);
+    await expect(page.locator('#prList .prword').nth(9).locator('.prnote')).toContainText('Same root as רָאָה'); await expect(page.locator('#prList .prword').nth(9).locator('.prroot')).toHaveText('Root ר־א־ה'); await look('3-selected');
+    await page.locator('#prList').evaluate(l => { l.scrollTop = l.scrollHeight; }); await look('3b-selected-end'); await page.locator('#prList').evaluate(l => { l.scrollTop = 0; });
     // the pages: front in order, each English behind its own Hebrew
     const page1 = await page.locator('#prSheets .psheet').evaluateAll(l => l.map(s => [...s.querySelectorAll('.pc')].map(c => (c as HTMLElement).dataset.id || '')));
     expect(page1).toHaveLength(4); for (const s of [0, 2]) for (let r = 0; r < 8; r += 2) expect([page1[s + 1][r + 1], page1[s + 1][r]]).toEqual([page1[s][r], page1[s][r + 1]]);
@@ -41,6 +42,10 @@ for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, 
     const back = await page.locator('#printArea .side-back .pen').allTextContents(); expect(back.slice().sort()).toEqual(NEW.slice().sort());
     const front = await page.locator('#printArea .side-front .pc[data-id]').evaluateAll(l => l.map(c => (c as HTMLElement).dataset.id)), byId = Object.fromEntries(await page.locator('#printArea .side-back .pc[data-id]').evaluateAll(l => l.map(c => [(c as HTMLElement).dataset.id, c.textContent]))); expect(front.map(id => byId[id!])).toEqual(NEW);
     expect(await page.locator('#printArea .side-front .ppic').count(), 'the approved pictures').toBeGreaterThan(0);
+    // a same-root word he does not want comes off, and goes back
+    await page.locator('#prList .prword').nth(9).click(); await expect(count).toHaveText('10 cards, 2 sheets of paper'); await page.locator('#prList .prword').nth(9).click(); await expect(count).toHaveText('11 cards, 2 sheets of paper');
+    // words of these pesukim without a card: only shown
+    await expect(page.locator('#prNoCard')).toHaveText('6 words have no card yet'); await page.locator('#prNoCard').click(); await expect(page.locator('#prList .nocard')).toHaveCount(6); await expect(page.locator('#prAll')).toBeDisabled(); await expect(count).toHaveText('11 cards, 2 sheets of paper'); await look('6-no-card'); await page.locator('#prNoCard').click();
     // he puts one left out word back, and takes a new one off
     await page.locator('#prLeft').click(); await expect(page.locator('#prList .prword').first().locator('.prnote')).toContainText('In Perek'); await page.locator('#prList .prword').first().click(); await expect(count).toHaveText('12 cards, 2 sheets of paper'); await look('4-left-out');
     await page.locator('#prLeft').click(); await page.locator('#prList .prword').first().click(); await expect(count).toHaveText('11 cards, 2 sheets of paper');
