@@ -40,6 +40,7 @@ const call = (page: Page, body: Record<string, unknown>) => page.evaluate(async 
 const inside = (p: Page) => p.frameLocator('iframe[sandbox]');
 const open = async (p: Page, counts: string) => { await p.goto(`${SITE}/class-activities/mivtza.html`, { waitUntil: 'domcontentloaded' }); await expect(inside(p).locator('#counts')).toHaveText(counts, { timeout: 60000 }); };
 const send = async (p: Page, text: string) => { await inside(p).locator('#text').fill(text); await inside(p).locator('#send').click(); await expect(inside(p).locator('li', { hasText: text })).toBeVisible({ timeout: 30000 }); };
+const list = async (p: Page, cls: string) => { await p.goto(`${SITE}/class-activities/approvals.html?class=${cls}`, { waitUntil: 'domcontentloaded' }); await expect(p.locator('#app')).toBeVisible({ timeout: 60000 }); await expect(p.locator('#cls')).toHaveValue(cls); };
 const HTML = fs.readFileSync(path.join(__dirname, 'fixtures', 'class-activity-approval.html'), 'utf8');
 const save = async (more: Record<string, unknown> = {}) => { const r = await call(owner, { action: 'mivtzaSave', id, on: true, title: 'Yud Shevat Mivtza', day: '2027-01-18', classes: [ONE, TWO], ...more }); expect(r.status, JSON.stringify(r.data)).toBe(200); };
 const nums = async (p: Page) => { const m = (await call(p, { action: 'approvalState', id })).data.mivtza; return [m.mine, m.classTotal]; };
@@ -91,6 +92,10 @@ test('4. the rebbi pauses it: an open copy closes, and going on brings everythin
   expect((await call(stranger, { action: 'mivtzaPause', id, classId: ONE, paused: true })).status).toBe(403); expect((await call(teacher, { action: 'mivtzaPause', id, classId: ONE, paused: true })).status).toBe(200);
   await expect(inOne.locator('#msgText')).toHaveText('The mivtza is closed right now.', { timeout: 30000 }); await expect(inOne.locator('iframe')).toHaveCount(0); await shot(inOne, 'paused');
   expect((await call(teacher, { action: 'mivtzaPause', id, classId: ONE, paused: false })).status).toBe(200); await open(inOne, '1 approved, 1 waiting, 0 sent back');
+  // His class is open now, so only the mivtza's own switch can stop him: the rebbi presses Pause on the Approvals page.
+  await lock(ONE, false); await list(teacher, ONE); await teacher.locator('#mivtza').getByRole('button', { name: 'Pause for my class' }).click(); await expect(teacher.locator('#mivtza')).toContainText('Paused.', { timeout: 30000 }); await shot(teacher, 'rebbi-paused');
+  await expect(inOne.locator('#msgText')).toHaveText('The mivtza is closed right now.', { timeout: 30000 }); expect((await call(inOne, { action: 'open', id })).status, 'paused, class open').toBe(403); expect((await call(inOne, { action: 'open', id: other })).status, 'the class really is open').toBe(200);
+  await teacher.locator('#mivtza').getByRole('button', { name: 'Open it again' }).click(); await expect(teacher.locator('#mivtza')).toContainText('Open for your class', { timeout: 30000 }); await open(inOne, '1 approved, 1 waiting, 0 sent back'); await lock(ONE, true);
   await save({ on: false }); await expect(inOne.locator('#msgText')).toHaveText('The mivtza is closed right now.', { timeout: 30000 });
   await inOne.goto(SITE + '/'); await expect(inOne.locator('#lockedCard')).toBeVisible({ timeout: 45000 }); await expect(inOne.locator('#mivtzaPanel')).toBeHidden();
 });
