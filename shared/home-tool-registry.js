@@ -26,7 +26,8 @@
       {id:"chazara",title:"Chazara Chart",icon:"🔁",href:"chazara-cycle/index.html",teacherHref:"chazara-cycle/teacher.html"}]},
     {id:"roots",icon:"🌳",title:"Shorashim Grove",subtitle:"Grow your Hebrew word skills",extra:" island-main island-roots",tiles:[
       {id:"shorashim",title:"Shorashim",icon:"🌳",href:"shorashim/revamp/index.html",teacherHref:"shorashim/revamp/teacher.html"},
-      {id:"sols-shoroshim",title:"SOLS Shoroshim & Shas Milim",icon:"🗓️",href:"sols-shoroshim/index.html",teacherHref:"sols-shoroshim/teacher.html",everyClass:true}]},
+      {id:"sols-shoroshim",title:"SOLS Shoroshim & Shas Milim",icon:"🗓️",href:"sols-shoroshim/index.html",teacherHref:"sols-shoroshim/teacher.html",everyClass:true},
+      {id:"sols-cards",title:"SOLS Cards",icon:"🃏",href:"sols-cards/index.html",teacherHref:"sols-cards/teacher.html",everyClass:true}]},
     {id:"skills",icon:"📚",title:"Skills Library",subtitle:"Rashi letters, Yiddish, and Gematria",extra:"",tiles:[
       {id:"rashi-letters",title:"Rashi Letters",icon:"אב",iconKind:"rashi",href:"rashi-letters/student.html",teacherHref:"rashi-letters/teacher.html"},
       {id:"yiddish",title:"Yiddish",icon:YIDDISH,iconKind:"img",href:"yiddish/index.html",teacherHref:"yiddish/teacher.html"},
@@ -56,7 +57,7 @@
   // The boys' home page: the same two groups and the same order as Teacher Home (shared/teacher-home-layout.js; a test keeps them
   // in step). Each חידון sits next to its practice tile. Game Show is under "Teach Live" there; here it is with the class games.
   var studentGroups=[
-    {id:"learning",art:"sec-learning",icon:"📚",title:"Learning",keys:["posuk-practice-scroll","chumash-quiz","record-mishnayos","record-mishnayos-quiz","rashi-letters","shorashim","sols-shoroshim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","chayus-meter","shakla-vtarya"]},
+    {id:"learning",art:"sec-learning",icon:"📚",title:"Learning",keys:["posuk-practice-scroll","chumash-quiz","record-mishnayos","record-mishnayos-quiz","rashi-letters","shorashim","sols-shoroshim","sols-cards","chazara","gematria","halacha","yiddish","sefer-hamitzvos","chayus-meter","shakla-vtarya"]},
     {id:"class",art:"sec-class",icon:"🏡",title:"Class",keys:["daily-checklist","student-rewards","weekly-quiz","class-activities","my-island","class-gallery","game-show","multiplayer-center"]}
   ];
   // Teacher Tools cards. audiences: who sees it. grant: a teacher needs this
@@ -99,7 +100,7 @@
   ];
   function classTile(id){var hit=null;groups.forEach(function(g){g.tiles.forEach(function(t){if(t.id===id&&t.classes)hit=t;});});return hit;}
   // May this class see this tile? Always true for a normal tile (its tool grant decides); a one-class tile only for its own classes.
-  // Tools for every class with no tool switch of their own (SOLS Shoroshim & Shas Milim): only the lock decides.
+  // Tools for every class with no tool switch of their own (SOLS Shoroshim & Shas Milim, SOLS Cards): only the lock decides.
   function everyClass(id){return groups.some(function(g){return g.tiles.some(function(t){return t.id===id&&t.everyClass===true;});});}
   function classHasTile(id,classId){
     var t=classTile(id);classId=String(classId||"");

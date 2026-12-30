@@ -69,6 +69,8 @@
 | `sync-to-nigri/weekly-marks.html` | Weekly Marks · SOLS | `nigri.svg` |
 | `sols-shoroshim/index.html` | SOLS Shoroshim & Shas Milim · SOLS | `sols-shoroshim.svg` |
 | `sols-shoroshim/teacher.html` | SOLS Shoroshim Teacher · SOLS | `sols-shoroshim-teacher.svg` |
+| `sols-cards/index.html` | SOLS Cards · SOLS | `sols-cards.svg` |
+| `sols-cards/teacher.html` | SOLS Cards Teacher · SOLS | `sols-cards-teacher.svg` |
 | `weekly-quiz/B3SchoolMarksBridge.html` | School Marks · SOLS | `quiz-teacher.svg` |
 | `weekly-quiz/chossid-lamdan.html` | Weekly Marks · SOLS | `quiz-teacher.svg` |
 | `weekly-quiz/index.html` | Quiz Center · SOLS | `quiz.svg` |
