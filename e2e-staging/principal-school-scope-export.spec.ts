@@ -53,7 +53,7 @@ test('principal: one school, Principal Home, Whole school export; view-as is the
   try {
     // --- A real principal: Principal Home ---
     await signInAdult(page, principal!, SITE);
-    await page.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${SITE}/teacher-home.html?pv=reports`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#principalTiles')).toBeVisible({ timeout: 60000 });
     await expect(page.locator('#thHomeBox')).toBeHidden();   // the class tiles and class sidebar are not part of Principal Home
     await expect(page.locator('#thSide')).toBeHidden();
@@ -121,7 +121,7 @@ test('principal: one school, Principal Home, Whole school export; view-as is the
     await op.waitForFunction(() => !!(window as any).B3TeacherPreview && !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 60000 });
     const q = await previewQuery(op, principal!.email);
     expect(q, 'principal is in the view-as list').not.toBe('');
-    await op.goto(`${SITE}/teacher-home.html${q}`, { waitUntil: 'domcontentloaded' });
+    await op.goto(`${SITE}/teacher-home.html${q}&pv=reports`, { waitUntil: 'domcontentloaded' });
     await expect(op.locator('#teacherPreviewBanner')).toContainText('Viewing as', { timeout: 60000 });
     await expect(op.locator('#principalTiles')).toBeVisible();
     await expect(op.locator('#phExport')).toHaveAttribute('aria-disabled', 'true');
