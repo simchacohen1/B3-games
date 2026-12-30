@@ -34,8 +34,8 @@ function readZip(buf: Buffer) {
   return out;
 }
 // A picture is taken only when the page has finished loading: the school numbers, or the usage report.
-const schoolReady = async (p: Page) => { await expect(p.locator('#pdSentence')).not.toContainText('Loading', { timeout: 90000 }); await expect(p.locator('#pdGrid')).toBeVisible({ timeout: 90000 }); };
-const usageReady = async (p: Page) => { await expect(p.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 }); await expect(p.locator('#app')).toBeVisible(); };
+const schoolReady = async (p: Page) => { await expect(p.locator('#pdSentence')).not.toContainText('Loading', { timeout: 90000 }); await expect(p.locator('#pdGrid')).toBeVisible({ timeout: 90000 }); await expect(p.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 }); };
+const usageReady = async (p: Page) => { await expect(p.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 }); await expect(p.locator('#app')).toBeVisible(); await expect(p.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 }); };
 async function previewQuery(page: Page, email: string) {
   return page.evaluate(async ({ email }) => {
     const w = window as any;
