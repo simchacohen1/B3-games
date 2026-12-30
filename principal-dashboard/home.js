@@ -16,6 +16,7 @@
     '.pf-two{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:14px;align-items:stretch}@media(max-width:900px){.pf-two{grid-template-columns:1fr}}' +
     '.pf-box{background:#fff;border:1px solid #dbe3ee;border-radius:14px;padding:14px;min-width:0;display:flex;flex-direction:column;gap:10px}' +
     '.pf-box>label{font-weight:700}.pf-find{display:block;width:100%;margin-top:5px;padding:10px 12px;border:1px solid #94a3b8;border-radius:10px;font-size:16px;background:#fff;color:#1e293b;font-weight:400}' +
+    '@media(min-width:901px){.pf-fit{grid-template-rows:minmax(0,1fr)}.pf-fit>.pf-box{min-height:0}}' +
     '.pf-scroll{min-height:0;overflow:auto;padding-right:3px}' +
     '.pf-grade{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid #e8edf4}.pf-grade:first-child{border-top:0}.pf-grade>b{padding-top:9px;color:#475569;font-size:14px}' +
     '.pf-classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}' +
@@ -138,7 +139,7 @@
     /* ---------- paint ---------- */
     function tabs() {
       return '<div class="pf-tabs"><button type="button" data-go="home"' + (at.reports ? '' : ' aria-current="page"') + '>Classes and students</button><button type="button" id="pfReports" data-go="reports"' + (at.reports ? ' aria-current="page"' : '') + '>School reports</button><span class="sp"></span>' +
-        (readOnly ? '' : '<a href="principal-watch/index.html" id="pfWatch">Live classes</a><a href="teacher-home.html?classes=1" id="pfTools">Class teacher tools</a>') + '</div>';
+        (readOnly || at.reports ? '' : '<a href="principal-watch/index.html" id="pfWatch">Live classes</a><a href="teacher-home.html?classes=1" id="pfTools">Class teacher tools</a>') + '</div>';
     }
     function closeDash() { if (dash) { dash.destroy(); dash = null; } }
     function draw() {
@@ -163,8 +164,8 @@
       el.innerHTML = '<div class="pf">' + tabs() + (classes.length ? body : '<div class="pf-note">No classes are assigned to you yet.</div>') + '</div>';
       fit();
     }
-    function fit() {   // the lists scroll inside their own box, never the page
-      el.querySelectorAll('.pf-fit').forEach(function (n) { n.style.height = ''; if (window.innerWidth <= 900) return; n.style.height = Math.max(300, window.innerHeight - n.getBoundingClientRect().top - 26) + 'px'; });
+    function fit() {   // the lists scroll inside their own box, never the page; the strip below is for "Report a bug"
+      el.querySelectorAll('.pf-fit').forEach(function (n) { n.style.height = ''; if (window.innerWidth <= 900) return; n.style.height = Math.max(300, window.innerHeight - n.getBoundingClientRect().top - 62) + 'px'; });
     }
     function onClick(e) {
       var t = e.target.closest && e.target.closest('[data-go],[data-class],[data-boy]'); if (!t || !el.contains(t) || t.closest('#pfDash')) return;

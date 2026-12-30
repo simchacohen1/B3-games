@@ -25,6 +25,7 @@ async function principal(context: BrowserContext, type: 'principal' | 'teacher' 
       const t = 't' + (i % 7); sup[t] = sup[t] || { name: 'Rabbi ' + ['Aleph', 'Beis', 'Gimmel', 'Dalet', 'Hey', 'Vov', 'Zayin'][i % 7], classIds: {} }; sup[t].classIds[id] = true;
     });
     db[`${W}/classes/other`] = { name: 'Not Mine', active: true, members: { x1: { name: 'Hidden Boy' } } };
+    if (type === 'principal') db[`${W}/teachers/uPrincipal`] = { email: 'principal@example.test', role: 'teacher', accountType: 'principal', active: true, supervisedTeachers: sup, classIds: Object.fromEntries(ids.map(id => [id, true])) };
     const noop = () => {}, reads: string[] = w.__reads = [], writes: string[] = w.__writes = [];
     const at = (p: string): any => { p = p.replace(/^\/|\/$/g, ''); if (p in db) return db[p]; const k = Object.keys(db).find(k => p.startsWith(k + '/')); return k ? p.slice(k.length + 1).split('/').reduce((v: any, s: string) => (v == null ? v : v[s]), db[k]) ?? null : null; };
     const get = async (p: string) => { reads.push(p); if (/\/classes\/?$/.test(p) || /\/classes\/other/.test(p)) throw new Error('permission_denied'); const v = at(p); return { val: () => v, exists: () => v != null, forEach: noop, key: p.split('/').pop(), numChildren: () => 0, child: (c: string) => ({ val: () => v?.[c] ?? null, exists: () => v?.[c] != null }) }; };
@@ -39,12 +40,12 @@ async function principal(context: BrowserContext, type: 'principal' | 'teacher' 
     const S = w.B3SiteSettings; S.getAccess = () => access; S.onAuthStateChanged = (cb: Function) => { setTimeout(() => cb(user, true, access), 0); return noop; };
   }, type);
 }
-const open = async (context: BrowserContext, url: string) => { const page = await context.newPage(); await page.setViewportSize({ width: 1366, height: 768 }); await page.goto(BASE + url, { waitUntil: 'domcontentloaded' }); return page; };
+const open = async (context: BrowserContext, url: string, type: 'principal' | 'teacher' = 'principal') => { if (!context.pages().length) await principal(context, type); const page = await context.newPage(); await page.setViewportSize({ width: 1366, height: 768 }); await page.goto(BASE + url, { waitUntil: 'domcontentloaded' }); return page; };
 const notMine = async (page: Page) => { expect(await page.evaluate(() => (window as any).__reads.filter((p: string) => /classes\/?$|\/other/.test(p)))).toEqual([]); await expect(page.locator('body')).not.toContainText('Not Mine'); };
 
 test('find a class and a student, open reports, and only his own classes', async ({ context }) => {
   const page = await open(context, '/teacher-home.html');
-  await expect(page.locator('.pf-class')).toHaveCount(12, { timeout: 20000 });
+  await expect(page.locator('.pf-class')).toHaveCount(12, { timeout: 9000 });
   await expect(page.locator('.pf-grade > b')).toHaveText(['Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8']);
   await expect(page.locator('#pfPickBtn')).toContainText('All my classes');
   await shot(page, '1-home');
@@ -60,20 +61,20 @@ test('find a class and a student, open reports, and only his own classes', async
   await page.locator('.pf-roster .pf-boy').first().click();
   await expect(page.locator('h3')).toContainText(['His reports in B4 ET 1']); await expect(page.locator('.pf-link', { hasText: 'His recordings' })).toHaveAttribute('href', /class=k2&student=s2_/);
   await shot(page, '4-student');
-  await page.reload(); await expect(page.locator('.pf-crumbs')).toContainText('B4 ET 1', { timeout: 20000 });
-  await page.goBack(); await expect(page.locator('.pf-roster')).toBeVisible({ timeout: 20000 });
+  await page.reload(); await expect(page.locator('.pf-crumbs')).toContainText('B4 ET 1', { timeout: 9000 });
+  await page.goBack(); await expect(page.locator('.pf-roster')).toBeVisible({ timeout: 9000 });
   await page.locator('#pfPickBtn').click(); await expect(page.locator('#pfPickMenu .pcp-g')).toHaveCount(6); await shot(page, '5-class-picker');
   await page.locator('#pfPickMenu [data-pick-class=k6]').click();
   await expect(page.locator('.pf-note')).toContainText('Posuk Practice is not turned on for B5 WT');
   await page.goto(BASE + '/teacher-home.html?pc=other', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('[role=alert]')).toContainText('not one of your classes', { timeout: 20000 });
+  await expect(page.locator('[role=alert]')).toContainText('not one of your classes', { timeout: 9000 });
   await notMine(page);
   expect(await page.evaluate(() => (window as any).__writes)).toEqual([]);
 });
 
 test('School reports: the tool stays through class, boy and Back; the header picker keeps it too', async ({ context }) => {
   const page = await open(context, '/teacher-home.html?pv=reports');
-  await expect(page.locator('#pdFTool')).toBeVisible({ timeout: 20000 }); await expect(page.locator('#pdGrid')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#pdFTool')).toBeVisible({ timeout: 9000 }); await expect(page.locator('#pdGrid')).toBeVisible({ timeout: 9000 });
   await expect(page.locator('#pdFClass')).toHaveCount(0); await shot(page, '6-school-reports');
   await page.selectOption('#pdFTool', 'shorashim'); await expect(page.locator('#pfDash')).toContainText('choose a class');
   await page.locator('#pfDash [data-act=class]').first().click(); await expect(page.locator('#pfPickBtn')).toContainText('B3 ET');
@@ -86,32 +87,32 @@ test('School reports: the tool stays through class, boy and Back; the header pic
 
 test('Class Reports: the class button switches in place and keeps the tool and the dates', async ({ context }) => {
   const page = await open(context, '/class-reports/index.html?class=k0&tool=shorashim&boy=all');
-  const btn = page.locator('#fttTeacherClassBtn'); await expect(btn).toBeVisible({ timeout: 20000 }); await expect(page.locator('#fClass')).toBeHidden();
+  const btn = page.locator('#fttTeacherClassBtn'); await expect(btn).toBeVisible({ timeout: 9000 }); await expect(page.locator('#fClass')).toBeHidden();
   await expect(page.locator('#now')).toContainText('Shorashim');
   await page.evaluate(() => { (window as any).__same = true; });
   const pick = async (id: string) => { await btn.click(); await expect(page.locator('#fttTeacherClassMenu .pcp-g')).toHaveCount(6); await page.locator(`#fttTeacherClassMenu [data-pick-class=${id}]`).click(); await expect(page).toHaveURL(new RegExp('class=' + id)); };
   const posuk = page.locator('#tools button', { hasText: 'Posuk Practice' }); await posuk.click();
-  await page.locator('#fTime button[data-t=month]').click();
-  await btn.click(); await shot(page, '8-class-reports-picker'); await page.keyboard.press('Escape');
+  await page.locator('#fTime button[data-t=lastweek]').click();
+  await btn.click(); expect(await page.locator('#fttTeacherClassMenu .pcp-b[aria-checked=true]').evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(30, 58, 138)'); await shot(page, '8-class-reports-picker'); await page.keyboard.press('Escape');
   await pick('k6'); await expect(page.locator('#toolOff')).toContainText('Posuk Practice is not turned on for B5 WT'); await shot(page, '9-not-turned-on');
   await pick('k3'); await expect(page.locator('#toolOff')).toHaveCount(0); await expect(page.locator('#now')).toContainText('Posuk Practice');
-  await expect(page.locator('#fTime button[data-t=month]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#fTime button[data-t=lastweek]')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => (window as any).__same), 'the page was not loaded again').toBe(true);
   await notMine(page);
 });
 
 test('a teacher is not changed: his plain class list, no Principal Home', async ({ context }) => {
-  const page = await open(context, '/class-reports/index.html?class=k0');
-  await expect(page.locator('#fttTeacherClassBtn')).toBeVisible({ timeout: 20000 }); await expect(page.locator('#fClass')).toBeVisible();
+  const page = await open(context, '/class-reports/index.html?class=k0', 'teacher');
+  await expect(page.locator('#fttTeacherClassBtn')).toBeVisible({ timeout: 9000 }); await expect(page.locator('#fClass')).toBeVisible();
   await page.locator('#fttTeacherClassBtn').click(); await expect(page.locator('#fttTeacherClassMenu button').first()).toBeVisible(); await expect(page.locator('.pcp')).toHaveCount(0);
   await page.goto(BASE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#homeClassPick')).toBeVisible({ timeout: 20000 }); await expect(page.locator('.pf')).toHaveCount(0);
+  await expect(page.locator('#homeClassPick')).toBeVisible({ timeout: 9000 }); await expect(page.locator('.pf')).toHaveCount(0);
 });
 
 test('nothing overlaps and the page does not scroll, at every window size', async ({ context }) => {
   const bad: string[] = [];
   for (const url of ['/teacher-home.html', '/teacher-home.html?pc=k2', '/teacher-home.html?pc=k2&ps=s2_0', '/teacher-home.html?pv=reports']) {
-    const page = await open(context, url); await expect(page.locator('.pf-class,.pf-roster,.pf-links,#pdGrid').first()).toBeVisible({ timeout: 20000 });
+    const page = await open(context, url); await expect(page.locator('.pf-class,.pf-roster,.pf-links,#pdGrid').first()).toBeVisible({ timeout: 9000 });
     for (const [width, height] of [[1366, 768], [1280, 720], [1024, 768]]) {
       await page.setViewportSize({ width, height }); await page.waitForTimeout(250);
       (await findOverlaps(page)).forEach(o => bad.push(`${url} ${width}: ${JSON.stringify(o)}`));
