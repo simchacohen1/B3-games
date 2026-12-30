@@ -396,6 +396,10 @@ body:has(#gamesArea:not(.hidden)) > .admin-button, body:has(#gamesArea:not(.hidd
   #gamesArea { max-width: 1320px; }
   .island-intro { margin: 0 auto 6px !important; padding: 0 !important; }
   .island-intro > div { display: flex; align-items: baseline; justify-content: center; gap: 14px; }
+  /* The mivtza panel takes the place of the welcome line above the tiles, so Home still fits on one screen. */
+  body:has(#mivtzaPanel:not(.hidden)) .island-intro { display: none !important; }
+  body:has(#gamesArea:not(.hidden)) #mivtzaPanel { margin-block: 4px 6px; padding-block: 4px; }
+  body:has(#gamesArea:not(.hidden)) .mivtza-open { padding-block: 7px; }
   .island-intro h2 { font-size: 26px !important; }
   .island-intro p { font-size: 16px !important; margin: 0 !important; }
   .game-container.island-map { max-width: none !important; gap: 18px !important; padding: 0 12px 20px !important; }
