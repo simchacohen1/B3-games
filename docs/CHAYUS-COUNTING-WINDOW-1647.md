@@ -24,10 +24,12 @@ The page sends `{action:'chayus-report', protocol:2, windowId, sessionId, sessio
 - `sessionSeconds` = seconds heard by this page since it joined this window. It starts at 0 and never includes earlier time.
 - A page sends `0` when it joins. The server stores `joinedAt`. No credit exists before that.
 - `until` = the earlier of now and `stoppedAt`.
+- `new` = `sessionSeconds` minus what this session has already claimed.
+- `others` = how much the boy's day total grew since this session's last report (another tab, device or class). The same stretch of saying is not paid again: the claim is `new - others`, never below 0. This matches today, where pages adopt the saved total and the larger number wins.
 - Credit = the smallest of:
-  1. `sessionSeconds` minus what this session was already given;
-  2. `until` minus this session's last report, plus 4 s;
-  3. `until` minus the boy's first join of this window, minus all he was given for it (two tabs cannot double);
+  1. the claim above;
+  2. 2 x (`until` minus this session's last report) + 4 s (2 = the existing strong-voice weight);
+  3. 2 x (`until` minus the boy's first join of this window) + 4 s, minus all he was given for it (the 4 s counts once, however many requests are sent);
   4. the existing day limit.
 - Credit is added to the same day record (`studentRewards/chayusDaily/<boy>/<day>`), in one transaction. Levels still pay once under `chayus_<boy>_<day>_L<n>`.
 - Old pages and old-style requests get **no new time** in a controlled class. They still receive the saved total, so nothing earned is lost.
@@ -43,10 +45,27 @@ The page sends `{action:'chayus-report', protocol:2, windowId, sessionId, sessio
 | Server cannot read the window | The report fails as temporary and is retried. No time is credited meanwhile. |
 | Turned on mid-day | Time already saved stays. Only new time is gated. |
 
-## Owner decision needed: a boy in two classes
-The rule follows the class he signed in to. A boy in a controlled class and an uncontrolled one could sign in to the other and count freely.
-- **Recommended:** accept this. One teacher's setting never changes another teacher's class.
-- Alternative: any controlled class limits him everywhere. Stricter, but it blocks him in the other teacher's class.
+## A boy in two classes (confirmed in the current code)
+- His sign-in names **one** class. The server checks on every report that he is enrolled in that class and that the meter is allowed there.
+- His time, level and points are kept **per boy per day**, not per class. Two classes share one day total, one 10-point limit, and each level pays once.
+
+So, with class A controlled and class B not:
+
+| Case | Result |
+|---|---|
+| Signed in to A, outside a window | Nothing is counted or paid. |
+| Signed in to B | Exactly today's behaviour. A's setting does not touch it. |
+| Counted in B, then opens A | The B time stays in the shared total. A's window adds only new time. |
+| Switches A to B | The page reloads and unsent A time is dropped (it is only in memory). |
+| Switches A to B with a hand-made request | Every request from A, credited or not, moves the boy's last-report time forward, so B can only count time after his last contact from A. |
+| Both open at once (two devices) | B counts as it does today. A does not add the same stretch again (`others` above). |
+
+- To let teacher A see what was said in A's windows, the day record also stores `classSeconds/<classId>`. A's history can show it next to the shared total. Nothing is taken away from B.
+
+**Owner decision:** B stays unrestricted, so a boy can earn there while A's window is closed. That is what keeps one teacher from changing another's class. The stricter choice (A's rule limits him everywhere) breaks that, and is not recommended.
+
+## An existing gap to close in the same change
+Each request today gets `2 x elapsed + 4` seconds. Rapid hand-made requests collect the 4 s again and again: with pretend data against the current `chayus-points-core.cjs`, 500 requests in 50 seconds reached the top level and all 10 points. A window cannot be trusted while this is open in an uncontrolled class. Fix: count the 4 s of slack once per stretch of reports (for example, keep a per-day `slackUsed` and limit the day total to `2 x (now - firstAt) + 184 + 4`). This is a server change on its own and needs its own approval.
 
 ## What this does not prove
 As today, the server cannot know that a voice was really heard. A boy who writes his own requests can claim up to the length of the window he joined, and no more.
@@ -64,5 +83,5 @@ As today, the server cannot know that a voice was really heard. A boy who writes
 - #1645 (hide levels) is independent.
 
 ## Tests before any approval to go live
-Unit: the credit formula, start/stop twice, another class's teacher, old-style request, two tabs, refresh, late report, midnight, disable.
+Unit: the credit formula, start/stop twice, another class's teacher, old-style request, two tabs, two classes at once, switching class, rapid repeated requests, refresh, late report, midnight, disable.
 Staging with fictional classes: default unchanged; nothing before Start; Stop with an offline boy; reload mid-window; boy in two classes.
