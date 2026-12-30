@@ -92,7 +92,7 @@ test('drilling in and Back keep the view, days and tab; "Show all" is a delibera
   assert.match(page, /bk\.onclick=function\(\)\{openStudent\(id,true\)\}/, '← Back to the boy keeps his "Show all" choice');
   assert.match(page, /\.backReports'\)\.forEach\(function\(b\)\{b\.onclick=function\(\)\{renderReports\(\);showScreen\('screenAssignments'\)/, 'Back from his page redraws the same list');
   assert.match(page, /id='detailAllToggle'|sw\.id='detailAllToggle'/);
-  assert.match(page, /openStudent\(id,keepAll\)\{if\(state\.openStudentId!==id\|\|!keepAll\)state\.detailAll=false/);
+  assert.match(page, /openStudent\(id,keepAll\)\{if\(state\.openStudentId!==id\|\|!keepAll\)(?:state\.detailAll=false|\{state\.detailAll=false;state\.studentFilter='all'\})/); // a new boy (or not keepAll) also starts with every status shown
 });
 
 test('report only: the change adds no server call, record write or status change', () => {
