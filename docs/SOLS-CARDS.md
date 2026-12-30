@@ -45,23 +45,40 @@ Each boy can read only his own answers. The rules take one tap a round, only fro
 - A boy who has the set can study it, so in SOLS Live he may already know the answers.
 - Every class needs its school set in Owner Admin, or it is not offered.
 
-## Proposal: the lock on direct reads (NOT built, NOT in the proposed rules)
+## Proposal: the lock on direct reads (design only: NOT built, NOT in the proposed rules)
 
 Today a boy could still read his own class's sets straight from the database while the tool is closed. He can never read another class's.
+Rules cannot work out the lock themselves: it depends on New York time, class times, days off, all of a boy's classes and his daily minutes.
 
-**Why the rules cannot check the lock themselves:** open or closed depends on New York time, the class's times, days off, the one-lock switch, all of a boy's classes and his daily minutes. Rules cannot work that out, and a shortened copy would disagree with the page.
+**The design:** the server writes a short pass, `solsCards/<ws>/passes/<class>/<boy>`, only while the existing lock code says the tool is open for him. No person may read or write passes. Compared, for a class of 25:
 
-**Smallest way that gives the same answer as the page:**
+| | A. 5-minute pass | B. 30 or 60 seconds, time only | C. 60 seconds, void on close (recommended) |
+|---|---|---|---|
+| Direct read after the teacher closes | up to 5 minutes | up to 30 or 60 seconds | refused at once |
+| Live game after the teacher closes | goes on until the page closes | goes on until the page closes | stops at once: the boy is cut off and the host cannot publish |
+| Closing by the clock (the bell) | pass ends then; an open live game goes on | the same | pass ends then; the host cannot publish |
+| Server calls a minute | about 6 | about 70 or 35 | about 35, and one more each when the lock changes |
 
-1. The server keeps a short pass: `solsCards/<ws>/openUntil/<class>/<boy>` = a time. No rule lets any person read or write it.
-2. One more condition in the `BOY` part of `scripts/build-sols-cards-rules.cjs`: that time must be later than now. It adds one "and" to 9 rules, so it can only refuse more. Teachers' rules do not change.
-3. One new function, `solsCardsPass`. It takes the boy and class only from his verified sign-in, checks his membership and his own switch, and asks the existing server lock code (`one-lock-server.cjs`, or the older checks while that switch is off). If open, it writes a pass of at most 5 minutes, never past the time the lock closes; otherwise it removes the pass. The boys' page asks for a pass first and renews it while open.
+**How C voids a pass at once.** The pass also holds a copy of the small lock values the server saw, read before it decides. The rules compare each one with the value now; if any differs, the pass is void. The database makes this comparison itself: nobody gets to read anything new, and there is no new listener and no second function.
+The 14 values: the newest line of the class's lock log (`oneLock/<class>/log/0/at`, which open now, close now, end and plan saves all write; `changed` is written only by plan saves, so it is not enough) and the one-lock switch; the tool's open, closed, allow-now and class-default values; Lock Games; the class's lock choice, timed unlock and site switch; the B3 class choice; the emergency lock; and the tool's own lock and override.
 
-No lock file or existing function changes: one function more, besides the 12 above. If the function fails, boys get nothing (closed).
+**No live updates after the lock.** Everything a boy sees in a live game is written by the host teacher's page. The same check, on a pass for the host, goes on the one rule that publishes the game. So with the tool closed nothing new can be published, even to a page already listening. Ending a game is always allowed. The rest of a teacher's page (sets, library, results) works as before.
 
-**Limits:** after a teacher closes the tool, a direct read could still work until the pass ends (5 minutes at most). A page already listening to a live game keeps getting it until the page closes. What a boy has already seen cannot be taken back.
+**Size of the change, if approved later:** one new function, `solsCardsPass` (a 13th besides the 12 above); one added "and" on the boys' 9 rules and on the host's publish rule. It can only refuse more. The tool's rules text grows from 64 to 96 KB, so the total size must be checked before staging. No lock file and no existing function changes.
+The boys' page asks for a new pass every 45 seconds and when its lock check says something changed. If the function fails, everything stays closed.
 
-**Tried on the emulator only, with the rule part:** with a pass, all 30 rules tests still pass. With no pass, an ended one, a broken one, or one for another class or boy, every read and score is refused. The function itself is not written.
+**What C still leaves:** up to 60 seconds for changes outside those values: a boy's other class, the school-wide default, edited class times, his daily minutes, his own on/off switch. Any lock change in the class, even for another tool on the new lock page, voids the passes and each page asks again (a pause of a second or so). What a boy has already seen cannot be taken back.
+
+**Tried on the emulator only** (rules part; the function is not written), on each of the three rules files: all 14 kinds of close refused every read at once, cut off a page that was listening, and stopped the host from publishing. A pass that ended by the clock stopped the host too; without the host check, updates went on. The real server must still be shown to do the same on staging.
+
+## Words with the same letters and different vowels
+
+Picking from a text, the games and the word lists compare letters only. Two different words such as זָכָר (male) and זָכַר (remembered) count as one: tapping one takes the other out, and a game uses only the first.
+
+**Not changed, because vowels alone cannot decide it.** The same change of vowels is sometimes another word and sometimes the same one: זָכָר / זָכַר are two words, שָׁמָיִם / שָׁמַיִם are one (a word changes at the end of a pasuk, or before another word). In the school's own two lists, 35 sets of letters have more than one vowelling: 33 are different words and 2 mean the same. In the Torah text 1,849 do.
+`tests/sols-cards-core.test.mjs` holds the matches that must not be lost, for any later change.
+
+**Two ideas that need no guess, each for its own review:** (1) a word with the same letters but other vowels gets a lighter mark, and tapping it adds its own card instead of taking the other one out; this is a design change. (2) Filling in a translation takes the exact vowels first, and only then goes by letters as today; now זָכַר is filled in as "Male", marked to be checked.
 
 ## Two made-up schools for the staging test
 

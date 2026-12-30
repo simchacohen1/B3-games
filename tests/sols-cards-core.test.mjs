@@ -107,3 +107,15 @@ test("search finds a set by a word in it, with or without nikud", () => {
   assert.deepEqual(C.searchSets(s, {q: "ויאמר"}).map(x => x.title), ["A"]); assert.deepEqual(C.searchSets(s).map(x => x.title), ["B", "A"]);
   assert.equal(C.gradeOfClass("B5 ET Morning"), "B5"); assert.equal(C.gradeOfClass("b3 wt"), "B3"); assert.equal(C.gradeOfClass("Staff"), null);
 });
+
+test("the same word stays the same word: no vowels, trop, dagesh, the end of a pasuk, before another word", () => {
+  const one = (...w) => assert.equal(new Set(w.map(C.wordKey)).size, 1, w.join(" "));
+  one("בראשית", "בְּרֵאשִׁית", "בְרֵאשִׁ֖ית"); one("אֶרֶץ", "אָרֶץ", "ארץ"); one("שָׁמַיִם", "שָׁמָיִם"); one("מַיִם", "מָיִם"); one("לְךָ", "לָךְ"); one("יְהִי", "יֶהִי"); one("אִשְׁתְּךָ", "אִשְׁתֶּךָ");
+  one("כֹּל", "כׇּל", "כָּל"); one("אֵת", "אֶת"); one("בֵּן", "בֶּן"); one("מָקוֹם", "מְקוֹם"); one("בָּשָׂר", "בְּשַׂר"); one("תֹּאכְלוּ", "תֹּאכֵלוּ");
+});
+test("why vowels alone cannot part two words: the same change of vowels is one word here and two words there", () => {
+  const vowels = w => w.normalize("NFD").replace(/[^\u05B0-\u05BB\u05C7]/g, ""), change = (a, b) => [...vowels(a)].map((v, i) => (v === vowels(b)[i] ? "" : v + ">" + vowels(b)[i])).join("");
+  for (const [same, two] of [[["שָׁמָיִם", "שָׁמַיִם"], ["זָכָר", "זָכַר"]], [["אֵת", "אֶת"], ["אֵל", "אֶל"]]]) { // sky = sky, but male / remembered; "et" = "et", but G-d / to
+    assert.notEqual(change(...same), ""); assert.equal(change(...same), change(...two));
+  }
+});
