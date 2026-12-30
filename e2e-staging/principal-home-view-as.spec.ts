@@ -56,7 +56,9 @@ test('principal home has the button; view-as shows the same; a teacher has none'
     await page.goto(`${SITE}/school-usage-report/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/school-usage-report/);
     await expect(page.locator('#app')).toBeVisible({ timeout: 90000 });
-    await expect(page.locator('#who')).toContainText('Test School');
+    // The rules let only the owner read school names, so a principal's page may say "My school"; it never names another school.
+    await expect(page.locator('#who')).toContainText('Your school:');
+    await expect(page.locator('#who')).not.toContainText('Test School Two');
     await page.screenshot({ path: path.join(SHOTS, '2-principal-button-opens-report.png') });
     await ctx.close();
 
