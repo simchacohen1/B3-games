@@ -1,8 +1,9 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, keepByAssignmentView } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
+import { branchTest, fetchBranchFirst } from './branch-build';
 
 // Absent / Excused (21 Dec 2026, the owner): one tap per boy per item marks a Posuk Practice recording, a missed pasuk, a whole day
 // or a homework assignment as Absent or Excused. It is NOT a 0 in Weekly marks -> Nigri: it is not counted at all, and it shows
@@ -12,6 +13,7 @@ import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 // Nothing is sent to Nigri: staging has sending switched off, and any request to the Nigri service is blocked here as well.
 //   FTT_AE_PREVIEW = staging preview address, FTT_AE_CLASS = your own temporary TEST-… class (or the CI run's class)
 const SITE = String(process.env.FTT_AE_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 const CLASS = String(process.env.FTT_AE_CLASS || '');
 const HW_SITE = 'https://fun-torah-tools-staging.web.app';
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_AE_PREVIEW must be a fun-torah-tools-staging address.');
@@ -182,7 +184,7 @@ test('Homework: Absent / Excused for one boy, one tap: not late, not missing, sh
   const branchPage = fs.readFileSync(path.join(__dirname, '..', 'assignment-center', 'teacher.html'), 'utf8');
   // The staging build adds its staging config scripts right after <head>: copy them from the real staging page.
   await t.route(u => u.origin === HW_SITE && u.pathname === '/assignment-center/teacher.html', async r => {
-    const live = await (await r.fetch()).text();
+    const live = await (await fetchBranchFirst(r)).body.toString('utf8');
     const head = live.indexOf('<head>') + 6;
     const added = live.slice(head, live.indexOf('<script src="../teacher-page-guard.js'));
     if (!/staging\/firebase-config\.generated\.js/.test(added)) throw new Error('Staging homework page has no staging config scripts.');
@@ -190,6 +192,7 @@ test('Homework: Absent / Excused for one boy, one tap: not late, not missing, sh
     await r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: branchPage.slice(0, i) + added + branchPage.slice(i) });
   });
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, owner!, HW_SITE);
     // Teacher Home moves on by itself after the sign-in; let it settle first, so it cannot pull this page back to Home.
     await t.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);

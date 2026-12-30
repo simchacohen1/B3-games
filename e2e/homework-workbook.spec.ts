@@ -20,6 +20,7 @@ const PDF = Buffer.from('%PDF-1.4\n%fictional workbook scan\n');
 test.skip(({ browserName }) => browserName !== 'chromium', 'One browser is enough for these pages');
 
 async function serve(page: Page, store: any) {
+  await page.addInitScript(() => { try { if (!localStorage.getItem('hwReportView')) localStorage.setItem('hwReportView', 'assignments'); } catch (e) {} }); // a teacher who picked By assignment
   await page.addInitScript(boy => {
     for (const [k, v] of [['b3Games_studentId', boy.studentId], ['b3Games_studentName', boy.studentName], ['b3Games_classPin', boy.pin], ['b3Games_studentClass', boy.classId]]) sessionStorage.setItem(k, v);
     const user = { uid: 'synthTeacherA', email: 'teacher@fictional.test', getIdToken: async () => 'fixture' };

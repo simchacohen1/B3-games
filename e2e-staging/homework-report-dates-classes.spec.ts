@@ -1,7 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
+import { loadCredentials, watchPage, signInAdult, FORBIDDEN_HOSTS, keepByAssignmentView } from './staging-common';
+import { branchTest } from './branch-build';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const RC = require('../class-reports/core.js');
 
@@ -18,6 +19,7 @@ const RC = require('../class-reports/core.js');
 // for the two temporary classes. No grades, statuses, permissions or real records are touched.
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-report-dates-classes.spec.ts" -f students=2
 const SITE = String(process.env.FTT_HWDATES2_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWDATES2_PREVIEW must be a fun-torah-tools-staging address.');
 const HW_SITE = 'https://fun-torah-tools-staging.web.app';
 const C1 = String(process.env.FTT_HWDATES2_CLASS || ''), C2 = String(process.env.FTT_HWDATES2_CLASS2 || ''), TOKEN = String(process.env.ACCESS_TOKEN || '');
@@ -38,6 +40,7 @@ const LIVE_SERVERS = FORBIDDEN_HOSTS.filter(h => /firebaseio|cloudfunctions|fire
 const namesLiveServer = (text: string) => { const t = text.toLowerCase(); return LIVE_SERVERS.some(h => t.includes(h)); };
 // Every file on the main staging address (also inside the Class Reports frame) comes from this run's preview.
 async function serveBranch(page: Page) {
+  if (SITE === HW_SITE) return;   // no free preview place: branchTest already gives this browser the branch's own pages
   await page.route(u => u.origin === HW_SITE, async r => {
     if (r.request().method() !== 'GET') return r.continue();
     const u = new URL(r.request().url());
@@ -85,6 +88,7 @@ test('Assignments report: class switch mid-drilldown (shared and other boy) and 
   const detailRows = t.locator('#oneStudent table.report-table tbody tr');
   const switchClass = async (cls: string) => { await t.locator('#cls').selectOption(cls); await expect(t.locator('#cls')).toHaveValue(cls); };
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, teacherAccount!, HW_SITE);
     await t.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);
     await openTeacher(C1);

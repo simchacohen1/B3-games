@@ -1,8 +1,9 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { loadCredentials, watchPage, signInStudent, signInAdult, keepByAssignmentView } from './staging-common';
 import { openItem, stagingDb } from './fresh-boys';
+import { branchTest } from './branch-build';
 
 // B3 ET, 15 Dec 2026: boys saw no teacher in Messages, because both teachers had only the owner's assignment (the owner
 // is an admin, the other teacher had never signed in) and no teacher record. On the REAL staging homework server:
@@ -11,6 +12,7 @@ import { openItem, stagingDb } from './fresh-boys';
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-messages-class-teachers.spec.ts"
 //     -f students=5 -f preview_url=https://fun-torah-tools-staging--homework-406-preview-<hash>.web.app
 const SITE = String(process.env.FTT_DMTEACH_PREVIEW || '').replace(/\/$/, '');
+const test = branchTest(SITE);   // no free preview place: this branch's own build, and a check that every page file came from it
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_DMTEACH_PREVIEW must be a fun-torah-tools-staging address.');
 const BOYS_FILE = process.env.FTT_DMTEACH_BOYS || '';
 const SHOTS = process.env.FTT_DMTEACH_SHOTS || path.join('staging-results', 'dmteach-shots');
@@ -35,6 +37,7 @@ test('a boy sees every teacher of his class in Messages and can write to them', 
   const tw = await watchPage(t), sw = await watchPage(s);
   let seeded = false;
   try {
+    await keepByAssignmentView(t);
     await signInAdult(t, owner!, SITE);
     seeded = true;
     await seed({

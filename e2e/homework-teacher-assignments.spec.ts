@@ -51,6 +51,7 @@ function world() {
 }
 
 async function openPage(page: Page, serve: (action: string) => Rec, calls: Rec[]) {
+  await page.addInitScript(() => { try { if (!localStorage.getItem('hwReportView')) localStorage.setItem('hwReportView', 'assignments'); } catch (e) {} }); // a teacher who picked By assignment
   await page.addInitScript(() => {
     const user = { uid: 'fictional-teacher', email: 'teacher@fictional.test', getIdToken: async () => 'fixture', getIdTokenResult: async () => ({ claims: {} }) };
     const authI = { currentUser: user, onAuthStateChanged(cb: (u: unknown) => void) { setTimeout(() => cb(user), 0); return () => undefined; }, signOut: async () => undefined };
