@@ -74,6 +74,17 @@ test('School reports: the tool stays through class, boy and Back; the header pic
   await notMine(page);
 });
 
+test('School reports: Refresh keeps the chosen class, and All my classes brings the whole school back', async ({ context }) => {
+  const page = await open(context, '/teacher-home.html?pv=reports');
+  await expect(page.locator('#pdGrid')).toBeVisible({ timeout: 9000 });
+  await page.locator('#pfPickBtn').click(); await page.locator('#pfPickMenu [data-pick-class=k5]').click(); await expect(page).toHaveURL(/pc=k5/);
+  const his = async () => { await expect(page.locator('#pfPickBtn')).toContainText('B5 ET', { timeout: 9000 }); await expect(page.locator('#pdView')).toContainText('B5 ET', { timeout: 9000 }); await expect(page.locator('#pdGrid')).toHaveCount(0); };
+  await his(); await page.reload(); await his(); await expect(page.locator('#principalDashboard')).not.toContainText('Loading');
+  await page.locator('#pfPickBtn').click(); await page.locator('#pfPickMenu [data-pick-class=all]').click();
+  await expect(page.locator('#pdGrid')).toBeVisible(); await expect(page).not.toHaveURL(/pc=/); await page.reload(); await expect(page.locator('#pdGrid')).toBeVisible({ timeout: 9000 });
+  await notMine(page);
+});
+
 test('Class Reports: the class button switches in place and keeps the tool and the dates', async ({ context }) => {
   const page = await open(context, '/class-reports/index.html?class=k0&tool=shorashim&boy=all');
   const btn = page.locator('#fttTeacherClassBtn'); await expect(btn).toBeVisible({ timeout: 9000 }); await expect(page.locator('#fClass')).toBeHidden();

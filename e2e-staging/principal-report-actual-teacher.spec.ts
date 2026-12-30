@@ -38,6 +38,8 @@ const canFail = (p: Page) => p.addInitScript(() => {
   let v: any;
   Object.defineProperty(window, 'B3PrincipalDashboard', { configurable: true, get: () => v, set: x => { v = { ...x, mount: (o: any) => x.mount({ ...o, db: { ref: (at: string) => at === sessionStorage.getItem('specFail') ? { once: () => Promise.reject(new Error('refused by the spec')) } : o.db.ref(at) } }) }; } });
 });
+// Refresh keeps the class he is on (issue 347), so the whole school is opened by its own address.
+const wholeSchool = (p: Page) => p.goto(`${SITE}/teacher-home.html?pv=reports`, { waitUntil: 'domcontentloaded' });
 const failRead = (p: Page, at: string) => p.evaluate(x => { if (x) sessionStorage.setItem('specFail', x); else sessionStorage.removeItem('specFail'); }, at);
 const activityRow = (p: Page, name: string) => p.locator('[data-card="activity"] .pd-row', { hasText: name });
 
@@ -106,7 +108,7 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     await expect(pp, 'Back keeps the class').toHaveURL(new RegExp('pc=' + CLASS));
 
     // ---- The same class, but its usage log cannot be read: not known, and the others keep their numbers.
-    await failRead(pp, emptyLog); await pp.reload({ waitUntil: 'domcontentloaded' }); await dash(pp);
+    await failRead(pp, emptyLog); await wholeSchool(pp); await dash(pp);
     const partial = async (p: Page) => {
       await expect(p.locator('#pdSentence')).toContainText('This week: at least 1 of 3 teachers used sols.tools, 1 not known (last week not known).');
       await expect(p.locator('#principalDashboard .pd-status')).toContainText(`Could not be read: Class Pointer, Class Activities and games (${emptyName})`);
@@ -138,7 +140,7 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     // ---- One sign-in saved for two teachers: neither is credited, the class keeps its count, and the page says so.
     const signInTwo = `${WS}/teacherInvites/${pid}/staffSignIns/${TWO}`;
     await patch({ [signInTwo]: U1 });
-    await pp.reload({ waitUntil: 'domcontentloaded' }); await dash(pp);
+    await wholeSchool(pp); await dash(pp);
     await expect(pp.locator('#principalDashboard .pd-status')).toContainText('One sign-in is linked to Spec Rabbi One and Spec Rabbi Two');
     for (const n of ['One', 'Two']) await expect(activityRow(pp, 'Spec Rabbi ' + n).locator('.pd-val')).toHaveText('0');
     await shot(pp, '10-one-sign-in-two-teachers.png');
