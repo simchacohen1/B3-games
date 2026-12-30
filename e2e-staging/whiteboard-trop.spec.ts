@@ -207,7 +207,7 @@ test('Show trop: off is the plain board, every color, zoom and full screen, two 
     await put(B, right(await madeWith(t, facesOf((await state(B)).act)) as Made)); await check(B).click(); await expect(note(B)).toHaveText(new RegExp(`All ${all} right`), { timeout: 15000 });
     await shot(A, 'boy-A-' + what + '-all-right'); await shot(B, 'boy-B-' + what + '-all-right');
   };
-  await open(1); await W.activity('meaning'); await setTrop(false); expect((await W.preview()).words).toEqual(off.words);
+  await open(1); await W.activity('meaning'); await setTrop(false); expect([...(await W.preview()).words].sort(), 'the plain words again (mixed anew after other pesukim)').toEqual([...off.words].sort());
   await W.to('students'); await W.next.click(); await expect(dialog).toBeHidden({ timeout: 60000 }); await arrived(false);
   const plainBoard = await state(A); expect(JSON.stringify(plainBoard)).not.toMatch(MARK); expect(JSON.stringify(plainBoard)).not.toContain('trop'); expect(aFonts, 'a plain board fetches no trop font').toEqual([]);
   await solve('plain');
