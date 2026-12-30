@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pages, wire, BASE } from './helpers/synthetic-site';
+import { look, withoutLine, lineProblems } from './helpers/steady-line';
 
 // The permanent "may view your SOLS Tools screen" line (activity-share.js) keeps 26px at the bottom of every boys' page and makes <body>
 // the part that scrolls. A page that sizes itself from the window (100vh, innerHeight, scrollY, body.offsetHeight) does not know that:
@@ -10,13 +11,12 @@ import { pages, wire, BASE } from './helpers/synthetic-site';
 //   - no box loses more than the strip;  - the page does not get longer by more than the strip;  - the line covers no control.
 // Local stand-in site: no Firebase, no real classes.
 test.skip(({ browserName }) => browserName !== 'chromium', 'One browser is enough for this page sweep');
-const ROOT = path.resolve(__dirname, '..'), STRIP = 26, SLACK = 3;
+const ROOT = path.resolve(__dirname, '..');
 const SIZES = [{ width: 1366, height: 768 }, { width: 1366, height: 600 }];
 const SHARE = 'class-pointer-prototype/activity-share.js';
 // The class room page needs a live lesson (the boy's whiteboard is tested on staging: student-screens-steady-notice.spec.ts); the presentation view has no line.
 const NOT_HERE = ['class-pointer-prototype/classroom.html', 'class-pointer-prototype/student-view.html'];
 const boysPages = pages().filter(p => !NOT_HERE.includes(p) && !/teacher|admin/.test(p) && fs.readFileSync(path.join(ROOT, p), 'utf8').includes('activity-share.js'));
-const CALLS = ['if(topPage)screenNotice.sync();', "if(topPage&&typeof setInterval==='function'){const timer=setInterval(screenNotice.sync,1000);timer?.unref?.()}"];
 
 // Screens that open only after a click, opened here directly.
 const OPEN: Record<string, Record<string, () => void>> = {
@@ -29,26 +29,6 @@ const OPEN: Record<string, Record<string, () => void>> = {
   'rashi-letters/student.html': { 'small game': () => { document.getElementById('miniGame')!.classList.remove('hidden'); } },
 };
 
-type Look = { line: boolean; cover: string; extra: number; boxes: Record<string, number>; under: string[] };
-const look = (page: Page) => page.evaluate((): Look => {
-  const note = document.getElementById('cpMirrorNote'), b = document.body, bodyScrolls = getComputedStyle(document.documentElement).overflowY !== 'visible' && getComputedStyle(b).overflowY !== 'visible', s = bodyScrolls ? b : document.scrollingElement!;
-  const boxes: Record<string, number> = {}, under: string[] = [], n = note?.getBoundingClientRect();
-  const where = (e: Element) => { const p: string[] = []; for (let x: Element | null = e; x && x !== b; x = x.parentElement) p.unshift(x.id ? '#' + x.id : x.tagName.toLowerCase() + ':' + Array.from(x.parentElement?.children || []).indexOf(x)); return p.join('>'); };
-  for (const e of Array.from(b.querySelectorAll('*')) as HTMLElement[]) {
-    const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || e.closest('.rr-block')) continue;
-    const c = getComputedStyle(e); if (c.visibility === 'hidden') continue;
-    if (r.height >= 60 && (/(auto|scroll|hidden)/.test(c.overflowY) || e.style.height || e.style.maxHeight)) boxes[where(e)] = Math.round(r.height);
-    // The part of a control that is really drawn: cut by every box that clips it.
-    if (n && e.matches('button,a[href],input:not([type=hidden]),select,textarea,summary,[role=button]')) {
-      let l = r.left, t = r.top, rr = r.right, bb = r.bottom;
-      if (c.position !== 'fixed') for (let p = e.parentElement; p; p = p.parentElement) { const pc = getComputedStyle(p); if (pc.overflowY !== 'visible') { const q = p.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); rr = Math.min(rr, q.right); bb = Math.min(bb, q.bottom); } if (pc.position === 'fixed') break; }
-      if (Math.min(rr, n.right) - Math.max(l, n.left) > 1 && Math.min(bb, n.bottom) - Math.max(t, n.top) > 1) under.push(where(e) + ' "' + (e.textContent || '').trim().slice(0, 30) + '"');
-    }
-  }
-  const cover = (b.innerText.match(/Please sign in again|Checking your class access|could not be verified/) || [''])[0];
-  return { line: !!note, cover, extra: Math.max(0, s.scrollHeight - s.clientHeight), boxes, under };
-});
-
 async function open(browser: Browser, rel: string, size: { width: number; height: number }, line: boolean, act?: () => void) {
   const context = await browser.newContext({ viewport: size }); await wire(context, 'student');
   // The boy is a member of his class, so the site gate opens and the real page is measured, not the "Please sign in again" card.
@@ -56,8 +36,7 @@ async function open(browser: Browser, rel: string, size: { width: number; height
   await context.route(/\/memberships\.json/, r => r.fulfill(json({ et: { active: true, workspaceId: 'b3-2026', classId: 'et' } })));
   await context.route(/\/members\/test_student\.json/, r => r.fulfill(json({ active: true, name: 'Test Student' })));
   if (!line) await context.route(u => u.origin === BASE && u.pathname.endsWith('/' + SHARE), route => {
-    let js = fs.readFileSync(path.join(ROOT, SHARE), 'utf8'); for (const c of CALLS) { expect(js.includes(c), 'the line is started by: ' + c).toBe(true); js = js.replace(c, ''); }
-    return route.fulfill({ contentType: 'text/javascript', body: js });
+    return route.fulfill({ contentType: 'text/javascript', body: withoutLine(fs.readFileSync(path.join(ROOT, SHARE), 'utf8')) });
   });
   const page = await context.newPage(); await page.goto(BASE + '/' + rel, { waitUntil: 'load', timeout: 20_000 }).catch(() => undefined); await page.waitForTimeout(900);
   if (act) { await page.evaluate(act); await page.waitForTimeout(500); }
@@ -75,10 +54,8 @@ test.describe('the line takes only its own height on every boys\' page', () => {
       if (off.line) problems.push(at + 'the comparison page has the line too');
       if (!on.line) { test.info().annotations.push({ type: 'no line here', description: at + rel }); continue; }
       if (on.cover) { test.info().annotations.push({ type: 'covered page', description: `${at}${rel} ${on.cover}` }); if (act) problems.push(at + 'the page is covered: ' + on.cover); }
-      for (const [k, h] of Object.entries(off.boxes)) if (k in on.boxes && h - on.boxes[k] > STRIP + SLACK) problems.push(`${at}${k} is ${on.boxes[k]}px tall with the line, ${h}px without`);
-      if (on.extra - off.extra > STRIP + SLACK) problems.push(`${at}the page is ${on.extra - off.extra}px longer than its room with the line`);
+      problems.push(...lineProblems(off, on).map(x => at + x));
       if (!off.extra && on.extra) test.info().annotations.push({ type: 'scrolls a little', description: `${at}${rel} ${on.extra}px` });
-      for (const u of on.under) problems.push(at + 'the line covers ' + u);
     }
     expect(problems, problems.join('\n')).toEqual([]);
   });
