@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import http from 'node:http';
+import { execSync } from 'node:child_process';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { ref, get, update } from 'firebase/database';
 import { PROJECT, WORKSPACE, CLASS_ID, DB_PORT, fictionalOwnerRules, serveSyntheticSite, closeSyntheticSite, configureBrowser } from './helpers/synthetic-firebase';
@@ -46,7 +47,7 @@ test.beforeEach(seed);
 test.afterAll(async () => { await env?.cleanup(); await closeSyntheticSite(server); });
 
 async function browserFor(browser: Browser, owner = false) {
-  const context = await browser.newContext({ viewport: { width: 1000, height: 768 } }), sent: any[] = [], said: string[] = [];
+  const context = await browser.newContext({ viewport: { width: 1000, height: 768 } }), sent: any[] = [], said: string[] = [], calls: string[] = [];
   const open = async () => {
     const page = await context.newPage();
     await (owner ? configureBrowser(page, [], [], 'owner') : configureBrowser(page, [], []));
@@ -56,6 +57,7 @@ async function browserFor(browser: Browser, owner = false) {
       const req = route.request(), headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, where = new URL(req.url()).pathname;
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
       const json = (body: unknown) => route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(body) });
+      calls.push(where);
       if (where === '/health') return json({ ok: true });
       if (where === '/nigri-login') return json({ saved: true, hint: '123' });
       if (where === '/sync-marks') { const b = JSON.parse(req.postData() || '{}'); sent.push(b); return json({ status: 'success', test_id: '9001', results: (b.students || []).map((s: any) => s.name + ' ok') }); }
@@ -64,7 +66,7 @@ async function browserFor(browser: Browser, owner = false) {
     page.on('dialog', d => { said.push(d.message()); d.accept().catch(() => undefined); });
     return page;
   };
-  return { context, open, sent, said };
+  return { context, open, sent, said, calls };
 }
 const openQuiz = (page: Page, cls: string) => page.goto(`${origin}/weekly-quiz/teacher.html?class=${cls}`, { waitUntil: 'domcontentloaded' });
 async function googleSignIn(page: Page, cls: string) {
@@ -240,4 +242,61 @@ test('Teacher Home: a B3 ET teacher whose school check says yes gets no weekly m
     await own.screenshot({ path: info.outputPath('teacher-home-owner.png') });
     expect([...t.sent, ...o.sent]).toEqual([]);
   } finally { for (const x of [t, o]) { await x.context.unrouteAll({ behavior: 'ignoreErrors' }); await x.context.close(); } }
+});
+
+// The same teacher and the same addresses, before and after: reading the school setting must open the Quiz Center button and nothing else.
+const SEPARATE = ['sync-to-nigri/index.html', 'sync-to-nigri/weekly-marks.html', 'sync-to-nigri/chossid-lamdan.html', 'sync-to-nigri/classtime.html', 'chossid-lamdan.html', 'weekly-quiz/chossid-lamdan.html', 'weekly-quiz/B3SchoolMarksBridge.html'];
+const BEFORE = '71636579e';   // main on 29 Dec 2026, before this change
+const loadRules = async (text: string) => { const e = await initializeTestEnvironment({ projectId: PROJECT, database: { host: '127.0.0.1', port: DB_PORT, rules: text } }); await e.cleanup(); };
+function rulesBefore() { const all = JSON.parse(fictionalOwnerRules()); const schools = all.rules.b3Games.workspaces.$workspaceId.schools; expect(Object.keys(schools.$schoolId)).toEqual(['syncsToNigri']); delete schools.$schoolId; return JSON.stringify(all); }
+async function gateOn(page: Page, path: string) {
+  await page.goto(`${origin}/${path}`, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => page.evaluate(() => { const g = (window as any).B3NigriGate?.result; return g && g.reason !== 'signed-out' ? g.reason : ''; }), { timeout: 30000, message: path }).not.toBe('');
+  return page.evaluate(() => ({ reason: (window as any).B3NigriGate.result.reason as string, locked: document.documentElement.classList.contains('ftt-nigri-locked') }));
+}
+test('separate Sync to Nigri pages by direct address: closed to the teacher before and after, open to the owner', async ({ browser }, info) => {
+  test.setTimeout(240_000);
+  const t = await browserFor(browser), o = await browserFor(browser, true);
+  try {
+    // Before: main's own check and gate, with the rules as they are live. (The workflow fetches that commit.)
+    const old = (f: string) => execSync(`git show ${BEFORE}:${f}`, { encoding: 'utf8', maxBuffer: 1e8 });
+    await loadRules(rulesBefore());
+    const quiz = await t.open();
+    await googleSignIn(quiz, 'et');
+    const before = await t.open(), was: Record<string, string> = {};
+    for (const f of ['school-scope.js', 'sync-to-nigri/nigri-school-gate.js']) { const body = old(f); await before.route(new RegExp('/' + f.replace(/[.]/g, '\\.') + '(\\?|$)'), r => r.fulfill({ contentType: 'text/javascript', body })); }
+    for (const p of SEPARATE) { const g = await gateOn(before, p); was[p] = g.reason; expect(g.locked, 'before: ' + p).toBe(true); }
+    console.log('BEFORE', JSON.stringify(was));
+    await before.close();
+
+    // After: this branch's rules and pages.
+    await loadRules(fictionalOwnerRules());
+    t.calls.length = 0;
+    const page = await t.open(), now: Record<string, string> = {};
+    for (const p of SEPARATE) {
+      const g = await gateOn(page, p); now[p] = g.reason;
+      // "owner-only" is given only to someone the school check let through, so without the owner-only mark this page would have opened.
+      expect(g, 'after: ' + p).toEqual({ reason: 'owner-only', locked: true });
+      await expect(page.locator('#fttNigriGate')).toContainText('from the Quiz Center');
+      if (p === SEPARATE[0]) await page.screenshot({ path: info.outputPath('separate-page-teacher.png') });
+    }
+    console.log('AFTER', JSON.stringify(now));
+    expect(t.calls.filter(c => c !== '/health'), 'nothing asked of Nigri from those pages').toEqual([]);
+    await openQuiz(page, 'et');
+    await expect(page.locator('#mainContent')).toBeVisible({ timeout: 45000 });
+    await showLive(page);
+    await expect.poll(() => hidden(page), { timeout: 15000, message: 'the Quiz Center buttons are there' }).toEqual([]);
+
+    const own = await o.open();
+    await own.goto(`${origin}/owner-admin.html?embedded=1`, { waitUntil: 'domcontentloaded' });
+    await own.getByRole('button', { name: 'Sign in with Google' }).click();
+    await expect(own.locator('#ownerArea')).toBeVisible({ timeout: 30000 });
+    const mail: string = await own.evaluate(() => (window as any).firebase.auth().currentUser.email.toLowerCase());
+    await own.route(/\/school-scope\.js/, async r => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/OWNER_EMAIL = '[^']+'/, `OWNER_EMAIL = '${mail}'`) }); });
+    for (const p of SEPARATE) expect(await gateOn(own, p), 'owner: ' + p).toEqual({ reason: 'owner', locked: false });
+    expect([...t.sent, ...o.sent]).toEqual([]);
+  } finally {
+    await loadRules(fictionalOwnerRules());
+    for (const x of [t, o]) { await x.context.unrouteAll({ behavior: 'ignoreErrors' }); await x.context.close(); }
+  }
 });

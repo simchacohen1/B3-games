@@ -29,6 +29,8 @@ jobs:
       JAVA_TOOL_OPTIONS: '-XX:ActiveProcessorCount=2 -Xmx2g'
     steps:
       - uses: actions/checkout@v4
+      - name: The code from before this change, for the before/after check
+        run: git fetch -q --depth=1 origin 71636579ed814f87576a49e42e69852069b1446a
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
