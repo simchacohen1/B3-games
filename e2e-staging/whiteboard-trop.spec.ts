@@ -50,14 +50,17 @@ async function put(p: Page, pairs: [string, string][]) {
 const right = (m: Made) => { const used = new Set<string>(); return m.activity.boxes.map((b: any) => { const id = m.answers[b.id].find(x => !used.has(x))!; used.add(id); return [id, b.id]; }) as [string, string][]; };
 const twoWrong = (m: Made) => { const list = right(m), other = list.findIndex(([id]) => !m.answers[list[0][1]].includes(id)); expect(other).toBeGreaterThan(0); [list[0][0], list[other][0]] = [list[other][0], list[0][0]]; return list; };
 
-// How many dots of this color are on a part of the page, read from a real picture of the screen (in an empty page of its own).
+// How many dots of this color, in any strength (small marks have only soft edges), are on a part of the page. It is read from a real
+// picture of the screen, in an empty page of its own. Blue is also the color of the tiles' outlines, so boards are checked in purple.
 async function dots(reader: Page, target: { screenshot: () => Promise<Buffer> }, color: string) {
   const data = (await target.screenshot()).toString('base64');
   return reader.evaluate(async ({ data, color }) => {
     const img = new Image(); img.src = 'data:image/png;base64,' + data; await img.decode();
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d')!; x.drawImage(img, 0, 0);
-    const d = x.getImageData(0, 0, c.width, c.height).data, want = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)); let n = 0;
-    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - want[0]) + Math.abs(d[i + 1] - want[1]) + Math.abs(d[i + 2] - want[2]) < 30) n++;
+    const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0;
+    const look = (r: number, g: number, b: number) => { const top = Math.max(r, g, b), chroma = top - Math.min(r, g, b); return { chroma, hue: !chroma ? 0 : 60 * (top === r ? ((g - b) / chroma + 6) % 6 : top === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4) }; };
+    const want = look(...[1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)) as [number, number, number]);
+    for (let i = 0; i < d.length; i += 4) { const got = look(d[i], d[i + 1], d[i + 2]), off = Math.abs(got.hue - want.hue); if (got.chroma > want.chroma / 2 && Math.min(off, 360 - off) < 20) n++; }
     return n;
   }, { data, color });
 }
@@ -209,18 +212,18 @@ test('Show trop: off is the plain board, every color, zoom and full screen, two 
   const plainBoard = await state(A); expect(JSON.stringify(plainBoard)).not.toMatch(MARK); expect(JSON.stringify(plainBoard)).not.toContain('trop'); expect(aFonts, 'a plain board fetches no trop font').toEqual([]);
   await solve('plain');
 
-  // ---- Trop in blue, three pesukim, sent: each boy his own copy ----
-  await open(1, 2, 3); await W.activity('meaning'); await setTrop(true, 'Blue'); expect(await W.clean()).toEqual([]); await shot(t, 'teacher-preview-three-pesukim-blue');
+  // ---- Trop in purple, three pesukim, sent: each boy his own copy ----
+  await open(1, 2, 3); await W.activity('meaning'); await setTrop(true, 'Purple'); expect(await W.clean()).toEqual([]); await shot(t, 'teacher-preview-three-pesukim-purple');
   await W.to('students'); await W.next.click(); await expect(dialog).toBeHidden({ timeout: 60000 }); await arrived(true);
   const canvas = (p: Page) => p.locator('#myBoard .boards-focus canvas').first(), sung = await state(A);
-  expect(sung.act.style).toMatchObject({ trop: true, tropColor: COLORS.Blue }); expect(sung.act.tiles.some((x: any) => MARK.test(x.trop || ''))).toBe(true);
+  expect(sung.act.style).toMatchObject({ trop: true, tropColor: COLORS.Purple }); expect(sung.act.tiles.some((x: any) => MARK.test(x.trop || ''))).toBe(true);
   for (const x of sung.act.tiles) { expect(x.text, 'what is matched stays plain').not.toMatch(MARK); if (x.trop) expect(bare(x.trop)).toBe(bare(x.text)); }
-  for (const p of [A, B]) await expect.poll(() => dots(reader, canvas(p), COLORS.Blue), { timeout: 20000 }).toBeGreaterThan(20);
-  await shot(A, 'boy-A-blue-trop'); await shot(B, 'boy-B-blue-trop-small-laptop');
-  await solve('blue-trop');
+  for (const p of [A, B]) await expect.poll(() => dots(reader, canvas(p), COLORS.Purple), { timeout: 20000 }).toBeGreaterThan(20);
+  await shot(A, 'boy-A-purple-trop'); await shot(B, 'boy-B-purple-trop-small-laptop');
+  await solve('purple-trop');
   await t.waitForTimeout(1500); await shot(t, 'teacher-grid-after-both-boys');
   await t.locator('.board-tile').filter({ has: t.locator('.board-name', { hasText: boys[0].name }) }).first().click(); await t.waitForTimeout(1200);
-  expect(await dots(reader, t.locator('#boardsView .boards-focus canvas').first(), COLORS.Blue)).toBeGreaterThan(20); await shot(t, 'teacher-boy-A-large');
+  expect(await dots(reader, t.locator('#boardsView .boards-focus canvas').first(), COLORS.Purple)).toBeGreaterThan(20); await shot(t, 'teacher-boy-A-large');
   await t.getByRole('button', { name: /Back to gallery/ }).click();
 
   // ---- Refresh, then saved in My files and opened again on an empty board ----
@@ -237,6 +240,6 @@ test('Show trop: off is the plain board, every color, zoom and full screen, two 
   await row.getByRole('button', { name: 'Open', exact: true }).click();
   await A.locator('dialog[aria-label="Please confirm"]').getByRole('button', { name: 'Open', exact: true }).click(); await expect(A.locator('dialog.ftt-saved-dialog')).toHaveCount(0, { timeout: 45000 });
   await expect.poll(same, { timeout: 45000, message: 'the same when opened from My files' }).toBe(want);
-  await expect.poll(() => dots(reader, canvas(A), COLORS.Blue), { timeout: 20000 }).toBeGreaterThan(20); await shot(A, 'boy-A-saved-board-opened-again');
+  await expect.poll(() => dots(reader, canvas(A), COLORS.Purple), { timeout: 20000 }).toBeGreaterThan(20); await shot(A, 'boy-A-saved-board-opened-again');
   test.info().annotations.push({ type: 'pesukim', description: source }); console.log('Pesukim came from: ' + source);
 });
