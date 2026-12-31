@@ -836,7 +836,7 @@ td.wdi-x,i.wdi-x{background:#fecaca;color:#b91c1c;font-weight:800}
 @media(max-width:700px){.pp-top h1{font-size:20px}.pp-brand{display:none}}
 body.pp-principal .admin-more{margin:28px 0 48px;padding:10px 14px;border:1px solid #d9c3c3;border-radius:10px;background:#faf5f5;font-size:.95rem}   /* a principal: the same reset / remove buttons, apart from the report */
 body.pp-principal .admin-more .mini-tabs{gap:16px;flex-wrap:wrap}
-.pp-where{display:none}body.pp-principal .pp-where:not(:empty){display:block;white-space:nowrap;padding:3px 12px;border-radius:9px;background:rgba(255,255,255,.18);font-size:17px;font-weight:700}   /* a principal: which grade and class */
+.pp-where{display:none}body.pp-principal .pp-where:not(:empty){display:block;white-space:nowrap;padding:3px 12px;border-radius:9px;background:rgba(255,255,255,.18);font-size:17px;font-weight:700}.pp-where a{color:inherit;text-decoration:none}.pp-where a:hover{text-decoration:underline}.pp-where a:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}   /* a principal: which grade and class; a tap opens that class on Principal Home */
 /* a principal's page of one boy: his name and class stay on top, and only the report under them scrolls (nothing passes behind his name) */
 body.pp-principal #dashboard #mainContent:has(>.pp-boy-scroll){overflow:hidden;display:flex;flex-direction:column}
 body.pp-principal #mainContent>.student-head{flex:none;margin:0;padding:0 0 10px;border-bottom:1px solid #dbe4f0}
@@ -1553,7 +1553,8 @@ const principalView = {
     document.body.classList.toggle('pp-principal', on);
     if(!on) return;
     document.querySelector('.pp-top h1').textContent = 'Posuk Practice — Principal';
-    document.getElementById('ppWhere').textContent = principalView.where();
+    const where = document.getElementById('ppWhere'), w = principalView.where(); where.replaceChildren();
+    if(w){ const a = document.createElement('a'); a.href = principalView.homeHref(); a.textContent = w; a.title = 'All reports of this class'; where.append(a); }
   },
   // His name stays, the report under it scrolls in its own box. The same parts, only moved into the box; a teacher's page is left as it is.
   keepName(){
@@ -1563,7 +1564,8 @@ const principalView = {
     while(head.nextSibling) box.appendChild(head.nextSibling);
     main.appendChild(box);
   },
-  boyLine(){ const w = principalView.where(); return w ? '<small>' + escapeHtml(w) + '</small>' : ''; },   // under a boy's name
+  homeHref(boy){ return '../teacher-home.html?' + new URLSearchParams({ pc: posukClassRow.id, ...(boy ? { ps: boy } : {}) }); },   // his class, or this boy, on Principal Home
+  boyLine(boy){ const w = principalView.where(); return w ? '<small>' + escapeHtml(w) + (boy ? ' · <a href="' + escapeHtml(principalView.homeHref(boy)) + '">All his reports</a>' : '') + '</small>' : ''; },   // under a boy's name
   // This class does not have Posuk Practice: say so, instead of an empty class that looks like nobody did anything.
   notHere(name){
     document.body.classList.add('pp-not-here');
@@ -4289,7 +4291,7 @@ async function selectStudent(id, name, el, forcedPosukKey){
     if(!val){
       mainEl.innerHTML = `
         <div class="student-head">
-          <h2>${name}${principalView.boyLine()}</h2>
+          <h2>${name}${principalView.boyLine(id)}</h2>
           <div style="width:100%;padding:8px 12px;border-radius:10px;background:#fff7dc;border:1px solid var(--gold);font-size:0.84rem;">
             📖 <strong>Practice window:</strong> ${formatPracticeWindow(studentPracticeLimit)}
           </div>
@@ -4343,7 +4345,7 @@ async function selectStudent(id, name, el, forcedPosukKey){
     const pctTxt = v => typeof v === 'number' ? Math.round(v) + '%' : '—';
     mainEl.innerHTML = `
       <div class="student-head">
-        <h2>${name}${principalView.boyLine()}</h2>
+        <h2>${name}${principalView.boyLine(id)}</h2>
         <div class="mini-tabs">
           <button class="mini-tab-btn ${studentActiveTab==='readtranslate'?'active':''}" id="studentReadTranslateBtn">📖🌐 Read &amp; Translate</button>
           <button class="mini-tab-btn ${studentActiveTab==='comprehension'?'active':''}" id="studentComprehensionBtn">🧠 Comprehension (Chumash חידון)</button>
