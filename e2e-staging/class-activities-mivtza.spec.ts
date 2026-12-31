@@ -99,3 +99,26 @@ test('4. the rebbi pauses it: an open copy closes, and going on brings everythin
   await save({ on: false }); await expect(inOne.locator('#msgText')).toHaveText('The mivtza is closed right now.', { timeout: 30000 });
   await inOne.goto(SITE + '/'); await expect(inOne.locator('#lockedCard')).toBeVisible({ timeout: 45000 }); await expect(inOne.locator('#mivtzaPanel')).toBeHidden();
 });
+test('5. the same act in both classes counts once; undo, leaving a class and coming back lose and double nothing', async () => {
+  const words = 'Same act in both', again = (cls: string, decision: string) => decide(cls, words, decision);
+  const entry = { id: 'same-act', date: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date()), category: 'Help', text: words };
+  const program = async () => { const d = (await call(owner, { action: 'mivtzaTotals', id })).data; return [d.total, d.twice]; };
+  await save(); const start = (await nums(inTwo))[0], [all, twice] = await program(); // inTwo is A1, signed in to the first class since test 3
+  expect((await call(inTwo, { action: 'approvalSubmit', id, entry })).status).toBe(200); expect(await again(ONE, 'approve')).toBe(200); expect((await nums(inTwo))[0]).toBe(start + 1);
+  await signOut(inTwo); await signIn(inTwo, a1!, label(TWO));
+  const sent = await call(inTwo, { action: 'approvalSubmit', id, entry }); expect(sent.status).toBe(200); expect(sent.data.entry.status, 'the other rebbi has not looked yet').toBe('pending');
+  expect((await nums(inTwo))[0]).toBe(start + 1); expect(await again(TWO, 'approve')).toBe(200); expect((await nums(inTwo))[0]).toBe(start + 1); expect(await program()).toEqual([all + 1, twice + 1]);
+  await inTwo.goto(`${SITE}/class-activities/mivtza.html`, { waitUntil: 'domcontentloaded' }); await expect(inside(inTwo).locator('li', { hasText: words })).toBeVisible({ timeout: 60000 }); await shot(inTwo, 'same-act-counted-once');
+  // One rebbi takes it back: the other approval holds. Both take it back: gone. Approved again: back, once.
+  expect(await again(ONE, 'undo')).toBe(200); expect((await nums(inTwo))[0]).toBe(start + 1); expect(await program()).toEqual([all + 1, twice]);
+  expect(await again(TWO, 'undo')).toBe(200); expect((await nums(inTwo))[0]).toBe(start); expect(await program()).toEqual([all, twice]);
+  expect(await again(ONE, 'approve')).toBe(200); expect(await again(TWO, 'approve')).toBe(200); expect(await program()).toEqual([all + 1, twice + 1]);
+  // He leaves the first class (his place in this run's own temporary class is switched off, then on again).
+  const studentId = (await acts(TWO)).find((s: any) => s.entries.some((e: any) => e.text === words)).studentId;
+  const member = (on: boolean) => owner.evaluate(([c, s, v]) => (window as any).firebase.database().ref(`b3Games/workspaces/b3-2026/classes/${c}/members/${s}/active`).set(v), [ONE, studentId, on] as [string, string, boolean]);
+  await member(false);
+  try { expect((await nums(inTwo))[0]).toBe(start + 1); expect(await program()).toEqual([all + 1, twice + 1]); } finally { await member(true); }
+  // The first class is taken out of the mivtza: closed there, and what was approved there still counts.
+  await save({ classes: [TWO] }); expect((await call(inOne, { action: 'open', id })).status).toBe(403); expect((await nums(inTwo))[0]).toBe(start + 1); expect(await program()).toEqual([all + 1, twice + 1]);
+  await save(); expect((await call(inOne, { action: 'open', id })).status).toBe(200); expect(await program()).toEqual([all + 1, twice + 1]);
+});

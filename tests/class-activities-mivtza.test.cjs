@@ -197,6 +197,43 @@ test('one boy in two classes: an approval counts once, his history is per class,
   assert.equal((await x.w.get(`classActivityApprovals/b3-2026/b4et/${x.id}/students/both/a1`)).history.length, 1, 'who approved is kept');
 });
 
+// Issue #1683: the same act approved by two rebbis, taken back one at a time, and the boy or the class removed at every step.
+test('one act in two classes: each undo and each removal changes the number only when no approval is left', async () => {
+  const x = await setup(); await x.save(); const total = async () => { const { total, twice } = await x.w.run(owner, { action: 'mivtzaTotals', id: x.id }); return [total, twice]; };
+  for (const who of [x.bothE, x.bothW]) await x.send(who, 'same', 'I helped');
+  await Promise.all([x.decide(x.t4, 'b4et', 'both', 'same', 1), x.decide(x.tW, 'b4wt', 'both', 'same', 1)]);
+  assert.deepEqual([await x.nums(x.bothE), await x.nums(x.bothW), await total()], [[1, 1], [1, 1], [1, 1]], 'approved twice, counted once');
+  await no(x.decide(x.tW, 'b4et', 'both', 'same', 1, 'undo'), 403);
+  await x.decide(x.t4, 'b4et', 'both', 'same', 1, 'undo');
+  assert.deepEqual([await x.nums(x.bothE), await x.nums(x.bothW), await total()], [[1, 0], [1, 1], [1, 0]], 'the other rebbi’s approval still holds');
+  await x.decide(x.t4, 'b4et', 'both', 'same', 1, 'undo'); assert.deepEqual(await total(), [1, 0], 'undo twice is one undo');
+  await x.decide(x.tW, 'b4wt', 'both', 'same', 1, 'undo');
+  assert.deepEqual([await x.nums(x.bothE), await x.nums(x.bothW), await total()], [[0, 0], [0, 0], [0, 0]], 'no approval is left');
+  await x.decide(x.t4, 'b4et', 'both', 'same', 1); await x.decide(x.tW, 'b4wt', 'both', 'same', 1); assert.deepEqual(await total(), [1, 1], 'approved again');
+  // Out of the class where he did it: he cannot use that class any more, and nothing he earned is lost or doubled when he comes back.
+  await x.w.set(CLS + 'b4et/members/both/active', false); assert.equal(await opens(x, x.bothE), false); await assert.rejects(x.send(x.bothE, 'late'));
+  assert.deepEqual([await x.nums(x.bothW), await total()], [[1, 1], [1, 1]]);
+  await x.w.set(CLS + 'b4et/members/both/active', true); assert.deepEqual([await x.nums(x.bothE), await total()], [[1, 1], [1, 1]]);
+  await x.save({ classes: ['b4wt'] }); await no(x.send(x.bothE, 'late'), 403, 'closed'); assert.deepEqual([await x.nums(x.bothW), await total()], [[1, 1], [1, 1]], 'the class was taken out');
+  await x.save(); assert.deepEqual([await x.nums(x.bothE), await total()], [[1, 1], [1, 1]], 'the class is back');
+});
+
+test('emergency lock: nothing the owner or a rebbi presses opens it, and afterwards every act and number is as it was', async () => {
+  for (const oneLock of [false, true]) {
+    const x = await setup(); await x.save(); if (oneLock) await x.w.set('b3Games/workspaces/b3-2026/oneLockSwitch/on', true);
+    await x.send(x.s4, 'a1'); await x.send(x.s4, 'a2', 'I shared'); await x.decide(x.t4, 'b4et', 's4', 'a1', 1);
+    const kept = JSON.stringify(await x.w.get('classActivityApprovals/b3-2026'));
+    await x.w.set('b3Games/siteSettings/siteEnabled', false);
+    for (const press of [() => 0, () => x.save(), () => x.w.run(x.t4, { action: 'mivtzaPause', id: x.id, classId: 'b4et', paused: false }), () => x.w.set(CLS + 'b4et/siteEnabled', true)]) {
+      await press(); assert.equal(await opens(x, x.s4), false); assert.equal(await stays(x, x.s4), false);
+      await assert.rejects(x.send(x.s4, 'late')); assert.equal((await x.w.run(x.s4, { action: 'mivtza' }).catch(() => ({ mivtza: null }))).mivtza, null);
+    }
+    assert.equal(JSON.stringify(await x.w.get('classActivityApprovals/b3-2026')), kept, 'nothing was written');
+    await x.w.set('b3Games/siteSettings/siteEnabled', true);
+    assert.equal(await opens(x, x.s4), true); assert.deepEqual(await x.nums(x.s4), [1, 1]); assert.deepEqual((await x.seen(x.s4)).counts, { pending: 1, approved: 1, sentBack: 0 });
+  }
+});
+
 test('dates: not before the start, nothing new after the end, checking goes on until its own end, the history stays', async () => {
   const x = await setup(), H = 3600000, t0 = x.w.clock.t;
   await x.save({ startAt: t0 + H, submitUntil: t0 + 2 * H, reviewUntil: t0 + 3 * H });
