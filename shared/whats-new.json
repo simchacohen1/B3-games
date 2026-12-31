@@ -12,11 +12,15 @@
             "Posuk Practice: a part a boy finished is kept on his computer until it is saved. If the page loads again or the internet stops, it comes back and saves by itself.",
             "Posuk Practice: your recorded example now has a bar to go back or skip ahead, and a speed: 0.5×, 0.75×, 1×, 1.25× or 1.5×.",
             "Homework: after you press Mark done, the assignment shows one clear Done, with no extra Mark done on its parts. The pages he really sent still show.",
+            "Hebrew tiles: all of Bereishis פרק כ״ד, and פרק ו׳ פסוק י״ט, now have their English and shoresh or base word, so no word is left out for being missing.",
             "Hebrew tiles: the words of Bereishis פרק כ״ג and כ״ד א׳–ג׳ now have their English, names too, and Find the Shoresh has nouns too. Change or remove any word in Check words.",
             "Hebrew tiles: a pasuk now shows its nekudos and its trop. Two checkboxes beside Live preview turn either one off, and under Style the trop can have its own color.",
             "Principals: your home page now opens on Find a class and Find a student, and his reports are one click away. Changing the class keeps your tool and dates.",
             "Principals: in Posuk Practice you can go from class to class with the class button. The tab, the dates and the pesukim you chose stay.",
-            "Quiz Center: when typed answers still need marking, a button shows exactly which ones, also when they are in a make-up or a retake."
+            "Quiz Center, B3: before the first send to Nigri you see the Nigri subject and can change it. The last question before sending shows the subject and the date.",
+            "Quiz Center: pressing Results on an older quiz now opens that quiz, and it stays open. Before, a quiz from this week could open instead.",
+            "Quiz Center: when typed answers still need marking, a button shows exactly which ones, also when they are in a make-up or a retake.",
+            "Student Screens: if your other Class Pointer tab fell asleep in the background, this tab now goes on with the lesson by itself after about 3 minutes, and the boys come back."
           ]
         }
       ]
