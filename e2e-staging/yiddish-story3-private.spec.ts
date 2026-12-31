@@ -102,6 +102,12 @@ async function flow(browser: Browser) {
   at = 'nothing open yet';
   await teacher.goto(SITE + '/yiddish/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
   await expect(teacher.locator('#s3et')).toBeVisible({ timeout: 60000 });
+  // As a boy comes: through the Yiddish library, which signs him in to Yiddish and shows Story 3 locked.
+  for (const p of [boy, other]) {
+    await p.goto(SITE + '/yiddish/index.html', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => p.evaluate(() => !!sessionStorage.getItem('yiddishSession')), { timeout: 60000 }).toBe(true);
+    await expect.poll(() => p.evaluate(() => [...document.querySelectorAll('#storyPath .story-chip')].map(c => c.classList.contains('locked')).join()), { timeout: 45000 }).toBe('false,true,true');
+  }
   await reader(boy); await expect.poll(async () => (await facts(boy)).closed, { timeout: 45000 }).toBe(true);
   expect((await facts(boy)).all).toBe(0); expect((await asked(boy)).status).toBe(403);
   await shot(boy, 'boy-closed');
