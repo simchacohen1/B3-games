@@ -1,4 +1,4 @@
-/* Yiddish teacher page: which boy knows which word (issue 1578). One row a boy, one column a word, both stories.
+/* Yiddish teacher page: which boy knows which word (issue 1578). One row a boy, one column a word, every story.
    It only draws what teacher.js already loaded with teacherLoad; it never reads or saves anything itself.
    Learned = 2 credits, Practicing = a saved record with fewer, Not started = open for him but no record yet. A step his teacher has
    not opened, or a word that is not in the lesson, is shown apart and never counted as missing.
@@ -9,10 +9,10 @@
   const ICON = {learned: '✓', practicing: '◐', none: '○', closed: '🔒', off: '–', unknown: '?'};
   const parts = s => Math.max(1, Math.ceil((s.words || []).length / 4));
 
-  // The words of both stories in lesson order, each once: {id, yi, en, story, step (from 1, or null when not in the lesson)}.
-  function plan(words1, words2, config, config2) {
+  // The words of the stories in lesson order, each once: {id, yi, en, story, step (from 1, or null when not in the lesson)}.
+  function plan(words1, words2, config, config2, words3, config3) {
     const out = [];
-    [[1, words1, config], [2, words2, config2]].forEach(([story, words, cfg]) => {
+    [[1, words1, config], [2, words2, config2], [3, words3 || [], config3]].forEach(([story, words, cfg]) => {
       if (!cfg) return;
       const step = {}; let before = 0;
       for (const s of cfg.sections || []) { (s.words || []).forEach((id, i) => { if (!(id in step)) step[id] = before + Math.floor(i / 4) + 1; }); before += parts(s); }
@@ -27,11 +27,9 @@
     if (Number.isInteger(n)) return n;
     return ((cfg && cfg.sections) || []).slice(0, Number(cfg && cfg.unlocked && cfg.unlocked[classId]) || 0).reduce((k, s) => k + parts(s), 0);
   }
-  // A Story 1 word practiced again in Story 2 is one word: the better of his two records counts, as on the boy's own page.
+  // A word practiced again in a later story is one word: the best of his records counts, as on the boy's own page.
   function record(word, boy) {
-    const a = boy.one && boy.one[word.id], b = boy.two && boy.two[word.id];
-    if (!a || !b) return a || b || null;
-    return (Number(b.credits) || 0) > (Number(a.credits) || 0) ? b : a;
+    return [boy.one, boy.two, boy.three].map(r => r && r[word.id]).filter(Boolean).reduce((a, b) => !a || (Number(b.credits) || 0) > (Number(a.credits) || 0) ? b : a, null);
   }
   function status(word, boy) {
     const r = record(word, boy);
@@ -49,9 +47,9 @@
   // Every boy of the class, also one with no records. students[id] missing = his progress did not arrive.
   function boys(data) {
     return Object.entries(data.roster || {}).filter(([, v]) => v && v.classId && (!data.track || data.track === 'all' || data.track === v.classId))
-      .map(([id, v]) => ({id, name: v.name || id, classId: v.classId, lastActive: Math.max(Number(data.students?.[id]?.lastActive) || 0, Number(data.students2?.[id]?.lastActive) || 0),
-        one: data.students && data.students[id] ? data.students[id].words || {} : null, two: data.students2?.[id]?.words || {},
-        open: {1: openSteps(data.config, v.classId), 2: story2Steps(data, v, data.students?.[id]?.words)}}))
+      .map(([id, v]) => ({id, name: v.name || id, classId: v.classId, lastActive: Math.max(Number(data.students?.[id]?.lastActive) || 0, Number(data.students2?.[id]?.lastActive) || 0, Number(data.students3?.[id]?.lastActive) || 0),
+        one: data.students && data.students[id] ? data.students[id].words || {} : null, two: data.students2?.[id]?.words || {}, three: data.students3?.[id]?.words || {},
+        open: {1: openSteps(data.config, v.classId), 2: story2Steps(data, v, data.students?.[id]?.words), 3: openSteps(data.config3, v.classId)}}))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
   // Counts over the boys (or words) it applies to: open for him, or already practiced.
@@ -125,7 +123,7 @@
     const title = el('h3'); box.append(title);
     if (w && b) {
       title.append(b.name + ' · ', yi(w), ' · ' + w.en); const s = status(w, b), line = el('p'); line.append(badge(s), ' ' + where(w)); box.append(line);
-      [[1, b.one && b.one[w.id]], [2, b.two[w.id]]].filter(([, r]) => r).forEach(([n, r]) => box.append(el('p', 'Practiced in Story ' + n + ': right on the first try ' + (Number(r.credits) || 0) + ' of the 2 times needed · ' + (Number(r.rounds) || 0) + ' finished round' + (Number(r.rounds) === 1 ? '' : 's') + (Number(r.lastSeen) > 0 ? ' · last on ' + new Date(Number(r.lastSeen)).toLocaleDateString() : ''))));
+      [[1, b.one && b.one[w.id]], [2, b.two[w.id]], [3, b.three[w.id]]].filter(([, r]) => r).forEach(([n, r]) => box.append(el('p', 'Practiced in Story ' + n + ': right on the first try ' + (Number(r.credits) || 0) + ' of the 2 times needed · ' + (Number(r.rounds) || 0) + ' finished round' + (Number(r.rounds) === 1 ? '' : 's') + (Number(r.lastSeen) > 0 ? ' · last on ' + new Date(Number(r.lastSeen)).toLocaleDateString() : ''))));
       if (!record(w, b)) box.append(el('p', {none: 'The step is open. He has not finished a round with this word yet.', closed: 'This step is not open for him yet.', off: 'This word is not in the lesson now.', unknown: 'His progress could not be loaded.'}[s]));
     } else if (w) {
       title.append(yi(w), ' · ' + w.en); const s = tally(people.map(x => status(w, x)));
@@ -136,7 +134,7 @@
       title.textContent = b.name; const s = tally(words.map(x => status(x, b)));
       box.append(el('p', s.learned + ' learned · ' + s.practicing + ' practicing · ' + s.none + ' not started' + (b.lastActive ? ' · last practiced ' + new Date(b.lastActive).toLocaleDateString() : '')));
       const cols = el('div', '', 'wc-cols');
-      [1, 2].forEach(n => ['learned', 'practicing', 'none', 'closed', 'off', 'unknown'].forEach(k => { const list = words.filter(x => x.story === n && status(x, b) === k); if (!list.length) return; const c = el('div'); c.append(el('b', 'Story ' + n + ' '), badge(k), el('small', ' ' + list.length)); const p = el('p', '', 'wc-words'); list.forEach(x => { const i = el('span', '', 'wc-item', {title: where(x)}); i.append(yi(x), ' ' + x.en); p.append(i); }); c.append(p); cols.append(c); })); box.append(cols);
+      [1, 2, 3].forEach(n => ['learned', 'practicing', 'none', 'closed', 'off', 'unknown'].forEach(k => { const list = words.filter(x => x.story === n && status(x, b) === k); if (!list.length) return; const c = el('div'); c.append(el('b', 'Story ' + n + ' '), badge(k), el('small', ' ' + list.length)); const p = el('p', '', 'wc-words'); list.forEach(x => { const i = el('span', '', 'wc-item', {title: where(x)}); i.append(yi(x), ' ' + x.en); p.append(i); }); c.append(p); cols.append(c); })); box.append(cols);
     }
   }
   function draw() {
@@ -151,7 +149,13 @@
     sel.replaceChildren(el('option', 'All steps', '', {value: 'all'}), ...Array.from({length: n}, (_, i) => el('option', 'Step ' + (i + 1), '', {value: String(i + 1)})));
     if (f.step !== 'all' && Number(f.step) > n) f.step = 'all'; sel.value = f.step;
   }
-  api.update = next => { data = next; words = plan(next.words1, next.words2, next.config, next.config2); people = boys(next); $('wcStory').querySelectorAll('[value="2"],[value="all"]').forEach(o => { o.disabled = !next.config2; }); stepList(); draw(); };
+  // Story 3 is in the list only when the server has it.
+  function stories(three) {
+    const sel = $('wcStory'), all = sel.querySelector('[value="all"]'), o = sel.querySelector('[value="3"]');
+    if (three && !o) all.before(el('option', 'Story 3', '', {value: '3'})); if (!three && o) { o.remove(); if (f.story === '3') f.story = '1'; }
+    all.textContent = three ? 'All stories' : 'Both stories'; sel.value = f.story;
+  }
+  api.update = next => { data = next; words = plan(next.words1, next.words2, next.config, next.config2, next.words3, next.config3); people = boys(next); stories(!!next.config3); $('wcStory').querySelectorAll('[value="2"],[value="all"]').forEach(o => { o.disabled = !next.config2; }); stepList(); draw(); };
   api.clear = () => { data = null; words = []; people = []; view = null; scroll = [0, 0]; draw(); };
   $('wordLegend').append(...['learned', 'practicing', 'none', 'closed'].map(badge));
   const change = () => { scroll = [0, 0]; stepList(); draw(); };

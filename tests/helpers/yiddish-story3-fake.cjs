@@ -2,7 +2,7 @@
 const {build, wordId} = require('../../scripts/yiddish-story3-build.cjs');
 const words1 = require('../../backend/functions/yiddish-service/words.json'), words2 = require('../../backend/functions/yiddish-service/story2.json').words;
 const A = 'אבגדהזחטיכלמנסעפצקרשת';
-const made = i => 'בל' + A[i % 22] + 'ק' + A[Math.floor(i / 22) + 3] + 'ט';   // not a real word
+const made = i => 'בל' + A[i % 21] + 'ק' + A[Math.floor(i / 21) + 3] + 'ט';   // not a real word
 // The package files in the shape of the real ones. 8 steps of 2 paragraphs; each paragraph is one phrase of 8 seconds.
 function pack() {
   const words = Array.from({length: 32}, (_, i) => ({id: wordId(made(i)), yi: made(i), yiNikud: made(i), en: 'made-up ' + (i + 1), step: Math.floor(i / 4)}));

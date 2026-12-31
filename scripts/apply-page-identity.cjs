@@ -115,6 +115,7 @@ const PAGES = {
   'yiddish/index.html': ['Yiddish', 'yiddish'],
   'yiddish/story.html': ['Yiddish Story', 'yiddish'],
   'yiddish/story2/index.html': ['Yiddish Story 2', 'yiddish'],
+  'yiddish/story3/index.html': ['Yiddish Story 3', 'yiddish'],
   'yiddish/sync.html': ['Story Timing', 'yiddish'],
   'yiddish/teacher.html': ['Yiddish Teacher', 'yiddish' + T],
 };

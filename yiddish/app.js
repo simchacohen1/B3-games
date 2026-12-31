@@ -1,20 +1,21 @@
 'use strict';
 const APP_BUILD='2026-10-12-word-blaster';
 window.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.className='app-build';b.textContent='build: '+APP_BUILD;b.style.cssText='text-align:right;font:11px monospace;color:#94a3a0;padding:2px 8px 40px';document.body.appendChild(b)});
-// Two stories, one at a time: Story 1 (the Wine Merchant), and Story 2 (Living Dream) when the teacher opens its steps (Story 1 need not be finished).
+// One story at a time: Story 1 (the Wine Merchant), and Story 2 (Living Dream) and Story 3 when the teacher opens their steps (no earlier story need be finished).
+// Story 3 is private: its words and questions come from the server with its status, open steps only, never from a file here (issue 1591).
 // C, config and progress always belong to the story the boy is on now (`story`).
 const C1=window.YIDDISH_CONTENT,S2RAW=window.YIDDISH_STORY_2||{},C2=Object.assign({words:[],steps:[],known:[],sections:[]},window.YIDDISH_STORY_2_CONTENT||{},{paras:S2RAW.paras||[]}),$=id=>document.getElementById(id),API=YiddishAPI;
-const STORY_NAMES={1:'The Wine Merchant',2:S2RAW.title||'Living Dream'};
-let C=C1,story=1,story2Open=false,story1Finished=false,stories={1:null,2:null},progress1={},progress2={};
-// Practice calls for Story 2 carry story: 2; Story 1 calls are unchanged.
-const call=(action,data={})=>API.call(action,story===2?{...data,story:2}:data);
+const STORY_NAMES={1:'The Wine Merchant',2:S2RAW.title||'Living Dream',3:''},C3={words:[],steps:[],known:[],questions:[],paras:[]};
+let C=C1,story=1,story2Open=false,story3Open=false,story3There=false,story1Finished=false,stories={1:null,2:null,3:null},progress1={},progress2={},progress3={};
+// Practice calls for Stories 2 and 3 carry their number; Story 1 calls are unchanged.
+const call=(action,data={})=>API.call(action,story===1?data:{...data,story});
 window.addEventListener('ftt:before-follow-navigation',e=>{if(busy||pending)e.preventDefault();});
 let group=0,part=0,round=null,showAll=false,progress={},config=null,student=null,busy=false,pending=null,advanceTimer=null,blast=null,storyQuiz=null,sentenceGame=null,soundGame=null;
 const WORDS=new Map([...C1.words,...C2.words].map(w=>[w.id,w])),word=id=>WORDS.get(id),node=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
 const status=p=>!p?'New':p.credits>=2?'Learned':'Practicing';
-// A Story 1 word practiced again in Story 2 counts in both: show the better of the two records.
-function best(id){const a=progress1[id],b=progress2[id];if(!a)return b;if(!b)return a;return (b.credits||0)>(a.credits||0)?b:a}
-function setProgress(p){progress=p||{};if(story===2)progress2=progress;else progress1=progress;if(stories[story])stories[story].progress=progress}
+// A word practiced again in a later story counts in both: show the best of its records.
+function best(id){return [progress1[id],progress2[id],progress3[id]].reduce((a,b)=>!a?b:!b?a:(b.credits||0)>(a.credits||0)?b:a)}
+function setProgress(p){progress=p||{};if(story===3)progress3=progress;else if(story===2)progress2=progress;else progress1=progress;if(stories[story])stories[story].progress=progress}
 const STORY_SUMMARIES={
   2:'The story begins in Prague, where the great Rav Rabbi Yechezkel Landau lived.',
   3:'Reb Pesach was a good teacher, but his school did not pay him very much.',
@@ -68,18 +69,22 @@ const STEP_SIZE=4;
 function partCount(g){return Math.max(1,Math.ceil(config.sections[g].words.length/STEP_SIZE))}
 function newWords(g,p){return config.sections[g].words.slice(p*STEP_SIZE,p*STEP_SIZE+STEP_SIZE)}
 function earlierWords(g,p){return [...config.sections.slice(0,g).flatMap(s=>s.words),...config.sections[g].words.slice(0,p*STEP_SIZE)]}
-// Story 1 words that come up in this Story 2 step: shown as "From Story 1", not taught again. He may not have learned them yet: Story 2 does not need Story 1 finished.
-function knownWords(g,p){return story===2?((C2.known||[])[stepNumber(g,p)-1]||[]).filter(id=>word(id)):[]}
+// Earlier words that come up in this step of Story 2 or 3: shown as "From Story 1", not taught again. He may not have learned them yet: no earlier story need be finished.
+function knownWords(g,p){return story>1?((C.known||[])[stepNumber(g,p)-1]||[]).filter(id=>word(id)):[]}
 // Review words: known Story 1 words in this step first, then earlier words of this story,
-// then (in Story 2) other Story 1 words. The ones he knows least come first.
+// then (in Stories 2 and 3) other words of the earlier stories. The ones he knows least come first.
 function reviewWords(g,p){
   const cred=x=>best(x)?.credits||0,out=[];
   const add=list=>{for(const x of list)if(out.length<STEP_SIZE&&!out.includes(x)&&word(x))out.push(x)};
   add(shuffleClient(knownWords(g,p)));
   add(shuffleClient(earlierWords(g,p)).sort((a,b)=>cred(a)-cred(b)));
-  if(story===2)add(shuffleClient(stories[1]?stories[1].config.sections.flatMap(s=>s.words):C1.words.map(w=>w.id)).sort((a,b)=>cred(a)-cred(b)));
+  if(story>1)add(shuffleClient(priorWords()).sort((a,b)=>cred(a)-cred(b)));
   return out;
 }
+// Every word of the stories before this one.
+function priorWords(){return [...(stories[1]?stories[1].config.sections.flatMap(s=>s.words):C1.words.map(w=>w.id)),...(story===3?C2.words.map(w=>w.id):[])]}
+// Where a review word was first taught.
+function fromWhere(id){return C1.words.some(w=>w.id===id)?'From Story 1':C2.words.some(w=>w.id===id)?'From Story 2':'Earlier step'}
 function lessonWords(g,p){return [...newWords(g,p),...reviewWords(g,p)]}
 function stepNumber(g,p){let n=0;for(let i=0;i<g;i++)n+=partCount(i);return n+p+1}
 // The teacher opens steps one at a time (config.unlockedSteps); older settings open whole sections.
@@ -89,34 +94,36 @@ let noStory=false;
 const NO_STORY_MESSAGE='Your teacher has not added a Yiddish story for your class yet.';
 function showNoStory(){noStory=true;round=null;blast=null;storyQuiz=null;sentenceGame=null;soundGame=null;$('login').hidden=true;block(NO_STORY_MESSAGE)}
 function openIn(c,g){return !!(c&&student&&g<c.unlocked[student.classId]&&c.sections[g]&&c.sections[g].verified)}
-// All my words: every open Story 1 word, and each Story 2 word once he has practiced it.
+// All my words: every open Story 1 word, and each Story 2 or 3 word once he has practiced it.
 function allMyWords(){
   const c1=stories[1]?.config,s1=[];
   if(c1)c1.sections.forEach((s,i)=>{if(openIn(c1,i))s1.push(...s.words)});
-  return {story1:[...new Set(s1)].filter(id=>word(id)),story2:C2.words.filter(w=>progress2[w.id]).map(w=>w.id)};
+  return {story1:[...new Set(s1)].filter(id=>word(id)),story2:C2.words.filter(w=>progress2[w.id]).map(w=>w.id),story3:C3.words.filter(w=>progress3[w.id]).map(w=>w.id)};
 }
 function clearActivities(){clearAdvance();showAll=false;round=null;blast=null;storyQuiz=null;sentenceGame=null;soundGame=null;['practice','blastgame','storyquiz','sentencegame','soundgame'].forEach(id=>{if($(id))$(id).hidden=true});if(typeof window.yiddishFriendsClose==='function')window.yiddishFriendsClose()}
 // Switch to a story: its words, settings and progress, at the furthest open step.
 function useStory(n){
   const s=stories[n];if(!s)return;
-  story=n;C=n===2?C2:C1;config=s.config;progress=s.progress||{};
+  story=n;C=n===3?C3:n===2?C2:C1;config=s.config;progress=s.progress||{};
   group=0;part=0;
   for(let i=config.sections.length-1;i>=0&&!(group||part);i--)for(let pp=partCount(i)-1;pp>=0;pp--)if(stepOpen(i,pp)){group=i;part=pp;break}
   if(s.round&&!s.round.finished&&open(s.round.group)){group=s.round.group;part=Number.isInteger(s.round.part)?s.round.part:0}
 }
-// One story at a time: "Story 1 ✓ → Story 2 · you're here". Story 2 is locked while the teacher has no Story 2 step open.
+// One story at a time: "Story 1 ✓ → Story 2 · you're here". A later story is locked while the teacher has no step of it open.
+// Story 3 is not mentioned at all until the server has it.
 function renderStoryPath(){
   const box=$('storyPath');if(!box)return;box.replaceChildren();
   const chip=(n)=>{
-    const here=story===n,done=n===1&&story1Finished,locked=n===2&&!story2Open;
-    const label=`${n===1?'📘':'📗'} Story ${n}: ${STORY_NAMES[n]}`+(here?' · you’re here':done?' ✓':locked?' 🔒':'');
+    const here=story===n,done=n===1&&story1Finished,locked=(n===2&&!story2Open)||(n===3&&!story3Open);
+    const label=`${n===1?'📘':n===2?'📗':'📙'} Story ${n}`+(STORY_NAMES[n]?': '+STORY_NAMES[n]:'')+(here?' · you’re here':done?' ✓':locked?' 🔒':'');
     const el=node(here||locked?'span':'button',label,'story-chip'+(here?' here':'')+(done?' done':'')+(locked?' locked':''));
     if(here)el.setAttribute('aria-current','step');
     if(locked)el.title='Opens when your teacher opens it';
-    if(!here&&!locked){el.type='button';el.title=n===1?'Go to Story 1':'Continue with Story 2';el.onclick=()=>{if(busy||pending)return;try{sessionStorage.setItem('yiddishStory',String(n))}catch(e){}clearActivities();useStory(n);$('words').hidden=false;$('toolbar').hidden=false;message(n===2?'Welcome to Story 2!':story1Finished?'Reviewing Story 1. Your Story 2 is waiting.':'Back to Story 1.');render()}}
+    if(!here&&!locked){el.type='button';el.title=n===1?'Go to Story 1':'Continue with Story '+n;el.onclick=()=>{if(busy||pending)return;try{sessionStorage.setItem('yiddishStory',String(n))}catch(e){}clearActivities();useStory(n);$('words').hidden=false;$('toolbar').hidden=false;message(n>1?'Welcome to Story '+n+'!':story1Finished&&story2Open?'Reviewing Story 1. Your Story 2 is waiting.':'Back to Story 1.');render()}}
     return el;
   };
   box.append(chip(1),node('span','→','story-arrow'),chip(2));
+  if(story3There)box.append(node('span','→','story-arrow'),chip(3));
   if(!story2Open)box.append(node('span','Your teacher opens Story 2.','story-path-hint'));
 }
 function render(){
@@ -130,22 +137,24 @@ function render(){
   if(part>=partCount(group))part=0;
   if(!stepOpen(group,part)){for(let i=config.sections.length-1;i>=0;i--){let found=false;for(let pp=partCount(i)-1;pp>=0;pp--){if(stepOpen(i,pp)){group=i;part=pp;found=true;break}}if(found)break}}
   config.sections.forEach((s,i)=>{for(let pp=0;pp<partCount(i);pp++){const b=node('button',`${stepOpen(i,pp)?'':'🔒 '}Step ${stepNumber(i,pp)}`,i===group&&pp===part?'active':'');b.type='button';b.disabled=!stepOpen(i,pp);b.title='Story section '+(i+1);b.onclick=()=>{if(busy||pending)return;clearAdvance();group=i;part=pp;showAll=false;round=null;blast=null;storyQuiz=null;sentenceGame=null;soundGame=null;$('practice').hidden=true;$('blastgame').hidden=true;$('storyquiz').hidden=true;$('sentencegame').hidden=true;$('soundgame').hidden=true;render()};$('segments').append(b)}});
-  $('words').replaceChildren();$('start').disabled=!stepOpen(group,part);$('blastStart').disabled=!stepOpen(group,part);$('sentenceStart').disabled=!stepOpen(group,part);$('soundStart').disabled=!stepOpen(group,part);$('storyQuizStart').disabled=!open(group);$('readStory').hidden=!stepOpen(group,part);
+  $('words').replaceChildren();$('start').disabled=!stepOpen(group,part);$('blastStart').disabled=!stepOpen(group,part);$('sentenceStart').disabled=!stepOpen(group,part);$('soundStart').disabled=!stepOpen(group,part);$('storyQuizStart').disabled=!open(group);$('soundStart').hidden=story===3;$('readStory').hidden=!stepOpen(group,part);
   const cls=API.preview?'class='+encodeURIComponent(student.classId):'';
-  $('readStory').href=story===2?'story2/index.html?part='+(stepNumber(group,part)-1)+(cls?'&'+cls:''):'story.html?section='+group+'&part='+part+(cls?'&'+cls:'');
-  $('readStory').textContent=`📖 Continue Story ${story}: ${STORY_NAMES[story]} — Step ${stepNumber(group,part)}`;
+  $('readStory').href=story>1?'story'+story+'/index.html?part='+(stepNumber(group,part)-1)+(cls?'&'+cls:''):'story.html?section='+group+'&part='+part+(cls?'&'+cls:'');
+  $('readStory').textContent=`📖 Continue Story ${story}${STORY_NAMES[story]?': '+STORY_NAMES[story]:''} — Step ${stepNumber(group,part)}`;
   $('title').textContent=showAll?'My vocabulary':`Story ${story} · Step ${stepNumber(group,part)} · new words`;
   $('words').classList.toggle('all-words',showAll);
-  const card=(id,known)=>{const w=word(id);if(!w)return;const c=node('article','',known?'word known':'word'),st=status(best(id));c.append(known?node('span','From Story 1','status known'):node('span',st,'status '+st.toLowerCase()));const yi=node('div',w.yiNikud||w.yi,'yi');yi.lang='yi';c.append(yi,node('div',w.en));$('words').append(c)};
+  const card=(id,known)=>{const w=word(id);if(!w)return;const c=node('article','',known?'word known':'word'),st=status(best(id));c.append(known?node('span',fromWhere(id),'status known'):node('span',st,'status '+st.toLowerCase()));const yi=node('div',w.yiNikud||w.yi,'yi');yi.lang='yi';c.append(yi,node('div',w.en));$('words').append(c)};
   if(showAll){
     const mine=allMyWords();
     mine.story1.forEach(id=>card(id));
     if(mine.story2.length){$('words').append(node('p','📗 Story 2: '+STORY_NAMES[2],'words-divider'));mine.story2.forEach(id=>card(id))}
-    if(!mine.story1.length&&!mine.story2.length)$('words').append(node('p','Your teacher will open your next section soon.'));
+    if(mine.story3.length){$('words').append(node('p','📙 Story 3: '+STORY_NAMES[3],'words-divider'));mine.story3.forEach(id=>card(id))}
+    if(!mine.story1.length&&!mine.story2.length&&!mine.story3.length)$('words').append(node('p','Your teacher will open your next section soon.'));
   }else if(stepOpen(group,part)){
     newWords(group,part).forEach(id=>card(id));
     knownWords(group,part).forEach(id=>card(id,true));
     if(story===2)$('words').append(node('p','Words marked “From Story 1” were taught in Story 1. The games mix them in as review.','note'));
+    else if(story===3)$('words').append(node('p','The green words were taught before. The games mix them in as review.','note'));
     else if(earlierWords(group,part).length)$('words').append(node('p','The games will also mix in some review words from earlier steps.','note'));
   }else $('words').append(node('p','Your teacher will open your next section soon.'));
   if(window.B3Guest&&window.B3Guest.isGuest())$('words').append(node('p','🔓 Guest preview: Step 1 only. Sign in to unlock all 8 steps.','note'));
@@ -155,25 +164,38 @@ function render(){
   if(sentenceGame&&open(sentenceGame.group))sentenceGameRender();else if(sentenceGame){sentenceGame=null}
   if(soundGame&&open(soundGame.group))soundGameRender();else if(soundGame){soundGame=null}
 }
-// Loads both stories. With both open he starts on Story 1 until he finishes it, then on Story 2, unless he chose the other one.
+// Loads the stories. With more than one open he starts on Story 1 until he finishes it, then on Story 2, unless he chose another one.
 async function refresh(){
   const s=await API.call('status');student=s.student;
   if(s.noStory){config=s.config;progress=s.progress;return showNoStory()}
   noStory=false;
-  let sure=true;const wasOpen=story2Open,keep=stories[story]?{story,group,part}:null;
+  let sure=true;const wasOpen=story2Open,was3=story3Open,keep=stories[story]?{story,group,part}:null;
   stories[1]={config:s.config,progress:s.progress||{},round:s.round};progress1=stories[1].progress;
   story1Finished=!!s.story1Done;story2Open=false;
   if(C2.words.length&&s.story2Open!==false){
     try{const t=await API.call('status',{story:2});if(!t.locked&&t.config){stories[2]={config:t.config,progress:t.progress||{},round:t.round};progress2=stories[2].progress;story2Open=true}}
     catch(e){sure=false;console.warn('Story 2 could not be loaded:',e.message)}
   }
+  // Only a server that has Story 3 says anything about it.
+  story3There=s.story3Open!==undefined;let open3=false;
+  if(s.story3Open){
+    try{const t=await API.call('status',{story:3});if(t.story===3&&!t.locked&&t.config&&t.content){useStory3Content(t.content);stories[3]={config:t.config,progress:t.progress||{},round:t.round};progress3=stories[3].progress;open3=true}}
+    catch(e){sure=false;console.warn('Story 3 could not be loaded:',e.message)}
+  }
+  story3Open=open3;
   let choice=null;try{choice=sessionStorage.getItem('yiddishStory')}catch(e){}
-  const n=story2Open&&(choice==='2'||(story1Finished&&choice!=='1'))?2:1;
+  const n=story3Open&&choice==='3'?3:story2Open&&(choice==='2'||(story1Finished&&choice!=='1'))?2:1;
   useStory(n);round=null;
   // Stay on the step he was on, if it is still open.
   if(keep&&keep.story===n&&stepOpen(keep.group,keep.part)&&!(stories[n].round&&!stories[n].round.finished)){group=keep.group;part=keep.part}
   if(keep&&sure&&story2Open!==wasOpen)message(story2Open?'🎉 Story 2: '+STORY_NAMES[2]+' is open.':'Your teacher closed Story 2.');
+  else if(keep&&sure&&story3Open!==was3)message(story3Open?'🎉 Story 3: '+STORY_NAMES[3]+' is open.':'Your teacher closed Story 3.');
   render();
+}
+function useStory3Content(c){
+  Object.assign(C3,{words:c.words||[],steps:c.steps||[],known:c.known||[],questions:c.questions||[]});STORY_NAMES[3]=c.title||'';
+  for(const w of C3.words)WORDS.set(w.id,w);
+  for(const [yi,text] of Object.entries(c.sentences||{}))if(!SENTENCE_TEMPLATES[yi])SENTENCE_TEMPLATES[yi]=text;
 }
 async function login(id,pin){const s=await API.call('login',{studentId:id,pin:pin.trim(),classId:sessionStorage.getItem('b3Games_studentClass')||''});sessionStorage.setItem('yiddishSession',s.token);sessionStorage.setItem('yiddishSessionClass',sessionStorage.getItem('b3Games_studentClass')||'');await refresh();if(!noStory)message('Progress connected ✓')}
 $('all').onclick=()=>{if(busy||pending)return;clearAdvance();showAll=!showAll;round=null;blast=null;storyQuiz=null;sentenceGame=null;soundGame=null;$('practice').hidden=true;$('blastgame').hidden=true;$('storyquiz').hidden=true;$('sentencegame').hidden=true;$('soundgame').hidden=true;render()};
@@ -224,7 +246,7 @@ const STORY_CLUES={
 };
 // Story Detective content for each story (Story 2 comes from story2/activities.js).
 const A2=window.YIDDISH_STORY_2_ACTIVITIES||{};
-const SD={1:{sectionParas:STORY_SECTION_PARAS,summaries:STORY_SUMMARIES,clues:STORY_CLUES},2:{sectionParas:A2.sectionParas||[],summaries:A2.summaries||{},clues:A2.clues||{}}};
+const SD={1:{sectionParas:STORY_SECTION_PARAS,summaries:STORY_SUMMARIES,clues:STORY_CLUES},2:{sectionParas:A2.sectionParas||[],summaries:A2.summaries||{},clues:A2.clues||{}},3:{sectionParas:[],summaries:{},clues:{}}};
 const sd=()=>SD[story];
 function storyParagraphs(g){
   const sec=config.sections[g],canonical=sd().sectionParas[g]||[];
@@ -290,11 +312,44 @@ $('storyQuizStart').onclick=()=>{
   if(busy||pending||!open(group))return;
   clearAdvance();round=null;blast=null;sentenceGame=null;soundGame=null;$('practice').hidden=true;$('blastgame').hidden=true;$('sentencegame').hidden=true;$('soundgame').hidden=true;
   // Story 2: only the paragraphs of the steps the teacher opened (a section holds two steps).
+  if(story===3){questionsStart();return}
   const last2=story===2&&C2.steps.length?Number(C2.steps[Math.min(Number(config.unlockedSteps?.[student.classId])||0,C2.steps.length)-1]?.last):Infinity;
   const ids=shuffleClient(storyParagraphs(group).filter(i=>i<=last2));
   storyQuiz={group,ids,idx:0,score:0,answered:false,wrong:new Set(),choices:null,choiceFor:null};
   storyQuizRender();focusStoryQuiz();
 };
+// Story 3: the story's own questions (two for each step), of the open steps of this section. Saved as Story Detective answers.
+function questionsStart(){
+  const openSteps=Number.isInteger(config.unlockedSteps?.[student.classId])?config.unlockedSteps[student.classId]:C3.steps.length;
+  const list=C3.questions.filter(q=>Math.floor(q.step/2)===group&&q.step<openSteps);
+  storyQuiz={group,questions:shuffleClient(list),idx:0,score:0,answered:false,wrong:new Set(),choices:null};
+  questionsRender();focusStoryQuiz();
+}
+function questionsRender(){
+  const box=$('storyquiz'),z=storyQuiz,total=z.questions.length;box.hidden=false;box.replaceChildren();$('words').hidden=true;$('toolbar').hidden=true;storyExit(box);
+  if(!total){box.append(node('h2','Story Detective'),node('p','There are no story questions for this section yet.'));return}
+  if(z.idx>=total){
+    box.append(node('div','🔎','round-check'),node('h2','Story Detective complete!'),node('p',`You answered ${z.score} of ${total} questions on the first try.`));
+    const again=node('button','Play again');again.type='button';again.onclick=questionsStart;box.append(again);return;
+  }
+  const q=z.questions[z.idx],right=q.choices[q.answer];if(!z.choices)z.choices=shuffleClient(q.choices);
+  const next=()=>{const b=node('button',z.idx===total-1?'See my score →':'Next question →','story-next');b.type='button';b.onclick=()=>{z.idx++;z.answered=false;z.wrong=new Set();z.choices=null;questionsRender();focusStoryQuiz()};return b};
+  box.append(node('div',`Question ${z.idx+1} of ${total} · Step ${q.step+1}`,'practice-progress'),node('h2',q.q));
+  const answers=node('div','','story-answers'),feedback=node('p',z.answered?'✓ Right!':'',z.answered?'feedback-correct':'');feedback.setAttribute('role','status');
+  for(const choice of z.choices){
+    const row=node('div','','story-answer-row'),b=node('button',choice,'story-answer');b.type='button';b.disabled=z.answered||z.wrong.has(choice);
+    b.onclick=()=>{
+      if(z.answered)return;
+      if(choice===right){
+        z.answered=true;if(!z.wrong.size)z.score++;feedback.textContent='✓ Right!';feedback.className='feedback-correct';answers.querySelectorAll('.story-answer').forEach(x=>x.disabled=true);
+        call('storyAnswer',{requestId:crypto.randomUUID(),group:z.group,paragraph:q.p,wrongCount:z.wrong.size,position:z.idx+1,total}).catch(e=>console.warn('Story Detective progress was not saved:',e.message));
+        box.append(next());
+      }else{z.wrong.add(choice);b.disabled=true;feedback.textContent='Not this one. Think about the story and try again.';feedback.className='feedback-wrong'}
+    };
+    row.append(b,storySpeaker(choice));answers.append(row);
+  }
+  box.append(answers,feedback);if(z.answered)box.append(next());
+}
 function storyChoices(correctIndex,g){
   const correct=sd().summaries[correctIndex],sectionIds=storyParagraphs(g);
   const pool=sectionIds.filter(i=>i!==correctIndex).map(i=>({index:i,text:sd().summaries[i]})).filter(x=>x.text&&x.text!==correct);
@@ -304,6 +359,7 @@ function storyChoices(correctIndex,g){
   return shuffleClient([correct,...chosen.slice(0,3)]);
 }
 function storyQuizRender(){
+  if(storyQuiz.questions)return questionsRender();
   const box=$('storyquiz');box.hidden=false;box.replaceChildren();$('words').hidden=true;$('toolbar').hidden=true;storyExit(box);
   if(!storyQuiz.ids.length){
     box.append(node('h2','Story Detective'),node('p','There are no story paragraphs set for this section yet.'));return;
@@ -757,7 +813,7 @@ function blastRender(){
   const prompt=node('div','','blast-prompt');prompt.append(node('small','Blast the Yiddish word for'),node('strong',w.en));box.append(prompt);
   const field=node('div','','blast-field');box.append(field);
   const fb=node('p','','blast-feedback');fb.setAttribute('role','status');box.append(fb);
-  const pool=[...new Set([...lessonWords(b.group,b.part),...config.sections.flatMap(s=>s.words),...(story===2?C1.words.map(v=>v.id):[])])].filter(x=>x!==id&&word(x)&&word(x).yi!==w.yi);
+  const pool=[...new Set([...lessonWords(b.group,b.part),...config.sections.flatMap(s=>s.words),...(story>1?priorWords():[])])].filter(x=>x!==id&&word(x)&&word(x).yi!==w.yi);
   const choices=shuffleClient([id,...shuffleClient(pool).slice(0,3)]),lanes=shuffleClient([0,1,2,3]);
   const speed=32+b.idx*5;
   const rocks=choices.map((cid,i)=>{const el=node('button','','blast-rock');el.type='button';const t=node('span',word(cid).yi,'yi');t.lang='yi';el.append(t);el.style.left=(lanes[i]*25+2.5)+'%';const r={id:cid,el,y:-70-i*60,done:false};el.style.transform=`translateY(${r.y}px)`;field.append(el);return r});
@@ -789,6 +845,11 @@ function question(){
     box.append(again,back);focusPractice();return;
   }
   const q=round.question,w=word(q.wordId);
+  // Story 3: his teacher opened a step a moment ago and this page does not have its words yet.
+  if(story===3&&[q.wordId,...q.choices].some(id=>!word(id))){
+    if(question.asked===round.id){round=null;box.hidden=true;$('words').hidden=false;$('toolbar').hidden=false;message('Your teacher changed this lesson. Press Practice to start again.');return}
+    question.asked=round.id;call('status').then(s=>{if(s.content)useStory3Content(s.content);if(round)question()}).catch(e=>message(e.message));return;
+  }
   const progressText=node('div',`Word ${round.index+1} of ${round.total}`,'practice-progress');
   const bar=node('div','','practice-bar');const fill=node('div','','practice-bar-fill');fill.style.width=`${Math.max(4,((round.index)/round.total)*100)}%`;bar.append(fill);
   const topBack=node('div','','sentence-topbar'),backBtn=node('button','← Back to my words','sentence-exit');backBtn.type='button';
@@ -845,4 +906,4 @@ async function submit(answer,answers,feedback){
     }
   }
 }
-}catch(e){block(e.message);$('login').hidden=false}let statusChecking=false;setInterval(async()=>{if(!student||busy||pending||document.hidden||statusChecking)return;statusChecking=true;try{const s=await call('status');student=s.student;if(s.noStory){config=s.config;showNoStory();return}if(noStory){noStory=false;message('');await refresh();return}const idle=!round&&!blast&&!storyQuiz&&!sentenceGame&&!soundGame&&!window.yiddishFriendsOpen;if(story===1&&(!!s.story1Done!==story1Finished||(s.story2Open!==undefined&&s.story2Open!==story2Open))){if(idle){await refresh();return}}if(story===2&&s.locked){clearActivities();$('words').hidden=false;$('toolbar').hidden=false;await refresh();return}config=s.config;if(stories[story])stories[story].config=s.config;if(round&&!open(round.group)){round=null;block('Your teacher closed this section.')}else if(!round){setProgress(s.progress);render()}}catch(e){block(e.message)}finally{statusChecking=false}},15000)})();
+}catch(e){block(e.message);$('login').hidden=false}let statusChecking=false;setInterval(async()=>{if(!student||busy||pending||document.hidden||statusChecking)return;statusChecking=true;try{const s=await call('status');student=s.student;if(s.noStory){config=s.config;showNoStory();return}if(noStory){noStory=false;message('');await refresh();return}const idle=!round&&!blast&&!storyQuiz&&!sentenceGame&&!soundGame&&!window.yiddishFriendsOpen;if(story===1&&(!!s.story1Done!==story1Finished||(s.story2Open!==undefined&&s.story2Open!==story2Open)||(s.story3Open!==undefined&&s.story3Open!==story3Open))){if(idle){await refresh();return}}if(story>1&&s.locked){clearActivities();$('words').hidden=false;$('toolbar').hidden=false;await refresh();return}config=s.config;if(story===3&&s.content)useStory3Content(s.content);if(stories[story])stories[story].config=s.config;if(round&&!open(round.group)){round=null;block('Your teacher closed this section.')}else if(!round){setProgress(s.progress);render()}}catch(e){block(e.message)}finally{statusChecking=false}},15000)})();

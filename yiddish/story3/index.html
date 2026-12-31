@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><script src="/domain-redirect.js"></script><script src="../../game-gate.js?v=20261222-demo1" data-game-id="yiddish" data-back-href="../../index.html"></script><script defer src="../../student-lock.js?v=20261220-ol6" data-feature="yiddish"></script>
+<script defer src="../../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script><meta charset="utf-8">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Yiddish Story 3 · SOLS</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/yiddish.svg">
+<!-- Third Yiddish story: same reader layout as Story 2 (../story2/index.html). The story is private (issue 1591): this page holds none of it.
+     reader.js asks the Yiddish server for the open steps. See README.md. -->
+<style>[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;background:#eee7d7;color:#201c18;font-family:Arial,sans-serif}
+header{position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.25);background:#143e69;color:white;padding:12px 20px;border-bottom:4px solid #ddb649;display:flex;gap:24px;align-items:center}
+header a.back{color:#ffe7a3;font-weight:bold;text-decoration:none;white-space:nowrap}header a.back:hover{text-decoration:underline}
+h1{font-size:24px;margin:0 0 4px}.title-yi{display:block;font:bold 22px 'Times New Roman',serif;direction:rtl;color:#ffe7a3;margin:0 0 4px}small{font-size:14px;white-space:pre-line}
+audio{width:100%}.player{flex:1}
+button,select{font:600 16px Arial;padding:9px 12px;border:1px solid #bcc8d3;border-radius:8px;background:white;color:#143e69;cursor:pointer}button:hover{background:#e5eef7}button:disabled{opacity:.4;cursor:default}
+.bar{display:flex;align-items:center;gap:8px;padding:8px;flex-wrap:wrap}
+/* One screen at 1366x768: the page is a column (banner, header, step bar, reading area) and the reading area takes exactly
+   what is left, so nothing scrolls but the story text. The last row holds the "← Fun Torah Tools" pill on the right
+   (game-gate.js) and leaves its left side to the Report a bug button, so the two never meet. */
+@media(min-width:851px){html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}body>header,body>.lesson-bar,body>#b3HomeRow{flex:none;position:static}
+ #b3HomeRow{text-align:right!important;padding:4px 12px 8px!important}body:not(:has(> #b3HomeRow:not([style*="display: none"]))) main{padding-bottom:44px}}
+main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:var(--pictureWidth,55%) 1fr;grid-template-rows:minmax(0,1fr);gap:12px;padding:12px 12px 4px}
+.card{background:#fffdf6;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-width:0;box-shadow:0 3px 15px #0002}
+.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#e2dacb;padding:10px}
+.stage img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.soon{display:flex;flex-direction:column;align-items:center;gap:10px;color:#6b5a3a;text-align:center;font-weight:bold;font-size:18px}
+.soon span{font-size:64px;line-height:1}
+.nav{justify-content:space-between}.caption{text-align:center;padding:8px;background:#fff2c7;font-weight:bold;min-height:36px}
+.textbar{background:#fff0bd}.transcript{overflow:auto;flex:1;padding:14px;scroll-behavior:smooth}
+.para{font-family:'Times New Roman',serif;font-size:var(--font,28px);line-height:1.6;text-align:right;direction:rtl;white-space:pre-wrap;border:2px solid transparent;padding:12px;border-radius:9px;margin:0 0 10px;cursor:pointer}
+.para.en{direction:ltr;text-align:left;font-family:Arial,sans-serif;font-size:20px;cursor:default}
+.para.active{background:#ffec8b;border-color:#bc8a00}
+.w{border-radius:5px}.w.on{background:#ffb020;color:#1d1300;box-shadow:0 0 0 2px #1d1300}
+/* Vocabulary colors (vocab.js), the same as Story 1's reader. The word being spoken keeps its own look: solid orange with a dark ring. */
+.vw{font-weight:bold;font-size:1.12em;border-radius:6px;padding:0 3px}.vw.earlier{color:#11733b;background:#dcf5e5}.vw.now{color:#1d4ed8;background:#dbeafe}
+.w.on .vw{background:transparent;color:inherit}
+/* A word without its own time in the recording: its phrase is underlined instead of guessing. */
+.ph.on{text-decoration:underline 3px #bc8a00;text-underline-offset:7px}
+.vw-legend{display:flex;gap:10px;flex-wrap:wrap;font:bold 14px Arial;padding:6px 14px}.vw-legend span{padding:3px 9px;border-radius:999px}
+.empty{font-size:20px;color:#614d19;padding:18px;line-height:1.5}
+.hint{font-size:13px;padding:8px;color:#4f4c45;border-top:1px solid #ddd}
+.thumbs{display:flex;overflow-x:auto;gap:6px;padding:6px}
+.lesson-bar{background:#fff7df;padding:10px 16px;border-bottom:2px solid #d4b766;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.lesson-bar label{font-weight:bold;color:#143e69}.lesson-bar select{max-width:245px}
+.lesson-bar #lessonCount{font-size:14px;color:#614d19}
+.lesson-bar button{background:#143e69;color:white}.lesson-bar button:disabled{background:#dedede;color:#555}
+.lesson-end{color:#614d19;font-size:14px;font-weight:bold}
+.locked-note{margin:24px;padding:18px;background:#fff1c7;border-radius:10px;font:bold 20px Arial}
+.thumbs button{min-width:44px}.chosen{background:#ffe291!important}
+#notice{font-size:14px;color:#614d19}input[type=range]{width:110px}
+@media(max-width:850px){header{display:block}main{height:auto;display:block}.card{height:70vh;margin-bottom:12px}.player{margin-top:10px}h1{font-size:20px}
+ /* No pictures yet: keep the placeholder small so the story text is near the top. */
+ main.no-pics .pic-card{height:auto}main.no-pics .stage{min-height:120px;flex:none}main.no-pics .pic-card > .bar{display:none}}
+</style>
+<script src="../../guest-mode.js?v=20261011-guest"></script><script src="../../access-guard.js" data-b3-tool-id="yiddish"></script><script src="../../teacher-account.js?v=20261222-demo1"></script>
+<header><span data-b3-nav></span><a class="back" href="../index.html">← Yiddish</a><div><h1 id="title">Story 3</h1><span id="titleYi" class="title-yi" lang="yi" hidden></span><small id="credit"></small></div><div class="player" hidden><audio id="audio" controls preload="metadata"></audio><div class="bar"><label>Speed <select id="speed"><option>0.75</option><option selected>1</option><option>1.1</option><option>1.25</option><option>1.5</option><option>2</option></select></label><button id="rewind">Back 10 sec</button><button id="full">Full screen</button></div></div></header>
+<nav class="lesson-bar" hidden aria-label="Story steps">
+  <label for="lessonSelect">Story step</label>
+  <button type="button" id="lessonPrev" aria-label="Previous part">← Previous part</button>
+  <select id="lessonSelect" aria-label="Choose story part"></select>
+  <button type="button" id="lessonNext">Next part →</button>
+  <span id="lessonCount" aria-live="polite"></span><span class="lesson-end" id="lessonEnd" role="status"></span>
+</nav>
+<p class="locked-note" id="lockedNote" role="status">One moment…</p>
+<main hidden><section class="card pic-card" aria-label="Pictures"><div class="bar"><label>Picture width <input id="width" type="range" min="30" max="75" value="55"></label></div><div id="stage" class="stage"></div><div id="caption" class="caption"></div><div id="picNav" class="bar nav"><button id="prev">← Previous</button><strong id="count"></strong><button id="next">Next →</button></div><div id="thumbs" class="thumbs"></div><div class="hint" id="picHint">Pictures follow the audio. You can also use ← / → or click a paragraph.</div></section><section class="card" aria-label="Story text"><div class="bar textbar"><button id="smaller">A−</button><strong id="fontLabel">28 px</strong><button id="bigger">A+</button><button id="top">Text top</button><label><input type="checkbox" id="follow" checked> Follow the audio</label></div><div class="vw-legend" id="vocabLegend"><span class="vw earlier" id="vocabEarlier">Previously introduced</span><span class="vw now">Learning now</span></div><div class="transcript" id="text"></div><div class="hint">Original wording preserved. Click a paragraph to highlight it<span id="seekHint"> and play from there</span>. <span id="notice" role="status"></span></div></section></main>
+<script src="../content.js"></script><script src="../story2/words.js?v=20261211-1"></script><script src="../../firebase-config.js"></script><script src="../api.js?v=20261230-story3"></script><script src="reader.js?v=20261230-1"></script></html>

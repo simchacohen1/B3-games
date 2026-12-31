@@ -82,5 +82,6 @@
 | `yiddish/index.html` | Yiddish · SOLS | `yiddish.svg` |
 | `yiddish/story.html` | Yiddish Story · SOLS | `yiddish.svg` |
 | `yiddish/story2/index.html` | Yiddish Story 2 · SOLS | `yiddish.svg` |
+| `yiddish/story3/index.html` | Yiddish Story 3 · SOLS | `yiddish.svg` |
 | `yiddish/sync.html` | Story Timing · SOLS | `yiddish.svg` |
 | `yiddish/teacher.html` | Yiddish Teacher · SOLS | `yiddish-teacher.svg` |

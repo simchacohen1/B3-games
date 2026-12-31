@@ -56,7 +56,8 @@ const STUDENT_PAGES = {
   "yiddish/index-library.html": "yiddish",
   "yiddish/index.html": "yiddish",
   "yiddish/story.html": "yiddish",
-  "yiddish/story2/index.html": "yiddish"
+  "yiddish/story2/index.html": "yiddish",
+  "yiddish/story3/index.html": "yiddish"
 };
 const EXEMPT_PAGES = {
   "_apps-host/index.html": "separate add-ons address (never served by the site): static placeholder",
