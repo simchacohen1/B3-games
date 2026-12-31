@@ -13,9 +13,13 @@
             "Posuk Practice: your recorded example now has a bar to go back or skip ahead, and a speed: 0.5×, 0.75×, 1×, 1.25× or 1.5×.",
             "Homework: after you press Mark done, the assignment shows one clear Done, with no extra Mark done on its parts. The pages he really sent still show.",
             "Hebrew tiles: the words of Bereishis פרק כ״ג and כ״ד א׳–ג׳ now have their English, names too, and Find the Shoresh has nouns too. Change or remove any word in Check words.",
-            "Hebrew tiles: under Style you can turn on Show trop for the words of a pasuk, and give the trop its own color. It stays off until you turn it on.",
+            "Hebrew tiles: a pasuk now shows its nekudos and its trop. Two checkboxes beside Live preview turn either one off, and under Style the trop can have its own color.",
             "Principals: your home page now opens on Find a class and Find a student, and his reports are one click away. Changing the class keeps your tool and dates.",
-            "Quiz Center: when a class is not linked to a Nigri class yet, “Send marks to Nigri” now says so beside the button, before you press it."
+            "Principals: in Posuk Practice you can go from class to class with the class button. The tab, the dates and the pesukim you chose stay.",
+            "Quiz Center: when a class is not linked to a Nigri class yet, “Send marks to Nigri” now says so beside the button, before you press it.",
+            "Quiz Center, B3: before the first send to Nigri you see the Nigri subject and can change it. The last question before sending shows the subject and the date.",
+            "Quiz Center: pressing Results on an older quiz now opens that quiz, and it stays open. Before, a quiz from this week could open instead.",
+            "Quiz Center: when typed answers still need marking, a button shows exactly which ones, also when they are in a make-up or a retake."
           ]
         }
       ]
@@ -33,6 +37,8 @@
             "Daily points and Attendance reports: a day with points but no attendance now says it was not recorded, instead of present.",
             "Activity History: work of a boy who is in two classes is now counted once, not twice, and “?” shows when something could not be read.",
             "Hebrew tiles: Match the Meaning and Find the Shoresh now work with several pesukim, and each whole pasuk is written on top. Choose My Whiteboard to move the words in front of the class.",
+            "Shorashim Print cards: no more 80-card limit. Print a whole list, or a range such as cards 81 to 160. A big list can also be printed in parts of 10 sheets.",
+            "Shorashim Print cards: for a perek you can skip the words of any earlier perakim, so only new words print. For Perek כ״ד you can also choose the pesukim, such as א׳ to כ׳.",
             "Hebrew tiles has a new, larger window with three clear steps: choose pesukim, choose an activity, choose where it goes. You see the whole pasuk and the real tiles before you send.",
             "Whiteboard: buttons in a question box, like Open, now always work, also when a word of the board is right under them.",
             "Yiddish Story 2: you decide who can use it. The steps you open are open to every boy in the class, also before he finishes Story 1. All closed means nobody can open it.",
