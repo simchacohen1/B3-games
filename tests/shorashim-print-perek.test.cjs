@@ -71,6 +71,15 @@ test('real words without a card are listed with their pesukim, never printed or 
   const r = pick(upTo(1, 20), new Set()); assert.deepEqual(r.missing.map(m => m.root), ['ברך', 'שאב', 'יכח', 'שכם', 'גמא', 'ערה']); assert.deepEqual(r.missing[1].at.map(a => a[0]), [11, 13, 19, 20, 20]);
   assert.equal(pick(null, new Set()).missing.length, 25); assert.deepEqual(pick(new Set([22]), new Set()).missing.map(m => m.root), ['נזם', 'בקע', 'צמיד']); assert.deepEqual(pick(null, new Set([22]), '23').missing, []);
 });
+test('Show shoresh on cards: the listed root with dots, and nothing for a word without one (issue 1692)', () => {
+  const l = list('24'), root = name => WB.cardRoot(l.find(c => c.en === name), index.roots), shown = l.filter(c => WB.cardRoot(c, index.roots));
+  assert.equal(root('Said'), 'א.מ.ר'); assert.equal(root('Saw'), 'ר.א.ה'); assert.equal(root('Appearance'), 'ר.א.ה', 'two words of one root'); assert.equal(root('Cattle'), 'ב.ק.ר', 'no stray sin dot');
+  for (const n of ['Camel', 'Pitcher', 'Unmarried girl']) assert.equal(root(n), '', 'no root is made up: ' + n);
+  for (const n of ['bless', 'drink', 'inherit']) assert.equal(root(n), '', 'the card already is the root with dots: ' + n);
+  assert.equal(shown.length, 97); shown.forEach(c => assert.match(WB.cardRoot(c, index.roots), /^[א-ת]\.[א-ת]\.[א-ת]$/, c.en));
+  const r = pick(null, new Set()); shown.forEach(c => assert.equal(r.roots[c.id].replace(/־/g, '.'), WB.cardRoot(c, index.roots), 'the same root as in the list: ' + c.en));
+  assert.equal(WB.cardRoot(l[0], null), '', 'another perek: no root list, nothing shown');
+});
 test('Hebrew numbers', () => {
   assert.deepEqual([1, 15, 16, 20, 24, 67, 115].map(WB.heNum), ['א׳', 'ט״ו', 'ט״ז', 'כ׳', 'כ״ד', 'ס״ז', 'קט״ו']); assert.equal(WB.heList([18, 19, 20, 23]), 'י״ח–כ׳, כ״ג');
 });
