@@ -7,7 +7,7 @@ import { branchBuild } from './branch-build';
 // The mivtza (issue #1683) and the real emergency lock. IT CLOSES THE WHOLE STAGING SITE FOR EVERY SESSION for about a minute, so it does nothing
 // unless the owner said yes to it by name and every other session was told: then put the end of the agreed time (New York offset, at most two hours
 // ahead) in APPROVED_UNTIL, commit, run it alone, and empty it again. A date that has passed switches it off by itself.
-const APPROVED_UNTIL = '2026-12-31T09:20:00-05:00';
+const APPROVED_UNTIL = '';
 // The value from before is put back three ways: at the end of the test, after a failure, and by the database itself if this browser disappears.
 const until = APPROVED_UNTIL ? Date.parse(APPROVED_UNTIL) : 0, allowed = until > Date.now() && until < Date.now() + 2 * 3600000;
 const SITE = String(process.env.FTT_ACTEMERG_PREVIEW || '').replace(/\/$/, ''), CLASS = String(process.env.FTT_ACTEMERG_CLASS || '');
