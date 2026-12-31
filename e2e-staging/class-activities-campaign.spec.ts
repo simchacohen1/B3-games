@@ -25,7 +25,8 @@ const goto = (page: Page, p: string) => page.goto(SITE + '/class-activities/' + 
 const counts = async (text: string) => { await goto(boy, 'view.html?id=' + x.id); await expect(boy.frameLocator('iframe[sandbox]').locator('#counts')).toHaveText(text, { timeout: 60000 }); };
 
 test.describe.configure({ mode: 'serial' });
-test.setTimeout(6 * 60 * 1000);
+test.setTimeout(4 * 60 * 1000);
+test.use({ actionTimeout: 60000 }); // a covered button fails within a minute, with its reason
 test.skip(!SITE || !credentials || !token, 'NOT VERIFIED: run on GitHub (Staging browser tests)');
 
 test.beforeAll(async ({ browser: plain }) => {
@@ -68,7 +69,7 @@ test('4. a boy sends an act, his rebbi approves it, and only then the report cou
   await fits(camp); await shot(camp, 'report-all-classes'); await camp.locator(`[data-class=${x.ids[lib.SECOND]}]`).click(); await expect(camp.locator('.item', { hasText: 'I set the table' })).toBeVisible({ timeout: 60000 }); await fits(camp); await shot(camp, 'report-one-class');
 });
 test('5. locking the class closes the open activity, and opening it brings it back with its act', async () => {
-  await counts('2 approved, 0 waiting, 0 sent back'); const mode = `b3Games/workspaces/b3-2026/classes/${x.ids[lib.SECOND]}/access/mode`;
-  await s.db.patch({ [mode]: 'locked' }); await expect(boy.locator('iframe')).toHaveCount(0, { timeout: 90000 }); await shot(boy, 'class-locked');
-  await s.db.patch({ [mode]: 'open' }); await counts('2 approved, 0 waiting, 0 sent back');
+  await counts('2 approved, 0 waiting, 0 sent back'); const lock = (open: boolean) => s.db.patch(lib.openWrites(x.ids[lib.SECOND], open, Date.now(), false));
+  await lock(false); await expect(boy.locator('iframe')).toHaveCount(0, { timeout: 90000 }); await shot(boy, 'class-locked');
+  await lock(true); await boy.waitForTimeout(3000); await counts('2 approved, 0 waiting, 0 sent back');
 });

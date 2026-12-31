@@ -17,6 +17,11 @@ const same = (a, b, what) => assert.deepEqual(a, b, what);
 // Which section is which in the checks. The rebbi has 01 to 22, never 23. Class Activities is off in 20.
 const FIRST = 0, SECOND = 1, OFF = 19, FAR = 22;
 
+/** Class Activities open or closed for one class. The one lock (live since 20 Dec 2026) and the older locks (staging) keep it in different places. */
+const openWrites = (id, open, at, oneLock) => oneLock
+  ? { [`${WS}oneLock/${id}`]: { now: { n1: { who: 'class', items: { 'class-activities': open }, at, until: at + 6 * 3600000, by: 'check' } } } }
+  : { [`${WS}classes/${id}/access`]: { mode: open ? 'open' : 'locked' }, [`multiplayerCenter/workspaces/${W}/classes/${id}/itemAccess/defaultOn/class-activities`]: true };
+
 /** Shared records the run adds to and must leave as they were. */
 const sharedPaths = who => [...new Set([who.a1, who.a2, who.b1])].flatMap(b => [`b3Games/students/${b}/memberships`, `${WS}students/${b}/classIds`]).concat([who.rebbi, who.camp].map(t => `${WS}teachers/${t}/classIds`), `${T}byOwner/${who.camp}`);
 const shared = async (db, who, run) => {
@@ -26,18 +31,20 @@ const shared = async (db, who, run) => {
 };
 
 /** who: { camp, rebbi, a1, a2, b1 } = the uids of the two fictional teachers and the ids of three fictional boys. */
-async function seed({ db, who, run, html, now = Date.now }) {
+async function seed({ db, who, run, html, now = Date.now, oneLock = false }) {
   const ids = idsOf(run), school = `mvz-${run}-school`;
   const old = await db.get(T + 'campaign');
   if (old && RUN.test(old.testRun || '') && now() - Number(old.testAt) > OLD_MS) throw new Error(`An old run was left on staging (${old.testRun}). Run: node scripts/staging-mivtza-check.cjs clean ${old.testRun}`);
   for (const p of ['campaign', 'campaignActivity', 'campaignHistory']) if (await db.get(T + p)) throw new Error(`Staging already has teacherAddons/${p}. It is not touched.`);
-  if (await db.get(WS + 'oneLockSwitch') === true) throw new Error('NOT VERIFIED: the one lock is switched on for all of staging, so these classes would start closed.');
+  if (!oneLock && await db.get(WS + 'oneLockSwitch/on') === true) throw new Error('NOT VERIFIED: the one lock is switched on for all of staging, so these classes would start closed.');
   const before = await shared(db, who, run), up = { [`${WS}schools/${school}`]: { name: 'Made-up school', mivtzaRun: run } };
   ids.forEach((id, i) => {
     const boys = { [who.a1]: 'Test Student A1', [who.a2]: 'Test Student A2', [who.b1]: 'Test Student B1' }, here = i === FIRST ? [who.a1] : i === SECOND ? [who.a1, who.a2] : i === OFF ? [who.a2] : i === FAR ? [who.b1] : [];
-    up[`${WS}classes/${id}`] = { id, name: NAMES[i], active: true, siteEnabled: true, access: { mode: 'open' }, schoolId: school, mivtzaRun: run, createdAt: now(),
+    up[`${WS}classes/${id}`] = { id, name: NAMES[i], active: true, siteEnabled: true, schoolId: school, mivtzaRun: run, createdAt: now(),
       ...(i === OFF ? {} : { toolGrants: { 'class-activities': true } }), ...(i === FAR ? {} : { teacherIds: { [who.rebbi]: true } }),
       ...(here.length ? { members: Object.fromEntries(here.map(b => [b, { active: true, name: boys[b], studentId: b }])) } : {}) };
+    // Every tool starts closed for a class: opened here for all but one, the way a teacher does it (the boy's page asks this too).
+    if (i !== OFF) for (const [p, v] of Object.entries(openWrites(id, true, now(), oneLock))) { if (p === `${WS}classes/${id}/access`) up[`${WS}classes/${id}`].access = v; else up[p] = v; }
     if (i !== FAR) up[`${WS}teachers/${who.rebbi}/classIds/${id}`] = true;
     for (const b of here) { up[`b3Games/students/${b}/memberships/${W}_${id}`] = { active: true, classId: id, workspaceId: W }; up[`${WS}students/${b}/classIds/${id}`] = true; }
   });
@@ -63,7 +70,7 @@ async function clean({ db, who, run, call, before, fileGone, waitMs = 130000 }) 
   const up = {};
   for (const id of ids) {
     const cls = await db.get(`${WS}classes/${id}`); if (cls && cls.mivtzaRun !== run) throw new Error(id + ' is not from this run. Not touched.');
-    for (const p of [`${WS}classes/${id}`, `multiplayerCenter/workspaces/${W}/classes/${id}`, `${T}byClass/${id}`, ...['Use', 'Approvals', 'Progress'].map(k => `classActivity${k}/${W}/${id}`), `liveScores/${W}/${id}`, `${WS}teachers/${who.rebbi}/classIds/${id}`,
+    for (const p of [`${WS}classes/${id}`, `${WS}oneLock/${id}`, `multiplayerCenter/workspaces/${W}/classes/${id}`, `${T}byClass/${id}`, ...['Use', 'Approvals', 'Progress'].map(k => `classActivity${k}/${W}/${id}`), `liveScores/${W}/${id}`, `${WS}teachers/${who.rebbi}/classIds/${id}`,
       ...[who.a1, who.a2, who.b1].flatMap(b => [`b3Games/students/${b}/memberships/${W}_${id}`, `${WS}students/${b}/classIds/${id}`])]) up[p] = null;
   }
   for (const [k, v] of Object.entries(await db.get(T + 'tokens') || {})) if (v && ids.includes(v.classId)) up[`${T}tokens/${k}`] = null;
@@ -107,7 +114,7 @@ async function upload({ call, html }) {
 }
 
 /** After the upload: records, opening, locks, approval, privacy, history and the numbers. Ends with 3 approved, 0 waiting, 1 sent back. */
-async function after({ db, call, serve, html, ids, who, id }) {
+async function after({ db, call, serve, html, ids, who, id, oneLock = false }) {
   const [one, two, off, far] = [FIRST, SECOND, OFF, FAR].map(i => ids[i]);
   await refused(call, 'camp', { action: 'campaignCreate', name: 'Again', html }, [409]);
   const [made, profile, state, history] = await Promise.all(['campaignActivity', `profile/${id}`, `state/${id}`, `campaignHistory/${id}`].map(p => db.get(T + p)));
@@ -117,12 +124,13 @@ async function after({ db, call, serve, html, ids, who, id }) {
   // The exact file reaches the boy. The site only puts its own scripts right after the opening tag.
   const served = await serve((await okay(call, 'a1', { action: 'open', id })).url), tag = /<head(\s[^>]*)?>/i.exec(html) || /<html(\s[^>]*)?>/i.exec(html) || /^\s*<!doctype[^>]*>/i.exec(html), cut = tag ? tag.index + tag[0].length : 0;
   assert.ok(served.startsWith(html.slice(0, cut)) && served.endsWith(html.slice(cut)), 'the served file is not the uploaded one');
-  await refused(call, 'a2off', { action: 'open', id }, [403], 'Class Activities is off in this class');
-  await db.patch({ [`${WS}classes/${one}/access/mode`]: 'locked' });
+  // With the one lock, outside class time a boy in two classes is let in when either class opened it, so this one is asked only without it.
+  if (!oneLock) await refused(call, 'a2off', { action: 'open', id }, [403], 'Class Activities is off in this class');
+  await db.patch(openWrites(one, false, Date.now(), oneLock));
   try {
     await refused(call, 'a1', { action: 'open', id }, [403], 'the class is locked'); same((await okay(call, 'a1', { action: 'check', id })).open, false, 'the open copy closes');
     await refused(call, 'a1', { action: 'approvalSubmit', id, entry: { id: 'locked1', date: day(), category: '', text: 'x' } }, [403], 'sending while locked'); same((await okay(call, 'a2', { action: 'check', id })).open, true, 'another class stays open');
-  } finally { await db.patch({ [`${WS}classes/${one}/access/mode`]: 'open' }); }
+  } finally { await db.patch(openWrites(one, true, Date.now() + 1, oneLock)); }
   same((await okay(call, 'a1', { action: 'check', id })).open, true);
 
   const send = (boy, entryId, text, rev) => okay(call, boy, { action: 'approvalSubmit', id, entry: { id: entryId, date: day(), category: 'Helping', text }, ...(rev ? { rev } : {}) });
@@ -186,4 +194,4 @@ async function connect({ credentials, token }) {
     fileGone: async name => { const r = await fetch(`https://storage.googleapis.com/storage/v1/b/${PROJECT}.firebasestorage.app/o/${encodeURIComponent(name)}`, admin); return r.status === 404 ? true : r.ok ? false : 'deleted by the function; not looked up again (' + r.status + ')'; }
   };
 }
-module.exports = { NAMES, FIRST, SECOND, OFF, FAR, idsOf, seed, clean, before, upload, after, connect };
+module.exports = { openWrites, NAMES, FIRST, SECOND, OFF, FAR, idsOf, seed, clean, before, upload, after, connect };

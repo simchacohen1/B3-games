@@ -26,6 +26,12 @@ test('every step passes on the real code, and afterwards the database is exactly
   const c = await lib.clean({ ...s, run: 'unit01', before: made.before }); assert.equal(c.file, 'gone'); assert.equal(all(s.w), was); assert.equal(s.w.files.size, 0);
   await lib.clean({ ...s, run: 'unit01' }); assert.equal(all(s.w), was, 'a second clean changes nothing');
 });
+test('the same steps pass with the one lock on, as on the live site', async () => {
+  const s = await staging(); await s.w.set(WS + 'oneLockSwitch', { on: true, at: 1, by: 'x' }); const was = all(s.w), made = await lib.seed({ ...s, run: 'unit08', html, oneLock: true }); s.boys(made.ids);
+  const x = { ...s, html, ...made, oneLock: true }; await lib.before(x); x.id = await lib.upload(x); assert.deepEqual(await lib.after(x), { approved: 3, pending: 0, sentBack: 1 });
+  await s.w.set(WS + 'oneLock/' + made.ids[lib.FAR], null); assert.equal((await s.call('b1', { action: 'open', id: x.id })).status, 403, 'nobody opened it: closed, also with the class switch on');
+  await lib.clean({ ...s, run: 'unit08', before: made.before }); assert.equal(all(s.w), was);
+});
 test('it also cleans up exactly after stopping anywhere: at every single call, or with only the file saved', async () => {
   for (let stop = 1, finished = false; !finished; stop += 1) {
     const s = await staging(), was = all(s.w), made = await lib.seed({ ...s, run: 'unit02', html }); s.boys(made.ids); let n = 0;
@@ -40,7 +46,7 @@ test('it also cleans up exactly after stopping anywhere: at every single call, o
 test('it refuses to start over somebody else\'s records, and never removes them', async () => {
   for (const p of ['campaign', 'campaignActivity', 'campaignHistory']) { const s = await staging(); await s.w.set('teacherAddons/' + p, { id: 'x', uid: 'other' }); const was = all(s.w); await assert.rejects(lib.seed({ ...s, run: 'unit04', html }), /not touched/); await lib.clean({ ...s, run: 'unit04' }); assert.equal(all(s.w), was); }
   const s = await staging(), id = lib.idsOf('unit05')[3]; await s.w.set(WS + 'classes/' + id, { name: 'B2', active: true }); await assert.rejects(lib.clean({ ...s, run: 'unit05' }), /not from this run/); assert.ok(await s.w.get(WS + 'classes/' + id));
-  const t = await staging(); await t.w.set(WS + 'oneLockSwitch', true); await assert.rejects(lib.seed({ ...t, run: 'unit06', html }), /NOT VERIFIED/); assert.throws(() => lib.idsOf('../x'));
+  const t = await staging(); await t.w.set(WS + 'oneLockSwitch', { on: true }); await assert.rejects(lib.seed({ ...t, run: 'unit06', html }), /NOT VERIFIED/); assert.throws(() => lib.idsOf('../x'));
 });
 test('a broken server is noticed: the check is not a rubber stamp', async () => {
   const s = await staging(), made = await lib.seed({ ...s, run: 'unit07', html }); s.boys(made.ids); const x = { ...s, html, ...made, call: async (a, b) => a === 'rebbi' && b.action === 'campaignReport' ? { status: 200, data: {} } : s.call(a, b) };
