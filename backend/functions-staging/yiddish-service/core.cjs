@@ -23,8 +23,14 @@ const stepsInSection=s=>Math.max(1,Math.ceil(((s&&s.words)||[]).length/4));
 function stepsOpen(c,track){const n=c.unlockedSteps&&c.unlockedSteps[track];if(Number.isInteger(n))return n;let s=0;const secs=Array.isArray(c.sections)?c.sections:[];for(let k=0;k<Math.min(Number(c.unlocked?.[track])||0,secs.length);k++)s+=stepsInSection(secs[k]);return s}
 // Number of sections a student must be able to enter to reach the given step.
 function sectionsForSteps(sections,steps){let s=0,k=0;while(k<sections.length&&s<steps){s+=stepsInSection(sections[k]);k++}return k}
+// Which story a request is about (issue 1591). Old Story 1 pages send none. Anything but the numbers 1, 2 and 3 is refused before a record is
+// read or written, so a wrong or newer story can never fall back to Story 1.
+function storyNumber(b){if(b.story===undefined)return 1;if(b.story===1||b.story===2||b.story===3)return b.story;fail(400,'Unknown story.')}
 function publicRound(r){if(!r)return null;return {id:r.id,group:r.group,part:Number.isInteger(r.part)?r.part:null,index:r.index,total:r.items.length,finished:r.index===r.items.length,question:r.items[r.index]||null}}
-function makeService(store,verifyTeacher,now=Date.now){
+// story3 (The Holy Tailor) is never in this repository, which is public: `story3` is a function that gives its content from private storage
+// (built by scripts/yiddish-story3-build.cjs), or null; `mediaUrl` turns a picture or recording name into a short-lived private address.
+// Without them Story 3 does not exist: nothing of it is shown, read or saved.
+function makeService(store,verifyTeacher,now=Date.now,{story3:loadStory3=async()=>null,mediaUrl=async()=>null}={}){
 const get=async p=>(await store.get(p));
 const legacy=c=>['et','wt'].includes(c);
 const configPath=c=>!c||legacy(c)?'yiddishPrivate/config':'yiddishPrivate/classes/'+WORKSPACE+'/'+c+'/config';
@@ -97,14 +103,22 @@ async function identity(body){
  return {id:session.studentId,name:row.profile?.name||row.classRecord.members[session.studentId].name||session.studentId,classId};
 }
 
-// ---- Story 2 (Living Dream) ----
-// Kept apart from Story 1: its own config and progress paths, so Story 1 records are never rewritten.
-// Its stages and words come from story2.json; the saved config only holds the open steps per track.
-const config2Path=c=>!c||legacy(c)?'yiddishPrivate/story2/config':'yiddishPrivate/classes/'+WORKSPACE+'/'+c+'/story2/config';
-const student2Path=(c,id)=>legacy(c)?'yiddishPrivate/story2/students/'+id:'yiddishPrivate/classes/'+WORKSPACE+'/'+c+'/story2/students/'+id;
-const tracks2=c=>c&&!legacy(c)?{[c]:0}:{et:0,wt:0};
-function withStory2(saved,c){const t=tracks2(c),next={version:Number.isInteger(saved?.version)?saved.version:0,unlocked:{...t},unlockedSteps:{...t},sections:structuredClone(story2.sections)};for(const k of Object.keys(saved?.unlockedSteps||{}))if(Number.isInteger(saved.unlockedSteps[k])&&saved.unlockedSteps[k]>=0&&saved.unlockedSteps[k]<=story2.steps.length)next.unlockedSteps[k]=saved.unlockedSteps[k];for(const k of Object.keys(next.unlockedSteps))next.unlocked[k]=sectionsForSteps(next.sections,next.unlockedSteps[k]);return next}
-const cfg2=async c=>withStory2(await get(config2Path(c)),c);
+// ---- Story 2 (Living Dream) and Story 3 (The Holy Tailor) ----
+// Kept apart from Story 1 and from each other: each has its own config and progress paths, so no other story's records are rewritten.
+// Stages and words come from the story's own content; the saved config only holds the open steps per track.
+const laterConfigPath=(n,c)=>!c||legacy(c)?'yiddishPrivate/story'+n+'/config':'yiddishPrivate/classes/'+WORKSPACE+'/'+c+'/story'+n+'/config';
+const laterStudentPath=(n,c,id)=>legacy(c)?'yiddishPrivate/story'+n+'/students/'+id:'yiddishPrivate/classes/'+WORKSPACE+'/'+c+'/story'+n+'/students/'+id;
+const contentOf=async n=>n===2?story2:await loadStory3();
+const needContent=async n=>await contentOf(n)||fail(404,'Story '+n+' is not ready yet.');
+const laterTracks=c=>c&&!legacy(c)?{[c]:0}:{et:0,wt:0};
+function withLater(data,saved,c){const t=laterTracks(c),next={version:Number.isInteger(saved?.version)?saved.version:0,unlocked:{...t},unlockedSteps:{...t},sections:structuredClone(data.sections)};for(const k of Object.keys(saved?.unlockedSteps||{}))if(Number.isInteger(saved.unlockedSteps[k])&&saved.unlockedSteps[k]>=0&&saved.unlockedSteps[k]<=data.steps.length)next.unlockedSteps[k]=saved.unlockedSteps[k];for(const k of Object.keys(next.unlockedSteps))next.unlocked[k]=sectionsForSteps(next.sections,next.unlockedSteps[k]);return next}
+const laterCfg=async(n,data,c)=>withLater(data,await get(laterConfigPath(n,c)),c);
+// The part of Story 3 that a class may see: its open steps only (a teacher: all of them).
+const story3Lesson=(d,steps)=>({title:d.title,titleYi:d.titleYi,steps:d.steps,known:d.known.slice(0,steps),words:d.words.filter(w=>w.step<steps),questions:d.questions.filter(q=>q.step<steps),sentences:Object.fromEntries(d.words.filter(w=>w.step<steps&&d.sentences[w.yi]).map(w=>[w.yi,d.sentences[w.yi]]))});
+async function story3Reader(d,steps){
+ const last=steps?d.steps[steps-1]:null,open=last?d.paras.filter(p=>p.p<=last.last):[],pictures=last?d.pictures.filter(p=>p.at<last.end):[];
+ return {...story3Lesson(d,steps),paras:open,audio:last?await mediaUrl(d.audio):null,pictures:await Promise.all(pictures.map(async p=>({...p,src:await mediaUrl(p.src)})))};
+}
 // Story 1 is finished once every Story 1 word has been through a completed practice round,
 // which happens when the boy has finished a practice round in every Story 1 step.
 function story1Done(c,progress){const ids=(c.sections||[]).flatMap(s=>s.words||[]);const p=progress||{};return ids.length>0&&ids.every(id=>Number(p[id]?.rounds)>=1)}
@@ -119,13 +133,14 @@ async function practice(b,who,c,path,opts){
 function allowed(c,who,g){if(!Number.isInteger(g)||g<0||g>3||g>=c.unlocked[who.classId]||!c.sections[g].verified)fail(403,'This section is not open yet.')}
 return async function handle(b,ip='unknown'){
  if(!b||typeof b.action!=='string')fail(400,'Choose an action.');
+ const story=storyNumber(b);
  if(b.action.startsWith('teacher')){
   const access=await teacher(b.idToken,b.classId),classId=access.classId;
   if(legacy(classId)&&!access.owner)fail(403,'Legacy B3 lesson editing is available to the owner during migration.');
   if(b.action==='teacherLoad'){
    const [c,classRow]=await Promise.all([cfg(classId),get('b3Games/workspaces/'+WORKSPACE+'/classes/'+classId)]);
    const members=legacy(classId)&&access.owner?await get('posukPractice/allowedStudents'):classRow?.members;
-   const roster={},students={},students2={};
+   const roster={},students={},students2={},students3={},d3=await loadStory3();
    for(const [id,v] of Object.entries(members||{})){
     if(v.active===false)continue;
     const memberships=legacy(classId)?await get('b3Games/students/'+id+'/memberships'):null;
@@ -133,12 +148,20 @@ return async function handle(b,ip='unknown'){
     if(!studentClass)continue;
     roster[id]={name:v.name||id,classId:studentClass};
     students[id]=await get(studentPath(classId,id))||{};
-    students2[id]=await get(student2Path(classId,id))||{};
+    students2[id]=await get(laterStudentPath(2,classId,id))||{};
+    if(d3)students3[id]=await get(laterStudentPath(3,classId,id))||{};
    }
-   return {config:c,roster,students,classId,storyGranted:await storyGranted(classId),storyTimes:await storyTimes(),owner:access.owner,story2:{config:await cfg2(classId),students:students2,teacherOnly:true}};   // teacherOnly: open steps alone decide (issue 1580)
+   return {config:c,roster,students,classId,storyGranted:await storyGranted(classId),storyTimes:await storyTimes(),owner:access.owner,story2:{config:await laterCfg(2,story2,classId),students:students2,teacherOnly:true},...(d3?{story3:{config:await laterCfg(3,d3,classId),students:students3,teacherOnly:true,...story3Lesson(d3,d3.steps.length)}}:{})};   // teacherOnly: open steps alone decide (issue 1580)
   }
   // Only the words in this class's Story 1 lessons: no students, no progress. The story reader colors them for the teacher as for the boys.
   if(b.action==='teacherStory1Words')return {classId,story1Words:story1Words(await cfg(classId))};
+  // The whole of Story 3 for the class's own teacher: no students, no progress.
+  if(b.action==='teacherStoryContent'){
+   if(story!==3)fail(400,'Only Story 3 is given this way.');
+   if(!await storyGranted(classId))fail(403,'The admin has not given this class a Yiddish story yet.');
+   const d=await needContent(3);
+   return {story:3,classId,story1Words:story1Words(await cfg(classId)),content:await story3Reader(d,d.steps.length)};
+  }
   if(b.action==='teacherSaveTimes'){
    if(!access.owner)fail(403,'Only the owner account can change the story times.');
    const v=validateTimes(b.starts,b.ends);
@@ -155,6 +178,7 @@ return async function handle(b,ip='unknown'){
   // the real server value and re-runs the function with that value; only the
   // decision from the final (committed) pass is used.
   if(b.action==='teacherSave'){
+   if(story!==1)fail(400,'Only the Story 1 lesson can be edited.');
    // Saves the lesson content (audio sections and words). Unlock levels are
    // never written here; they are saved one track at a time with
    // teacherSetUnlock so ET and WT stay independent.
@@ -180,20 +204,20 @@ return async function handle(b,ip='unknown'){
    if(outcome)fail(outcome.code,outcome.message);
    return {config:await cfg(classId)};
   }
-  if(b.action==='teacherSetUnlock'&&b.story===2){
-   // Opens Story 2 stages for one track. Only the open-step numbers are saved for Story 2;
+  if(b.action==='teacherSetUnlock'&&story!==1){
+   // Opens Story 2 or 3 stages for one track. Only that story's open-step numbers are saved;
    // they alone decide which steps the boys can use (issue 1580).
    if(!await storyGranted(classId))fail(403,'The admin has not given this class a Yiddish story yet.');
-   const track=String(b.track||''),steps=b.steps,expected=b.expectedSteps;
+   const data=await needContent(story),track=String(b.track||''),steps=b.steps,expected=b.expectedSteps;
    if(!validKey(track))fail(400,'Choose a valid track.');
    if(!legacy(classId)&&track!==classId)fail(400,'Settings must belong to the selected class.');
    if(legacy(classId)&&!legacy(track))fail(400,'Choose ET or WT.');
-   if(!Number.isInteger(steps)||steps<0||steps>story2.steps.length)fail(400,'Choose a valid number of open steps.');
+   if(!Number.isInteger(steps)||steps<0||steps>data.steps.length)fail(400,'Choose a valid number of open steps.');
    if(expected!==undefined&&expected!==null&&!Number.isInteger(expected))fail(400,'Choose a valid number of open steps.');
    let outcome=null;
-   await store.tx(config2Path(classId),cur=>{
+   await store.tx(laterConfigPath(story,classId),cur=>{
     outcome=null;
-    const base=withStory2(cur,classId);
+    const base=withLater(data,cur,classId);
     if(!Object.hasOwn(base.unlockedSteps,track)){outcome={code:400,message:'This track is not part of these lesson settings.'};return cur}
     const current=base.unlockedSteps[track];
     if(current===steps)return cur;
@@ -201,9 +225,9 @@ return async function handle(b,ip='unknown'){
     return {version:base.version,unlockedSteps:{...base.unlockedSteps,[track]:steps}};
    });
    if(outcome)fail(outcome.code,outcome.message,outcome.current===undefined?undefined:{track,current:outcome.current});
-   const saved=await cfg2(classId);
+   const saved=await laterCfg(story,data,classId);
    if(saved.unlockedSteps[track]!==steps)fail(500,'Could not confirm the save. Please try again.');
-   return {config:saved,track,steps,story:2};
+   return {config:saved,track,steps,story};
   }
   if(b.action==='teacherSetUnlock'){
    // Changes the open steps of exactly one track. It does not bump the lesson
@@ -260,24 +284,31 @@ return async function handle(b,ip='unknown'){
   fail(403,'Your class does not have a Yiddish story yet.');
  }
 
- if(b.story===2){
-  // The teacher's open steps for this class decide alone who reads and practices Story 2 (owner, 27 Dec 2026, issue 1580).
-  // Finishing Story 1 is reported (story1Done) but is not needed.
-  const p1=await get(path)||{},done=story1Done(c,p1.words),c2=await cfg2(who.classId),path2=student2Path(who.classId,who.id);
+ if(story!==1){
+  // The teacher's open steps for this class decide alone who reads and practices Story 2 and Story 3 (owner, 27 Dec 2026, issue 1580).
+  // Finishing an earlier story is not needed; a finished Story 1 is only reported (story1Done).
+  const data=await contentOf(story);
+  if(!data){if(b.action==='status')return {student:who,story,locked:true,notReady:true};fail(404,'Story '+story+' is not ready yet.')}
+  const p1=await get(path)||{},done=story1Done(c,p1.words),c2=await laterCfg(story,data,who.classId),path2=laterStudentPath(story,who.classId,who.id);
   const openSteps=Number(c2.unlockedSteps[who.classId])||0,partsIn=s=>Math.max(1,Math.ceil(s.words.length/4)),stepsBefore=g=>c2.sections.slice(0,g).reduce((n,s)=>n+partsIn(s),0);
+  // What he did in the story between, for the review words and the word colors (read only).
+  const between=story===3?(await get(laterStudentPath(2,who.classId,who.id)))?.words||{}:{};
   // story1Words: the words in this class's own Story 1 lessons (the same for every boy, no progress), for the story colors.
   // The last step a round uses; a round without a step uses its whole section.
   const lastStep=(g,part)=>stepsBefore(g)+(Number.isInteger(part)?part+1:partsIn(c2.sections[g])),closed=r=>lastStep(r.group,r.part)>openSteps;
-  if(b.action==='status'){const p2=await get(path2)||{};return {student:who,story:2,locked:openSteps<1,story1Done:done,config:c2,story1Words:story1Words(c),progress:p2.words||{},story1Progress:p1.words||{},round:p2.round&&!closed(p2.round)?publicRound(p2.round):null}}
-  if(openSteps<1)fail(403,'Your teacher has not opened Story 2 yet.');
+  if(b.action==='status'){const p2=await get(path2)||{};return {student:who,story,locked:openSteps<1,story1Done:done,config:c2,story1Words:story1Words(c),progress:p2.words||{},story1Progress:p1.words||{},round:p2.round&&!closed(p2.round)?publicRound(p2.round):null,...(story===3?{content:story3Lesson(data,openSteps)}:{})}}
+  if(openSteps<1)fail(403,'Your teacher has not opened Story '+story+' yet.');
+  // The text, timings and private picture and recording addresses of the open steps.
+  if(b.action==='storyContent'&&story===3)return {student:who,story,openSteps,story1Words:story1Words(c),content:await story3Reader(data,openSteps)};
   if(b.action==='start'&&(b.part===undefined||b.part===null)&&c2.sections[b.group]&&lastStep(b.group,null)>openSteps)fail(403,'This step is not open yet.');
-  if(b.action==='storyAnswer'&&Number(b.paragraph)<=c2.sections[b.group]?.last&&story2.steps.findIndex(s=>Number(b.paragraph)>=s.first&&Number(b.paragraph)<=s.last)>=openSteps)fail(403,'This step is not open yet.');
+  if(b.action==='storyAnswer'&&Number(b.paragraph)<=c2.sections[b.group]?.last&&data.steps.findIndex(s=>Number(b.paragraph)>=s.first&&Number(b.paragraph)<=s.last)>=openSteps)fail(403,'This step is not open yet.');
   const p1w=p1.words||{};
-  // Review words: the Story 1 words that come up in this stage ("From Story 1"), then
-  // earlier Story 2 words, then other Story 1 words. Up to 4, like Story 1.
-  return practice(b,who,c2,path2,{closed,pool:[...words2,...words],review:({stepNo,earlier,prog,shuffle})=>{const cred=x=>Number((prog[x]||p1w[x])?.credits||0);const out=[];const add=list=>{for(const x of list)if(out.length<4&&!out.includes(x))out.push(x)};add(shuffle(story2.known[stepNo-1]||[]));add(shuffle(earlier).sort((x,y)=>cred(x)-cred(y)));add(shuffle(c.sections.flatMap(s=>s.words)).sort((x,y)=>cred(x)-cred(y)));return out}});
+  // Review words: the earlier words that come up in this stage, then this story's earlier words, then other earlier words. Up to 4, like Story 1.
+  // Story 3 answers never use a word of a closed step: his page does not have it.
+  const own=story===2?words2:[...words2,...data.words.filter(w=>w.step<openSteps)],before=[...c.sections.flatMap(s=>s.words),...(story===3?words2.map(w=>w.id):[])];
+  return practice(b,who,c2,path2,{closed,pool:[...own,...words],review:({stepNo,earlier,prog,shuffle})=>{const cred=x=>Number((prog[x]||between[x]||p1w[x])?.credits||0);const out=[];const add=list=>{for(const x of list)if(out.length<4&&!out.includes(x))out.push(x)};add(shuffle(data.known[stepNo-1]||[]));add(shuffle(earlier).sort((x,y)=>cred(x)-cred(y)));add(shuffle(before).sort((x,y)=>cred(x)-cred(y)));return out}});
  }
- if(b.action==='status'){const p=await get(path)||{};return {student:who,config:c,progress:p.words||{},round:publicRound(p.round),storyTimes:await storyTimes(),story1Done:story1Done(c,p.words),story2Open:Number((await cfg2(who.classId)).unlockedSteps[who.classId])>0}}
+ if(b.action==='status'){const p=await get(path)||{},d3=await loadStory3();return {student:who,config:c,progress:p.words||{},round:publicRound(p.round),storyTimes:await storyTimes(),story1Done:story1Done(c,p.words),story2Open:Number((await laterCfg(2,story2,who.classId)).unlockedSteps[who.classId])>0,...(d3?{story3Open:Number((await laterCfg(3,d3,who.classId)).unlockedSteps[who.classId])>0}:{})}}
  return practice(b,who,c,path,{pool:words});
 }}
-module.exports={makeService,defaults,validateConfig,hash,publicRound,stepsOpen,sectionsForSteps};
+module.exports={makeService,storyNumber,defaults,validateConfig,hash,publicRound,stepsOpen,sectionsForSteps};
