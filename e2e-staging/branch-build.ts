@@ -22,6 +22,8 @@ export async function branchBuild(browser: Browser, site: string): Promise<Brows
     await c.route(MAIN + '/**', route => {
       const p = decodeURIComponent(new URL(route.request().url()).pathname), file = path.join(root, p.endsWith('/') ? p + 'index.html' : p);
       if (p.startsWith('/__/')) return route.fallback();
+      const lab = /^\/labs\/([a-z0-9-]+)$/.exec(p); // the site's own 404.html turns /labs/<name> into this
+      if (lab) return route.fulfill({ contentType: TYPES.html, body: `<script>location.replace('/labs/?lab=${lab[1]}')</script>` });
       if (!file.startsWith(root) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: 'not in this build' });
       return route.fulfill({ body: fs.readFileSync(file), contentType: TYPES[path.extname(file).slice(1)] || 'application/octet-stream', headers: { 'cache-control': 'no-store' } });
     });
