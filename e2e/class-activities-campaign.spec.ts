@@ -26,23 +26,24 @@ async function open(page: Page, w: any, who: any, file: string) {
 const shot = (p: Page, name: string) => p.screenshot({ path: test.info().outputPath(name + '.png') });
 const fits = (p: Page) => p.evaluate(() => { const b = document.getElementById('box')!; return { page: document.documentElement.scrollHeight <= innerHeight, box: b.scrollHeight <= b.clientHeight + 1 }; });
 
-test('one upload for all 23 sections, by grade, with every class named first', async ({ page }) => {
-  const { w, ids } = await school(); await open(page, w, me, 'teacher.html'); await expect(page.locator('#app')).toBeVisible();
-  await page.locator('#openUpload').click();
-  await page.locator('#title').fill('Kind acts'); await page.locator('#file').setInputFiles({ name: 'a.html', mimeType: 'text/html', buffer: Buffer.from(FILE) });
-  await page.getByRole('button', { name: 'Other grades and classes' }).click();
-  const dlg = page.locator('#dlg'); await expect(dlg.locator('.sharesum')).toContainText('up to 40');
-  for (const id of ids) await dlg.locator(`[data-class="${id}"] input`).check();
-  await expect(dlg.locator('.sharesum')).toContainText('23 classes chosen'); await shot(page, '01-23-chosen');
-  await dlg.getByRole('button', { name: 'Use these classes' }).click();
-  for (const box of await page.locator('#classes label:not(.extra) input').all()) await box.uncheck();
-  await page.locator('#upload').click(); await expect(dlg).toContainText('Upload for 23 classes?'); await shot(page, '02-confirm-23');
-  expect(w.data.teacherAddons.profile).toBeUndefined();
-  await dlg.getByRole('button', { name: 'Upload' }).click(); await expect(page.locator('#uploadErr')).toContainText('Uploaded');
+test('the approved file goes once to all 23 approved sections, each named first', async ({ page }) => {
+  const { w, ids } = await school(); await w.set('b3Games/workspaces/b3-2026/classes/sec20/toolGrants', null);
+  await open(page, w, me, 'teacher.html'); await expect(page.locator('#app')).toBeVisible(); expect(await overlapsAtEverySize(page)).toEqual([]); await page.setViewportSize({ width: 1366, height: 768 });
+  await page.getByRole('button', { name: 'Mivtza: all classes' }).click(); await expect(page).toHaveURL(/campaign-report\.html$/);
+  const go = page.getByRole('button', { name: 'Upload for all 23 classes' }); await expect(go).toBeVisible(); await expect(page.locator('.grade')).toHaveCount(5);
+  await expect(page.locator('#box')).toContainText('B6 WT · Morning'); await expect(page.locator('#box')).toContainText('off in 1 of them'); await shot(page, '01-before-upload');
+  expect(await fits(page)).toEqual({ page: true, box: true }); expect(await overlapsAtEverySize(page)).toEqual([]); await page.setViewportSize({ width: 1366, height: 768 });
+  const choose = (html: string) => page.getByLabel('The approved file').setInputFiles({ name: 'a.html', mimeType: 'text/html', buffer: Buffer.from(html) });
+  await go.click(); await expect(page.locator('#status')).toContainText('choose the approved file');
+  await page.getByLabel('Title').fill('Kind acts'); await choose(FILE + ' '); await go.click(); await expect(page.locator('#status')).toContainText('not the approved mivtza file'); expect(w.data.teacherAddons.profile).toBeUndefined();
+  await choose(FILE); await go.click(); await expect(page.locator('.tile')).toHaveCount(23); await shot(page, '02-uploaded');
   expect(Object.keys((Object.values(w.data.teacherAddons.profile)[0] as any).classIds).sort()).toEqual(ids);
-  await expect(page.locator('#uploadDlg')).toBeHidden();
-  await page.getByRole('button', { name: 'More actions' }).click(); await page.getByRole('menuitem', { name: 'All classes report' }).click();
-  await expect(page).toHaveURL(/campaign-report\.html\?id=ad_/); await expect(page.locator('.tile')).toHaveCount(23);
+  await page.reload(); await expect(page.locator('.tile')).toHaveCount(23); await expect(page.getByRole('button', { name: /Upload/ })).toHaveCount(0);
+  await page.goto(SITE + '/class-activities/teacher.html'); await page.getByRole('button', { name: 'More actions' }).click();
+  for (const no of ['Delete', 'Replace file', 'Reset progress']) await expect(page.getByRole('menuitem', { name: no })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Which classes' }).click(); await expect(page.locator('#dlg .sharerows [data-class]')).toHaveCount(23);
+  await page.locator('#dlg [data-class=sec04] input').uncheck(); await page.locator('#dlg').getByRole('button', { name: 'Next' }).click(); await page.locator('#dlg').getByRole('button', { name: 'Save' }).click(); await expect(page.locator('#status')).toHaveText('Classes saved.');
+  expect(Object.keys((Object.values(w.data.teacherAddons.profile)[0] as any).classIds)).toHaveLength(22);
 });
 
 test('the report: all classes at a glance, one class, the file, and a class that cannot be read', async ({ page }) => {
@@ -50,7 +51,7 @@ test('the report: all classes at a glance, one class, the file, and a class that
   await send(id, 'a0', 'sec01', 'e1', 'I helped'); await send(id, 'a0', 'sec01', 'e2', 'I helped'); await send(id, 'b0', 'sec01', 'e3', 'I shared <b>snack</b>'); await send(id, 'a22', 'sec23', 'e1', 'I called my Zaidy');
   await decide(id, 'sec01', 'a0', 'e1', 'approve'); await decide(id, 'sec01', 'a0', 'e2', 'approve'); await decide(id, 'sec01', 'b0', 'e3', 'sendBack', 'r0', 1, 'With whom?');
   await w.set('b3Games/workspaces/b3-2026/classes/sec20/toolGrants', null);
-  await open(page, w, me, 'campaign-report.html?id=' + id);
+  await open(page, w, me, 'campaign-report.html');
   await expect(page.locator('.tile')).toHaveCount(23); await expect(page.locator('.grade')).toHaveCount(5);
   await expect(page.locator('#totals')).toContainText('2approved acts'); await expect(page.locator('#totals')).toContainText('1waiting'); await expect(page.locator('#totals')).toContainText('1possible repeat to check');
   await expect(page.locator('[data-class=sec20]')).toContainText('Class Activities is off'); await expect(page.locator('[data-class=sec07]')).toContainText('0 approved');
@@ -75,9 +76,9 @@ test('the report: all classes at a glance, one class, the file, and a class that
 });
 
 test('a rebbi gets no report and no menu entry', async ({ page }) => {
-  const { w, give } = await school(), id = await give();
-  await open(page, w, teacher('r0'), 'campaign-report.html?id=' + id); await expect(page.locator('#msg')).toContainText('not available'); await expect(page.locator('#app')).toBeHidden();
+  const { w, give } = await school(); await give();
+  await open(page, w, teacher('r0'), 'campaign-report.html'); await expect(page.locator('#msg')).toContainText('not available'); await expect(page.locator('#app')).toBeHidden();
   await w.run(teacher('r0'), { action: 'upload', name: 'Mine', classIds: ['sec01'], html: FILE });
-  await page.goto(SITE + '/class-activities/teacher.html'); await page.getByRole('button', { name: 'More actions' }).click();
+  await page.goto(SITE + '/class-activities/teacher.html'); await expect(page.locator('#campaignBtn')).toBeHidden(); await page.getByRole('button', { name: 'More actions' }).click();
   await expect(page.getByRole('menuitem', { name: 'Which classes' })).toBeVisible(); await expect(page.getByRole('menuitem', { name: 'All classes report' })).toHaveCount(0);
 });

@@ -1,47 +1,73 @@
 'use strict';
-// Class Activities: one activity for many classes, and one read-only report of it (issue #1683, docs/class-activities-campaign.md).
-//   teacherAddons/campaignOwner = '<uid>'   the ONE account that may give ITS OWN activities to classes it does not teach, and read the
-//                                           all-classes report of ITS OWN activities. Missing = nobody. No browser can read or write it.
-// This is not the "site owner" setting: it opens no other teacher's activity, no class's approvals and no boy's saved work, and it cannot
-// approve or change an act. The class's own rebbi still does that. Locks, points and records are not touched here: this file only reads.
+// Class Activities: ONE approved activity for ONE approved list of classes, and one read-only report of it (issue #1683, docs/class-activities-campaign.md).
+// Server-only records (no browser can read or write them):
+//   teacherAddons/campaign = {uid,schoolId,classes:{<class>:true},sha256}   the owner's grant: who, which school, exactly which classes, exactly which file
+//   teacherAddons/campaignActivity = {id,at}                                the one activity made with it (once)
+//   teacherAddons/campaignHistory/<activity>/<class> = time                 every class it was ever given to (never removed)
+// The grant opens nothing else: no other activity (also not another one of his own), class, approval, answer or saved work. It cannot approve.
+// The class's own rebbi does that. Locks and points are not touched. The grant is checked again on every call; delete it and it is over.
 // The same file is kept, byte for byte, in backend/functions and backend/functions-staging (a test checks that).
 const approval=require('./class-activities-approval.cjs');
 const {validId}=require('./teacher-student-files-core.cjs');
-const base='b3Games/workspaces/b3-2026/';
-const OWNER_PATH='teacherAddons/campaignOwner';
+const base='b3Games/workspaces/b3-2026/',ROOT='teacherAddons/';
+const GRANT=ROOT+'campaign',MADE=ROOT+'campaignActivity',HISTORY=ROOT+'campaignHistory/';
+const GRADES=['B2','B3','B4','B5','B6'],MAX=40,CLAIM_MS=5*60000;
 const RANK={approved:3,pending:2,sent_back:1};
+const fail=(message,code)=>Object.assign(new Error(message),{code});
 
-// A verified adult sign-in whose uid is exactly the recorded one.
-async function isCampaignOwner({get,identity,stagingPassword}){
-  if(!identity||!identity.uid||identity.b3StudentRole)return false;
+// The grant, only for a verified adult sign-in whose uid is exactly the one in it. Anything missing or odd in it = no grant.
+async function grantFor({get,identity,stagingPassword}){
+  if(!identity||typeof identity.uid!=='string'||!identity.uid||identity.b3StudentRole)return null;
   const provider=identity.firebase?.sign_in_provider;
   const google=provider==='google.com'&&identity.email_verified===true,test=!!stagingPassword&&identity.b3StagingAccount===true&&provider==='password';
-  if(!google&&!test)return false;
-  const uid=await get(OWNER_PATH);
-  return typeof uid==='string'&&uid!==''&&uid===identity.uid;
+  if(!google&&!test)return null;
+  const g=await get(GRANT);
+  if(!g||typeof g!=='object'||g.uid!==identity.uid||!validId(g.schoolId)||typeof g.sha256!=='string'||!/^[0-9a-f]{64}$/.test(g.sha256)||!g.classes||typeof g.classes!=='object')return null;
+  const ids=Object.keys(g.classes);
+  if(!ids.length||ids.length>MAX||ids.some(c=>!validId(c)||g.classes[c]!==true))return null;
+  const made=await get(MADE);
+  return{uid:g.uid,schoolId:g.schoolId,sha256:g.sha256,classes:ids,made:made&&typeof made.id==='string'?made:null};
 }
+// Is this record the campaign's one activity, and his own?
+const isHis=(grant,record)=>!!grant&&!!record&&record.owner===grant.uid&&!!grant.made&&grant.made.id===record.id&&record.state.campaign===true;
+
+// The approved classes as they are now. A class is refused unless it is in use, in the approved school, in B2-B6 and not a test class.
+async function approvedClasses({get,grant,classCard}){
+  const cards=await Promise.all(grant.classes.map(async c=>({id:c,card:await classCard(get,c)})));
+  const ok=({card})=>!!card&&card.schoolId===grant.schoolId&&GRADES.includes(card.grade)&&!card.test;
+  const sort=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
+  return{classes:cards.filter(ok).map(x=>x.card).sort(sort),refused:cards.filter(x=>!ok(x)).map(x=>x.id)};
+}
+
+// Only once: two presses, two tabs, or a second try later never make a second activity.
+async function claim({store,grant,id,now}){
+  const seen=grant.made;
+  if(seen&&(now()-(Number(seen.at)||0)<CLAIM_MS||await store.get(ROOT+'owners/'+seen.id)))throw fail('The mivtza was already uploaded. There can only be one.',409);
+  let got=false;
+  await store.transaction(MADE,cur=>{got=(cur&&cur.id||'')===(seen?seen.id:'');return got?{id,at:now()}:cur});
+  if(!got)throw fail('The mivtza was already uploaded. There can only be one.',409);
+}
+const release=({store,id})=>store.transaction(MADE,cur=>cur&&cur.id===id?null:cur);
 
 const plain=t=>String(t||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const tally=statuses=>({approved:statuses.filter(s=>s==='approved').length,pending:statuses.filter(s=>s==='pending').length,sentBack:statuses.filter(s=>s==='sent_back').length});
 
-// Every class this one activity is in, or has a record from. A class that could not be read has counts null, never 0.
-// detail: '' = numbers only (no boy's name is read), a class id = that class's acts, 'all' = every act.
+// Only the classes this activity is in or was ever given to; no other class is looked at. One that could not be read has counts null, never 0.
+// detail: '' = numbers only (no boy's name is read), one of those classes = its acts, 'all' = every act.
 async function report({store,record,detail,cleanText}){
   const get=store.get,id=record.id,given=record.profile.classIds||{};
-  const ids=[...new Set([...await store.keys(base+'classes'),...Object.keys(given)])].filter(validId);
-  const all=await Promise.all(ids.map(async c=>{
-    const assigned=given[c]===true;
+  const ids=[...new Set([...Object.keys(given),...Object.keys(await get(HISTORY+id)||{})])].filter(validId);
+  if(detail&&detail!=='all'&&!ids.includes(detail))throw fail('That class is not in this report.',404);
+  const classes=(await Promise.all(ids.map(async c=>{
     let acts=null;
     try{
       const boys=await get(`${approval.ROOT}${c}/${id}/students`)||{};
       acts=Object.entries(boys).filter(([b])=>validId(b)).flatMap(([b,list])=>approval.rowsOf(list).map(e=>({c,b,e,key:b+'/'+e.id})));
     }catch(_){/* shown as "could not be read" */}
-    if(!assigned&&acts&&!acts.length)return null;
     const [name,grant,active,archived]=await Promise.all(['name','toolGrants/class-activities','active','archived'].map(k=>get(`${base}classes/${c}/${k}`).catch(()=>undefined)));
     // on: is Class Activities switched on for this class? null = not known.
-    return{id:c,name:cleanText(name,60)||c,assigned,inUse:active!==false&&archived!==true,on:c==='et'||c==='wt'?true:grant===undefined?null:grant===true,acts};
-  }));
-  const classes=all.filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
+    return{id:c,name:cleanText(name,60)||c,assigned:given[c]===true,inUse:active!==false&&archived!==true,on:c==='et'||c==='wt'?true:grant===undefined?null:grant===true,acts};
+  }))).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
   const acts=classes.flatMap(c=>c.acts||[]);
   // The same boy and the same act id in two classes is one act in the school total; an approved copy wins.
   const best=new Map();
@@ -53,7 +79,7 @@ async function report({store,record,detail,cleanText}){
   for(const keys of same.values())if(keys.size>1){repeats+=keys.size-1;for(const k of keys)repeat.add(k)}
   const boys=(list,only)=>new Set(list.filter(a=>!only||a.e.status===only).map(a=>a.b)).size;
   const out={
-    activity:{id,name:record.profile.name},complete:classes.every(c=>c.acts!==null),
+    created:true,activity:{id,name:record.profile.name},complete:classes.every(c=>c.acts!==null),
     totals:{...tally([...best.values()]),boys:boys(acts),boysApproved:boys(acts,'approved'),repeats,inTwoClasses:acts.length-best.size},
     classes:classes.map(({acts:list,...c})=>({...c,counts:list&&tally(list.map(a=>a.e.status)),boys:list&&boys(list),repeats:list&&list.filter(a=>repeat.has(a.key)).length}))
   };
@@ -68,4 +94,4 @@ async function report({store,record,detail,cleanText}){
   });
   return out;
 }
-module.exports={OWNER_PATH,isCampaignOwner,report};
+module.exports={GRANT,MADE,HISTORY,grantFor,isHis,approvedClasses,claim,release,report};

@@ -1,5 +1,5 @@
-/* All classes report (class-activities/campaign-report.html): one activity, every class it was given to. It only reads.
- * The server gives it only to the account allowed to, and only for that account's own activity. Text is shown as text only.
+/* The mivtza for all its approved classes (class-activities/campaign-report.html): upload the approved file once, then one report that only reads.
+ * The server gives this only to the one account allowed to. The classes and the file are fixed on the server. Text is shown as text only.
  * A class that could not be read says so. It is never shown as 0, and the file cannot be downloaded without it. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -23,7 +23,7 @@
 
   function start() {
     var api = window.ClassActivitiesApi, el = api.el, $ = function (id) { return document.getElementById(id); }, PAGE = 50;
-    var id = new URLSearchParams(location.search).get('id') || '', data = null, open = null, tab = 'approved', boy = '', limit = PAGE, asked = 0;
+    var data = null, open = null, tab = 'approved', boy = '', limit = PAGE, asked = 0;
 
     function button(text, fn, cls) { var b = el('button', { type: 'button', 'class': cls || 'b' }, text); b.addEventListener('click', fn); return b; }
     function day(t) { var p = String(t).split('-'); return p.length === 3 ? new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : ''; }
@@ -42,7 +42,29 @@
     }
     function tools(nodes) { var b = $('tools'); b.textContent = ''; nodes.forEach(function (n) { b.appendChild(n); }); b.appendChild(el('span', { id: 'status', role: 'status' })); }
 
+    // Before the upload: every approved class by name, the title and the file. All the classes or none.
+    function create() {
+      $('name').textContent = 'Mivtza: all classes'; $('totals').textContent = ''; tools([]);
+      var bad = data.refused || [], off = data.classes.filter(function (c) { return !c.on; }), box = $('box'), form = el('div', { 'class': 'make' });
+      $('warn').hidden = !bad.length; $('warn').textContent = bad.length ? 'These approved classes cannot be used now: ' + bad.join(', ') + '. Nothing can be uploaded until that is fixed.' : '';
+      box.textContent = '';
+      var title = el('input', { type: 'text', maxlength: '60', 'aria-label': 'Title', placeholder: 'Title the boys see' }), file = el('input', { type: 'file', accept: '.html,.htm,text/html', 'aria-label': 'The approved file' });
+      var go = button('Upload for all ' + data.classes.length + ' classes', function () {
+        if (!title.value.trim() || !file.files[0]) { say('Give it a title and choose the approved file.', true); return; }
+        go.disabled = true; say('Uploading…');
+        file.files[0].text().then(function (html) { return api.call({ action: 'campaignCreate', name: title.value.trim(), html: html }); })
+          .then(function () { load(); }, function (e) { go.disabled = bad.length > 0; say(e.message || 'The upload did not work.', true); });
+      }, 'b go');
+      go.disabled = bad.length > 0;
+      [title, file, go].forEach(function (n) { form.appendChild(n); }); box.appendChild(form);
+      box.appendChild(el('p', { 'class': 'about' }, 'It can be uploaded only once. Boys in these classes see it right away, when Class Activities is open for them.' + (off.length ? ' Class Activities is off in ' + off.length + ' of them, so boys there cannot open it.' : '')));
+      byGrade(data.classes).forEach(function (g) {
+        var row = el('div', { 'class': 'grade' }); row.appendChild(el('b', {}, g.grade || 'Other'));
+        row.appendChild(el('span', {}, g.classes.map(function (c) { return c.name + (c.on ? '' : ' (off)'); }).join('  |  '))); box.appendChild(row);
+      });
+    }
     function overview() {
+      if (data.created === false) { create(); return; }
       open = null; $('name').textContent = data.activity.name + ': all classes'; totals();
       tools([button('Refresh', function () { load(true); }), button('Download for a spreadsheet', download)]); when();
       var box = $('box'); box.textContent = ''; box.scrollTop = 0;
@@ -67,7 +89,7 @@
       });
     }
 
-    function ask(detail) { return api.call({ action: 'campaignReport', id: id, detail: detail }).then(function (d) { if (!d || !d.totals || !Array.isArray(d.classes)) throw new Error('The report could not be read.'); return d; }); }
+    function ask(detail) { return api.call({ action: 'campaignReport', detail: detail }).then(function (d) { if (!d || (d.created !== false && !d.totals) || !Array.isArray(d.classes)) throw new Error('The report could not be read.'); return d; }); }
     function openClass(c) {
       var mine = ++asked; say('Loading ' + c.name + '…');
       ask(c.id).then(function (d) {

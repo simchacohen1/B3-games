@@ -6,6 +6,7 @@ const NAMES = ['B2 ET · Afternoon', 'B2 ET · Morning', 'B2 WT · Afternoon', '
   'B5 ET · Afternoon', 'B5 ET · Morning', 'B5 WT · Afternoon', 'B5 WT · Morning', 'B6 ET 1 · Afternoon', 'B6 ET 1 · Morning', 'B6 ET 2 · Afternoon', 'B6 ET 2 · Morning', 'B6 WT · Afternoon', 'B6 WT · Morning'];
 const SECTIONS = NAMES.map((name, i) => ({ id: 'sec' + String(i + 1).padStart(2, '0'), name }));
 const FILE = '<!doctype html><html><body><h1>Kind acts</h1><script>/* sols-approval-submit */</script></body></html>';
+const hash = t => require('node:crypto').createHash('sha256').update(t, 'utf8').digest('hex');
 const day = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 
 // Each section has two boys of its own and its own rebbi; boy "both" is in sec01 and sec02.
@@ -17,14 +18,14 @@ async function school({ on = true } = {}) {
     await w.set(`${WS}classes/${s.id}`, { name: s.name, active: true, schoolId: 'main', members, ...(on ? { toolGrants: { 'class-activities': true } } : {}) });
     await w.set(`${WS}teachers/r${i}`, { active: true, classIds: { [s.id]: true } });
   }
-  await w.set('teacherAddons/campaignOwner', OWNER_UID);
-  const ids = SECTIONS.map(s => s.id);
-  const give = async (classIds = ids, html = FILE) => (await w.run(me, { action: 'upload', name: 'Kind acts', classIds, html })).id;
+  const ids = SECTIONS.map(s => s.id), grant = { uid: OWNER_UID, schoolId: 'main', classes: Object.fromEntries(ids.map(c => [c, true])), sha256: hash(FILE) };
+  await w.set('teacherAddons/campaign', grant);
+  const give = async (html = FILE, who = me) => (await w.run(who, { action: 'campaignCreate', name: 'Kind acts', html })).id;
   const send = (id, who, classId, entryId, text, date = day()) => w.run(boy(who, classId), { action: 'approvalSubmit', id, entry: { id: entryId, date, category: 'Helped', text } });
   const decide = (id, classId, studentId, entryId, decision, rebbi = 'r' + ids.indexOf(classId), rev = 1, note) => w.run(teacher(rebbi), { action: 'approvalDecide', id, classId, studentId, entryId, rev, decision, note });
-  const report = (id, detail, who = me) => w.run(who, { action: 'campaignReport', id, ...(detail ? { detail } : {}) });
+  const report = (detail, who = me) => w.run(who, { action: 'campaignReport', ...(detail ? { detail } : {}) });
   // One class whose record cannot be read.
   const breakClass = classId => { const real = w.store.get; w.store.get = p => p.includes(`classActivityApprovals/b3-2026/${classId}/`) ? Promise.reject(new Error('down')) : real(p); return () => { w.store.get = real; }; };
-  return { w, ids, me, give, send, decide, report, breakClass };
+  return { w, ids, me, grant, give, send, decide, report, breakClass };
 }
 module.exports = { school, SECTIONS, FILE, WS, OWNER_UID, me, teacher, boy, core };

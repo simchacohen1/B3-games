@@ -76,8 +76,8 @@ test('a class that is off, archived, made up or locked is refused, and one class
   assert.deepEqual(inClasses(w, id), ['et']);
   await w.run(owner, { action: 'assign', id, add: ['b5'] });
   await assert.rejects(w.run(boy('s6', 'b5'), { action: 'open', id }), /locked/); // Class Activities is off there: giving the activity does not turn it on
-  for (let i = 0; i < 40; i++) await w.set('b3Games/workspaces/b3-2026/classes/c' + i, { name: 'B2 ' + i, active: true });
-  await code(w.run(owner, { action: 'assign', id, add: [...Array(40)].map((_, i) => 'c' + i) }), 400);
+  for (let i = 0; i < 20; i++) await w.set('b3Games/workspaces/b3-2026/classes/c' + i, { name: 'B2 ' + i, active: true });
+  await code(w.run(owner, { action: 'assign', id, add: [...Array(20)].map((_, i) => 'c' + i) }), 400);
 });
 
 test('the page: what a save would change, and the parts that are only for the owner', () => {

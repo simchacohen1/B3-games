@@ -38,6 +38,11 @@ select{height:40px;max-width:260px;border:1px solid #b9c7d6;border-radius:10px;b
 .item{display:grid;grid-template-columns:200px 150px minmax(0,1fr);gap:4px 14px;padding:8px 14px;border-bottom:1px solid #e6eef6;overflow-wrap:anywhere}
 .item small{display:block;color:var(--muted);font-size:13px}
 .item .rep{color:#8a4b00;font-weight:700}
+.make{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px}
+.make input[type=text]{flex:1;min-width:200px;height:44px;padding:0 12px;border:1px solid #b9c7d6;border-radius:10px;font:16px system-ui}
+.make input[type=file]{max-width:100%;font:15px system-ui}
+.b.go{background:#17733d;border-color:#17733d;color:#fff}
+.about{margin:0;padding:0 14px 12px;color:var(--ink);font-size:15px}
 .none{padding:40px 16px;text-align:center;color:var(--muted);font-size:17px}
 .more{padding:10px;text-align:center}
 @media (max-width:1000px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -63,6 +68,6 @@ select{height:40px;max-width:260px;border:1px solid #b9c7d6;border-radius:10px;b
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="common.js?v=20261229-approval1"></script>
-<script src="campaign-report.js?v=20261231-campaign1"></script>
+<script src="campaign-report.js?v=20261231-campaign2"></script>
 </body>
 </html>

@@ -1,114 +1,153 @@
 'use strict';
-// One activity for all 23 B2-B6 sections and one read-only report (issue #1683, docs/class-activities-campaign.md). Fictional only.
+// One approved mivtza for the approved B2-B6 sections and one read-only report (issue #1683, docs/class-activities-campaign.md). Fictional only.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { school, SECTIONS, FILE, WS, me, teacher, boy, core } = require('./helpers/class-activities-campaign-world.cjs'), Page = require('../class-activities/campaign-report.js');
 const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8').replace(/\r\n/g, '\n');
 const code = (p, c) => assert.rejects(p, e => { assert.equal(e.code, c, e.message); return true; });
 const classesOf = (w, id) => Object.keys(w.data.teacherAddons.profile[id].classIds).sort();
+const nothing = w => { assert.equal(w.files.size, 0); assert.equal(w.data.teacherAddons.profile, undefined); assert.equal(w.data.teacherAddons.campaignActivity, undefined); };
+const admin = { ...me, uid: 'adm' }; // an existing administrator in the pretend school
+const snap = v => JSON.stringify(v);
 
-test('one upload reaches all 23 sections, and every boy opens the same activity', async () => {
-  const { w, ids, give } = await school(); assert.equal(ids.length, 23);
+test('one upload reaches all 23 approved sections, and every boy opens the same activity', async () => {
+  const { w, ids, give, report } = await school(); assert.equal(ids.length, 23);
+  const before = await report(); assert.equal(before.created, false); assert.equal(before.classes.length, 23); assert.deepEqual(before.refused, []);
   const id = await give();
-  assert.deepEqual(classesOf(w, id), ids); assert.equal(w.files.size, 1); assert.equal(Object.keys(w.data.teacherAddons.profile).length, 1);
+  assert.deepEqual(classesOf(w, id), ids); assert.equal(w.files.size, 1); assert.deepEqual(Object.keys(w.data.teacherAddons.campaignHistory[id]).sort(), ids);
   for (const [i, c] of ids.entries()) {
-    assert.equal(w.data.teacherAddons.byClass[c][id], true);
     const url = new URL((await w.run(boy('a' + i, c), { action: 'open', id })).url);
     assert.equal((await core.serve({ id, token: url.searchParams.get('t'), store: w.store, bucket: w.bucket, now: Date.now, fetchDest: 'iframe' })).status, 200, c);
   }
   const m = await w.run(me, { action: 'mine' });
-  assert.equal(m.owner, true); assert.equal(m.maxClasses, 40); assert.equal(m.activities[0].approval, true); assert.equal(m.activities[0].classIds.length, 23);
+  assert.equal(m.owner, undefined, 'not the site owner'); assert.equal(m.maxClasses, undefined); assert.deepEqual(m.campaign, { id }); assert.equal(m.activities[0].campaign, true);
 });
 
-test('all or nothing: one bad class and nothing is written', async () => {
-  const { w, ids, give } = await school();
-  for (const bad of ['nope', 'old', 'arch', '../x', '__proto__']) { await assert.rejects(give([...ids, bad])); assert.equal(w.files.size, 0); assert.equal(w.data.teacherAddons.profile, undefined); }
-  for (let i = 0; i < 20; i++) await w.set(`${WS}classes/x${i}`, { name: 'B2 x' + i, active: true });
-  await code(give([...ids, ...[...Array(18)].map((_, i) => 'x' + i)]), 400); assert.equal(w.files.size, 0);
+test('only once: again, at the same moment, or after a failed save', async () => {
+  const a = await school(), done = await Promise.allSettled([a.give(), a.give(), a.give()]);
+  assert.equal(done.filter(r => r.status === 'fulfilled').length, 1); assert.equal(Object.keys(a.w.data.teacherAddons.profile).length, 1); assert.equal(a.w.files.size, 1); await code(a.give(), 409);
+  const b = await school(), real = b.w.store.update; b.w.store.update = async () => { throw new Error('down'); };
+  await assert.rejects(b.give(), /down/); assert.equal(b.w.data.teacherAddons.campaignActivity, undefined); b.w.store.update = real; await b.give();
 });
 
-test('adding, taking away, hiding, replacing: only his own activity', async () => {
-  const { w, ids, give } = await school(), id = await give(ids.slice(0, 20));
-  await w.run(me, { action: 'assign', id, add: ids.slice(20) }); assert.equal(classesOf(w, id).length, 23);
-  await w.run(me, { action: 'assign', id, remove: ['sec05'] }); assert.equal(classesOf(w, id).length, 22);
-  await w.set(`${WS}classes/sec06/active`, false); // no longer in use: replacing the file must still work and keep it
-  await w.run(me, { action: 'upload', id, name: 'Kind acts', classIds: classesOf(w, id), html: FILE }); assert.equal(classesOf(w, id).length, 22);
-  await w.run(me, { action: 'update', id, hidden: true }); await assert.rejects(w.run(boy('a0', 'sec01'), { action: 'open', id }), /hidden/);
-  const theirs = (await w.run(teacher('r3'), { action: 'upload', name: 'Not his', classIds: ['sec04'], html: FILE })).id;
-  for (const body of [{ action: 'assign', id: theirs, add: ['sec01'] }, { action: 'update', id: theirs, hidden: true }, { action: 'delete', id: theirs }, { action: 'campaignReport', id: theirs }]) await code(w.run(me, body), 404);
-  await assert.rejects(w.run(me, { action: 'upload', id: theirs, name: 'x', classIds: ['sec04'], html: FILE }));
-  assert.equal(w.data.teacherAddons.profile[theirs].name, 'Not his');
+test('only the approved file', async () => {
+  const { w, give, grant } = await school();
+  for (const html of [FILE + ' ', FILE.replace('Kind', 'Other'), '<html><body>x</body></html>']) await code(give(html), 400);
+  const plain = '<html><body>no approval</body></html>'; await w.set('teacherAddons/campaign/sha256', require('node:crypto').createHash('sha256').update(plain).digest('hex')); await code(give(plain), 400);
+  await w.set('teacherAddons/campaign', grant); await code(w.run(me, { action: 'campaignCreate', name: ' ', html: FILE }), 400); nothing(w);
 });
 
-test('the permission is narrow: no other class\'s approvals, answers, reports or lists', async () => {
-  const { w, give, send, report } = await school(), id = await give(); await send(id, 'a0', 'sec01', 'e1', 'I helped');
-  for (const body of [{ action: 'approvals' }, { action: 'approvalDecide', id, studentId: 'a0', entryId: 'e1', rev: 1, decision: 'approve' }, { action: 'report' }, { action: 'answers', id, studentId: 'a0' }, { action: 'progress', id }, { action: 'resetProgress', id }, { action: 'list' }, { action: 'open', id }])
-    await code(w.run(me, { ...body, classId: 'sec01' }), 403);
-  assert.equal((await report(id)).totals.pending, 1, 'still waiting for its own rebbi');
+test('all approved classes or nothing: another school, another grade, a test, archived, closed or missing class stops it', async () => {
+  const wrong = { far: 'B4 in another school', b10: 'B10', 'TEST-X': 'test class', old: 'not in use', arch: 'archived', staff: 'no grade', nope: 'does not exist' };
+  for (const c of Object.keys(wrong)) { const { w, give, report } = await school(); await w.set('teacherAddons/campaign/classes/' + c, true); assert.deepEqual((await report()).refused, [c], wrong[c]); await code(give(), 409); nothing(w); }
+  const { w, give } = await school(); await w.set(`${WS}classes/sec09/schoolId`, 'other'); await code(give(), 409); nothing(w); // moved to another school since
 });
 
-test('nobody else gets it: not a rebbi, an admin, a boy or a look-alike sign-in', async () => {
-  const { w, ids, give, report } = await school(), id = await give();
-  const others = [teacher('r0'), teacher('adm'), boy('a0', 'sec01'), { ...me, email_verified: false }, { ...me, firebase: { sign_in_provider: 'password' } }, { ...me, b3StagingAccount: true, firebase: { sign_in_provider: 'password' } }, { ...me, b3StudentRole: 'student' }, {}, null];
-  for (const who of others) { await assert.rejects(report(id, '', who)); await assert.rejects(report(id, 'all', who)); await assert.rejects(w.run(who, { action: 'distribution' })); await assert.rejects(w.run(who, { action: 'assign', id, add: ['b2'] })); }
-  await code(w.run(teacher('r0'), { action: 'upload', name: 'x', classIds: ids, html: FILE }), 400); // a teacher's limit is still 20
-  await code(w.run(teacher('r0'), { action: 'upload', name: 'x', classIds: ['sec01', 'sec02'], html: FILE }), 403);
-  assert.equal((await w.run(teacher('r0'), { action: 'mine' })).owner, undefined);
-  // Not set, taken away, or not plain text = nobody.
-  for (const v of [null, '', true, { camp: true }]) { await w.set('teacherAddons/campaignOwner', v); await assert.rejects(report(id)); await assert.rejects(w.run(me, { action: 'distribution' })); }
+test('the browser cannot choose classes or an id', async () => {
+  const { w, ids } = await school(), r = await w.run(me, { action: 'campaignCreate', name: 'Kind acts', html: FILE, classIds: ['far', 'b10'], id: 'ad_somethingelse' });
+  assert.notEqual(r.id, 'ad_somethingelse'); assert.deepEqual(classesOf(w, r.id), ids);
+});
+
+test('the grant opens nothing else, not even another activity of his own', async () => {
+  const { w, ids, give } = await school(); await w.set(`${WS}teachers/camp`, { active: true, classIds: { sec01: true } });
+  const id = await give(), own = (await w.run(me, { action: 'upload', name: 'Lesson', classIds: ['sec01'], html: FILE })).id;
+  await code(w.run(me, { action: 'upload', name: 'x', classIds: ['sec01', 'sec02'], html: FILE }), 403);
+  await code(w.run(me, { action: 'upload', name: 'x', classIds: ids, html: FILE }), 400); // a teacher's limit is still 20
+  await code(w.run(me, { action: 'assign', id: own, add: ['sec02'] }), 403); await code(w.run(me, { action: 'update', id: own, classIds: ['sec01', 'sec02'] }), 403); assert.deepEqual(classesOf(w, own), ['sec01']);
+  await code(w.run(me, { action: 'distribution' }), 403);
+  const list = await w.run(me, { action: 'distribution', campaign: true }); assert.deepEqual(list.classes.map(c => c.id).sort(), ids); assert.equal(list.schools.length, 1); assert.equal(list.maxClasses, 23);
+  assert.ok(!snap(await w.run(me, { action: 'campaignReport', detail: 'all' })).includes(own));
+  for (const body of [{ action: 'approvals' }, { action: 'approvalDecide', id, studentId: 'a1', entryId: 'e1', rev: 1, decision: 'approve' }, { action: 'report' }, { action: 'answers', id, studentId: 'a1' }, { action: 'progress', id }, { action: 'list' }, { action: 'open', id }]) await code(w.run(me, { ...body, classId: 'sec02' }), 403);
+});
+
+test('changing its classes: only the approved ones, only by that account, and the history stays', async () => {
+  const { w, ids, give, send, decide, report } = await school(), id = await give();
+  await send(id, 'a2', 'sec03', 'e1', 'I helped'); await decide(id, 'sec03', 'a2', 'e1', 'approve');
+  await w.run(me, { action: 'assign', id, remove: ['sec03'] });
+  let d = await report(), c = d.classes.find(x => x.id === 'sec03'); assert.equal(c.assigned, false); assert.equal(c.counts.approved, 1); assert.equal(d.totals.approved, 1); assert.equal(d.classes.length, 23);
+  await w.run(me, { action: 'assign', id, add: ['sec03'] }); d = await report('all'); assert.equal(d.classes.find(x => x.id === 'sec03').assigned, true); assert.equal(d.totals.approved, 1); assert.equal(d.entries.length, 1);
+  for (const x of ['far', 'b10', 'TEST-X', 'b2', 'b4et', 'old', 'nope']) await assert.rejects(w.run(me, { action: 'assign', id, add: [x] }));
+  await w.run(me, { action: 'assign', id, remove: ['sec04'] });
+  for (const who of [admin, teacher('r3'), boy('a3', 'sec04')]) await assert.rejects(w.run(who, { action: 'assign', id, add: ['sec04'] }));
+  assert.deepEqual(classesOf(w, id), ids.filter(x => x !== 'sec04'));
+});
+
+test('an administrator who also has the grant cannot widen another teacher\'s activity', async () => {
+  const { w, grant, give } = await school(); await w.set('teacherAddons/campaign', { ...grant, uid: 'adm' });
+  const theirs = (await w.run(teacher('r3'), { action: 'upload', name: 'Lesson', classIds: ['sec04'], html: FILE })).id, before = snap(w.data.teacherAddons.profile[theirs]);
+  const id = await give(FILE, admin);
+  await code(w.run(admin, { action: 'assign', id: theirs, add: ['sec05'] }), 403); await code(w.run(admin, { action: 'assign', id: theirs, add: ['sec05'], campaign: true }), 403);
+  // Also when the record is made to look like the campaign, or the binding points at it: it is not his.
+  await w.set(`teacherAddons/state/${theirs}/campaign`, true); await code(w.run(admin, { action: 'assign', id: theirs, add: ['sec05'] }), 403);
+  await w.set('teacherAddons/campaignActivity', { id: theirs, at: 1 }); await code(w.run(admin, { action: 'assign', id: theirs, add: ['sec05'] }), 403); await code(w.run(admin, { action: 'campaignReport' }), 404);
+  assert.equal(snap(w.data.teacherAddons.profile[theirs]), before); assert.equal(classesOf(w, id).length, 23);
+});
+
+test('nobody deletes it, replaces it, resets it or changes its classes the ordinary way', async () => {
+  const { w, ids, give, send, decide } = await school(); await w.set(`${WS}teachers/camp`, { active: true, classIds: { sec01: true } });
+  const id = await give(), other = (await w.run(teacher('r0'), { action: 'upload', name: 'Lesson', classIds: ['sec01'], html: FILE })).id;
+  await send(id, 'a0', 'sec01', 'e1', 'I helped'); await decide(id, 'sec01', 'a0', 'e1', 'approve'); await send(other, 'a0', 'sec01', 'o1', 'Lesson act');
+  for (const a of [id, other]) await w.set(`classActivityProgress/b3-2026/sec01/${a}/a0`, { state: '1', size: 1, at: 1 });
+  const all = () => snap([w.data.classActivityProgress, w.data.classActivityApprovals, w.data.teacherAddons.profile, w.data.teacherAddons.state, [...w.files.keys()]]), before = all();
+  for (const who of [me, admin]) for (const body of [{ action: 'delete' }, { action: 'resetProgress', classId: 'sec01' }, { action: 'update', classIds: ['sec01'] }, { action: 'upload', name: 'x', classIds: ['sec01'], html: FILE, resetProgress: true }]) await code(w.run(who, { ...body, id }), 409);
+  for (const body of [{ action: 'delete' }, { action: 'resetProgress', classId: 'sec01' }, { action: 'update', hidden: true }]) await code(w.run(me, { ...body, id: other }), 404); // not his
+  assert.equal(all(), before, 'no saved work, approval, activity or file changed');
+  await w.run(me, { action: 'update', id, hidden: true }); await assert.rejects(w.run(boy('a0', 'sec01'), { action: 'open', id }), /hidden/); assert.deepEqual(classesOf(w, id), ids);
+  await w.run(teacher('r0'), { action: 'delete', id: other }); // an ordinary activity is as before
+});
+
+test('nobody else gets it: a rebbi, an admin, a boy, a look-alike sign-in, or a grant that is missing or odd', async () => {
+  const { w, grant, give, report } = await school(), others = [teacher('r0'), admin, boy('a0', 'sec01'), { ...me, email_verified: false }, { ...me, firebase: { sign_in_provider: 'password' } }, { ...me, b3StagingAccount: true, firebase: { sign_in_provider: 'password' } }, { ...me, b3StudentRole: 'student' }, {}, null];
+  for (const who of others) { await assert.rejects(give(FILE, who)); await assert.rejects(report('', who)); await assert.rejects(w.run(who, { action: 'distribution', campaign: true })); } nothing(w);
+  assert.equal((await w.run(teacher('r0'), { action: 'mine' })).campaign, undefined);
+  const id = await give(); for (const who of others) { await assert.rejects(report('all', who)); await assert.rejects(w.run(who, { action: 'assign', id, remove: ['sec01'] })); }
+  for (const g of [null, 'camp', true, { ...grant, uid: '' }, { ...grant, uid: 'x' }, { ...grant, schoolId: null }, { ...grant, sha256: 'abc' }, { ...grant, classes: {} }, { ...grant, classes: { sec01: 'yes' } }, { ...grant, classes: Object.fromEntries([...Array(41)].map((_, i) => ['c' + i, true])) }]) { await w.set('teacherAddons/campaign', g); await code(report(), 404); await code(give(), 404); await assert.rejects(w.run(me, { action: 'assign', id, remove: ['sec01'] })); }
+});
+
+test('the report looks only at its own classes and its own activity', async () => {
+  const { w, give, send, report, breakClass } = await school(), id = await give(); await send(id, 'a0', 'sec01', 'e1', 'I shared');
+  const other = (await w.run(teacher('r0'), { action: 'upload', name: 'Lesson', classIds: ['sec01'], html: FILE })).id; await send(other, 'a0', 'sec01', 'o1', 'SECRET lesson');
+  await w.set(`classActivityApprovals/b3-2026/b10/${id}/students/s7/z`, { date: '2026-12-31', text: 'STRAY', status: 'approved' }); breakClass('far'); // never given to these
+  w.store.keys = async () => { throw new Error('the list of all classes must not be read'); }; w.reads.length = 0;
+  const d = await report('all'); assert.equal(d.complete, true); assert.equal(d.classes.length, 23); assert.equal(d.totals.approved, 0); assert.ok(!/SECRET|STRAY|B10|"far"|West Track/.test(snap(d)));
+  assert.ok(w.reads.filter(p => p.startsWith('classActivityApprovals/')).every(p => p.split('/')[2].startsWith('sec') && p.split('/')[3] === id));
+  assert.ok(!w.reads.some(p => /classPin|\/members$|\/classes$|\/classes\/(b10|far|et|wt)\b/.test(p)));
+  for (const c of ['far', 'b10', 'nope']) await code(report(c), 404); await code(report('../x'), 400); await code(report({ a: 1 }), 400);
 });
 
 test('the numbers: only approved is approved; one act once; repeats are pointed out, not joined', async () => {
   const { w, give, send, decide, report } = await school(), id = await give();
   await send(id, 'a0', 'sec01', 'e1', 'I helped'); await send(id, 'a0', 'sec01', 'e1', 'I helped'); // pressed twice
   await send(id, 'a0', 'sec01', 'e2', 'i  HELPED!'); await send(id, 'b0', 'sec01', 'e3', 'I shared');
-  await send(id, 'both', 'sec01', 'x1', 'I gave tzedaka'); await send(id, 'both', 'sec02', 'x1', 'I gave tzedaka');
-  await send(id, 'a22', 'sec23', 'e1', 'I called my Zaidy');
+  await send(id, 'both', 'sec01', 'x1', 'I gave tzedaka'); await send(id, 'both', 'sec02', 'x1', 'I gave tzedaka'); await send(id, 'a22', 'sec23', 'e1', 'I called my Zaidy');
   await decide(id, 'sec01', 'a0', 'e1', 'approve'); await decide(id, 'sec01', 'a0', 'e2', 'approve'); await decide(id, 'sec01', 'b0', 'e3', 'sendBack', 'r0', 1, 'With whom?'); await decide(id, 'sec02', 'both', 'x1', 'approve');
-  const d = await report(id), by = Object.fromEntries(d.classes.map(c => [c.id, c]));
-  assert.equal(d.complete, true); assert.equal(d.classes.length, 23);
+  const d = await report(), by = Object.fromEntries(d.classes.map(c => [c.id, c]));
   assert.deepEqual(d.totals, { approved: 3, pending: 1, sentBack: 1, boys: 4, boysApproved: 2, repeats: 1, inTwoClasses: 1 });
-  assert.deepEqual(by.sec01.counts, { approved: 2, pending: 1, sentBack: 1 }); assert.deepEqual(by.sec02.counts, { approved: 1, pending: 0, sentBack: 0 }); assert.equal(by.sec01.boys, 3); assert.equal(by.sec01.repeats, 2);
-  assert.deepEqual(by.sec07.counts, { approved: 0, pending: 0, sentBack: 0 }, 'read, and really empty');
-  assert.ok(!/Ari|Ben|Both|helped/.test(JSON.stringify(d)), 'the first page has numbers only');
-  await decide(id, 'sec01', 'a0', 'e2', 'undo'); assert.equal((await report(id)).totals.approved, 2, 'an approval taken back does not count');
-  const one = (await report(id, 'sec01')).entries; assert.equal(one.length, 4); assert.ok(one.every(e => e.classId === 'sec01' && e.name && e.inClass === true)); assert.equal(one.find(e => e.entryId === 'e3').note, 'With whom?');
-  assert.deepEqual(one.filter(e => e.repeat).map(e => e.entryId).sort(), ['e1', 'e2']);
-  assert.equal((await report(id, 'all')).entries.length, 6); await code(report(id, '../x'), 400); await code(report(id, { a: 1 }), 400);
-  assert.equal(w.data.studentRewards, undefined, 'no points');
+  assert.deepEqual(by.sec01.counts, { approved: 2, pending: 1, sentBack: 1 }); assert.equal(by.sec01.boys, 3); assert.equal(by.sec01.repeats, 2);
+  assert.deepEqual(by.sec07.counts, { approved: 0, pending: 0, sentBack: 0 }, 'read, and really empty'); assert.ok(!/Ari|Ben|Both|helped/.test(snap(d)), 'the first page has numbers only');
+  await decide(id, 'sec01', 'a0', 'e2', 'undo'); assert.equal((await report()).totals.approved, 2, 'an approval taken back does not count');
+  const one = (await report('sec01')).entries; assert.equal(one.length, 4); assert.ok(one.every(e => e.classId === 'sec01' && e.name && e.inClass === true)); assert.equal(one.find(e => e.entryId === 'e3').note, 'With whom?');
+  await w.set(`${WS}classes/sec01/members/a0/active`, false); assert.equal((await report('sec01')).entries.find(e => e.studentId === 'a0').inClass, false);
+  assert.equal((await report('all')).entries.length, 6); assert.equal(w.data.studentRewards, undefined, 'no points');
 });
 
 test('a class that cannot be read is "not known", never 0, and the totals say they are not complete', async () => {
-  const { w, give, send, report, breakClass } = await school(), id = await give(); await send(id, 'a4', 'sec05', 'e1', 'I helped');
-  const fix = breakClass('sec05'), d = await report(id), c = d.classes.find(x => x.id === 'sec05');
-  assert.equal(d.complete, false); assert.equal(c.counts, null); assert.equal(c.boys, null); assert.equal(d.classes.length, 23);
-  fix(); assert.equal((await report(id)).totals.pending, 1);
-  w.store.keys = async () => { throw new Error('down'); }; await assert.rejects(report(id), /down/);
+  const { give, send, report, breakClass } = await school(), id = await give(); await send(id, 'a4', 'sec05', 'e1', 'I helped');
+  const fix = breakClass('sec05'), d = await report(), c = d.classes.find(x => x.id === 'sec05');
+  assert.equal(d.complete, false); assert.equal(c.counts, null); assert.equal(c.boys, null); assert.equal(d.classes.length, 23); fix(); assert.equal((await report()).totals.pending, 1);
 });
 
-test('only this activity; a class taken off or a boy who left keeps his record', async () => {
-  const { w, give, send, decide, report } = await school(), id = await give();
-  const other = (await w.run(teacher('r0'), { action: 'upload', name: 'Other', classIds: ['sec01'], html: FILE })).id; await send(other, 'a0', 'sec01', 'o1', 'SECRET other activity');
-  await send(id, 'a2', 'sec03', 'e1', 'I helped'); await decide(id, 'sec03', 'a2', 'e1', 'approve'); await send(id, 'a0', 'sec01', 'e1', 'I shared');
-  w.reads.length = 0; assert.ok(!JSON.stringify(await report(id, 'all')).includes('SECRET'));
-  const paths = w.reads.filter(p => p.startsWith('classActivityApprovals/')); assert.ok(paths.length > 23 && paths.every(p => p.split('/')[3] === id), 'the other activity is never even read');
-  assert.ok(!w.reads.some(p => /classPin|\/members$|\/classes$|\/profile$/.test(p) && !p.startsWith('teacherAddons/')));
-  await w.run(me, { action: 'assign', id, remove: ['sec03'] }); await w.set(`${WS}classes/sec01/members/a0/active`, false);
-  const d = await report(id, 'all'), c = d.classes.find(x => x.id === 'sec03');
-  assert.equal(c.assigned, false); assert.equal(c.counts.approved, 1); assert.equal(d.totals.approved, 1); assert.equal(d.classes.length, 23); assert.equal(d.entries.find(e => e.studentId === 'a0').inClass, false);
-});
-
-test('normal locks stay: a class with Class Activities off stays closed, and the report says it is off', async () => {
-  const { w, give, send, report } = await school({ on: false }), id = await give();
+test('normal locks stay: a class with Class Activities off stays closed, and nothing turns it on', async () => {
+  const { w, give, send, report } = await school({ on: false }); assert.ok((await report()).classes.every(c => c.on === false)); const id = await give();
   await assert.rejects(w.run(boy('a0', 'sec01'), { action: 'open', id }), /locked/); await assert.rejects(send(id, 'a0', 'sec01', 'e1', 'I helped'), /locked/);
-  assert.ok((await report(id)).classes.every(c => c.on === false && c.assigned)); assert.equal(w.data[`b3Games`].workspaces['b3-2026'].classes.sec01.toolGrants, undefined, 'giving an activity never turns it on');
+  assert.ok((await report()).classes.every(c => c.on === false && c.assigned)); assert.equal(w.data.b3Games.workspaces['b3-2026'].classes.sec01.toolGrants, undefined);
 });
 
-test('the page and the file: safe text, both copies the same, no address in the code', () => {
+test('the page and the file: safe text, both copies the same, no address in the code, no browser rule', () => {
   assert.deepEqual(Page.byGrade(SECTIONS).map(g => [g.grade, g.classes.length]), [['B2', 4], ['B3', 4], ['B4', 5], ['B5', 4], ['B6', 6]]);
   const out = Page.csv([{ className: 'B2', name: 'Ari "A"', date: '2026-12-31', category: '', text: '=HYPERLINK("x")', status: 'approved', note: '', studentId: 'a0', entryId: '-1' }]);
   assert.match(out, /"Ari ""A"""/); assert.match(out, /"'=HYPERLINK\(""x""\)"/); assert.match(out, /"'-1"/);
   assert.doesNotMatch(read('class-activities/campaign-report.js'), /innerHTML|document\.write/);
   for (const f of ['core', 'approval', 'campaign']) assert.equal(read(`backend/functions/class-activities-${f}.cjs`), read(`backend/functions-staging/class-activities-${f}.cjs`));
-  assert.doesNotMatch(read('backend/functions/class-activities-campaign.cjs'), /@[a-z]+\.|store\.(set|update|remove|transaction)/, 'it only reads');
-  for (const f of ['firebase-rules.json', 'firebase-rules.hardened.json']) assert.doesNotMatch(read(f), /campaignOwner/, 'no browser rule opens it');
+  assert.doesNotMatch(read('backend/functions/class-activities-campaign.cjs'), /@[a-z]+\.|store\.(set|update|remove)/);
+  for (const f of ['firebase-rules.json', 'firebase-rules.hardened.json']) assert.doesNotMatch(read(f), /"campaign/);
 });
