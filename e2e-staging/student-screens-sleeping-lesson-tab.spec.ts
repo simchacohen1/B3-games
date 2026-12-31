@@ -52,7 +52,11 @@ test('Student Screens goes on by itself when the lesson tab is asleep', async ({
   };
   await teach(a);
   const state = (p: Page) => p.evaluate(() => (window as any).ClassPointerTeacherTabs.state());
-  const life = async (value: 'frozen' | 'active') => { const cdp = await a.context().newCDPSession(a); await cdp.send('Page.setWebLifecycleState', { state: value }); await cdp.detach(); };
+  // Asleep = its scripts stand still, like a background tab that Chrome put to sleep. (Page.setWebLifecycleState did nothing in the test browser,
+  // 30 Dec 2026: the lesson tab went on teaching and the test failed for the wrong reason. So being asleep is checked, not assumed.)
+  const cdp = await a.context().newCDPSession(a);
+  const life = async (value: 'frozen' | 'active') => { if (value === 'frozen') { await cdp.send('Debugger.enable'); await cdp.send('Debugger.pause'); } else { await cdp.send('Debugger.resume'); await cdp.send('Debugger.disable'); } };
+  const answers = (p: Page) => p.evaluate(() => (window as any).ClassPointerTeacherTabs.probe());
 
   // The Student Screens tab. It is never reloaded from here on.
   const b = await a.context().newPage();
@@ -61,7 +65,9 @@ test('Student Screens goes on by itself when the lesson tab is asleep', async ({
   await b.evaluate(() => { (window as any).__same = true; });
 
   // ---- 3 first (it is the short one): asleep for a minute, then awake ----
+  expect(await answers(b), 'the lesson tab is awake').toBe(true);
   await life('frozen');
+  expect(await answers(b), 'the lesson tab is really asleep').toBe(false);
   await b.waitForTimeout(60000);
   expect((await state(b)).companion, 'nothing is taken from a lesson that still counts').toBe(true);
   await life('active');
@@ -72,6 +78,7 @@ test('Student Screens goes on by itself when the lesson tab is asleep', async ({
   // ---- 1. Asleep for good, and the boys arrive ----
   await life('frozen');
   const from = Date.now();
+  expect(await answers(b), 'the lesson tab is really asleep').toBe(false);
   for (const boy of boys) {
     const s = await mk(1280, 720);
     await s.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
@@ -87,6 +94,7 @@ test('Student Screens goes on by itself when the lesson tab is asleep', async ({
 
   await b.waitForTimeout(25000);
   await shot(b, 'the-lesson-tab-is-asleep');
+  expect(await b.evaluate(() => (window as any).ClassPointerBridge.presence().size), 'no boy is on show while the lesson tab is asleep').toBe(0);
   await expect.poll(async () => (await state(b)).owner, { timeout: 330000, intervals: [2000], message: 'the Student Screens tab goes on with the lesson by itself' }).toBe(true);
   console.log('ASLEEP this tab went on after seconds:', Math.round((Date.now() - from) / 1000));
   const people = (p: Page) => p.evaluate(() => (window as any).ClassPointerBridge.presence().size);
