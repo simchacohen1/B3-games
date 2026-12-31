@@ -78,6 +78,11 @@ input[type=file]{font:15px system-ui;max-width:100%}
 .share select{margin-bottom:8px}.sharerows{max-height:min(46vh,340px);overflow:auto;border:1px solid #d3e2f1;border-radius:12px}
 .sharerow{display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px 12px;align-items:start;padding:9px 12px;border-bottom:1px solid #e6eef6}.sharerow>label{display:flex;align-items:center;gap:6px;margin:0}
 .sharesum{margin:8px 0 0;font-weight:800}.sharenames{margin:4px 0 10px;overflow-wrap:anywhere}
+/* The owner's mivtza settings (mivtza-settings.js). */
+.mzon{display:flex;align-items:center;gap:8px;margin:0;font-size:17px}.mzon input{width:20px;height:20px}.mzform .note{margin:6px 0;font-size:14px}
+.mzgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}.mzf{margin:0;font-size:14px;min-width:0}.mzf span{display:block;margin-bottom:3px}
+.mzf input{width:100%;min-width:0;height:38px;padding:0 8px;font:15px system-ui;border:1px solid #b9c7d6;border-radius:8px}.mznote{align-self:end}.mzclasses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 12px;margin-top:6px;font-size:14px;max-height:236px;overflow:auto}.mzclasses label{min-width:0;overflow-wrap:anywhere}
+@media (max-width:520px){.mzgrid{grid-template-columns:minmax(0,1fr)}.mzclasses{grid-template-columns:repeat(2,minmax(0,1fr))}}
 button.b{min-height:40px;padding:0 16px;border:1px solid var(--navy);border-radius:10px;background:var(--navy);color:#fff;font:700 15px system-ui;cursor:pointer}
 button.b.alt{background:#fff;color:var(--navy)}
 button.b.danger{background:#fff;color:var(--red);border-color:var(--red)}
@@ -199,6 +204,7 @@ Never take points away.</pre>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="common.js?v=20261223-reports1"></script>
 <script src="share-picker.js?v=20261229-owner1"></script>
+<script src="mivtza-settings.js?v=20261230-mivtza2"></script>
 <script src="../usage-log.js?v=20261203-usage1"></script>
 <script src="teacher-preview.js?v=20261210-activities-redesign"></script>
 <script src="../shared/live-scores.js?v=20261223-keep1"></script>
@@ -385,6 +391,7 @@ Never take points away.</pre>
     item('🔄', 'Replace file', function () { replaceDialog(a); });
     item('📁', 'Move to folder', function () { moveDialog(a); });
     item('👥', 'Which classes', function () { classesDialog(a); });
+    if (owner && a.approval) item('🏁', 'Mivtza settings', function () { window.ClassActivitiesMivtza.open({ api: api, dialog: dialog, btn: btn, close: closeDlg, activity: a, className: className, said: say }); });
     item('📊', 'Saved progress', function () { progressDialog(a, false); });
     item('♻️', 'Reset progress', function () { progressDialog(a, true); });
     if (a.archived) item('📤', 'Restore from archive', function () { act({ action: 'update', id: a.id, archived: false }); });

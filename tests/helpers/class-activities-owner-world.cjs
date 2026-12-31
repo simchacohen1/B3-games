@@ -3,7 +3,7 @@
 const core = require('../../backend/functions/class-activities-core.cjs');
 const OWNER = 'owner@example.test', grant = { 'class-activities': true };
 function world(ownerEmail = OWNER) {
-  const cls = (name, boys, more) => ({ name, active: true, schoolId: 'main', toolGrants: grant, classPin: 'SECRET-PIN', members: Object.fromEntries(boys.map(b => [b, { active: true, name: 'Boy ' + b }])), ...more });
+  const cls = (name, boys, more) => ({ name, active: true, schoolId: 'main', toolGrants: { ...grant }, classPin: 'SECRET-PIN', members: Object.fromEntries(boys.map(b => [b, { active: true, name: 'Boy ' + b }])), ...more });
   const data = { b3Games: { admins: { adm: { active: true } }, students: {}, workspaces: { 'b3-2026': {
     schools: { main: { name: 'Main School' }, other: { name: 'Second School' } },
     teachers: { tB4: { active: true, classIds: { b4et: true } }, tB5: { active: true, classIds: { b5: true } } },
@@ -14,11 +14,11 @@ function world(ownerEmail = OWNER) {
   const get = async p => { reads.push(p); const [n, k] = at(p); return n ? copy(n[k]) : null; };
   const set = async (p, v) => { const [n, k] = at(p, true); if (v == null) delete n[k]; else n[k] = copy(v); };
   const transaction = async (p, fn) => { const real = await get(p); if (real !== null) fn(null); const v = fn(real); if (v !== undefined) await set(p, v); };
-  const store = { get, set, transaction, keys: async p => { const [n, k] = at(p); return Object.keys(n && n[k] || {}); }, update: async u => { for (const [p, v] of Object.entries(u)) await set(p, v); }, remove: p => set(p, null), oldKeys: async () => [] };
+  const store = { get, set, transaction, keys: async p => { const [n, k] = at(p); return Object.keys(n && n[k] || {}); }, update: async u => { for (const [p, v] of Object.entries(u)) await set(p, v); }, remove: p => set(p, null), take: async p => { const v = await get(p); await set(p, null); return v; }, oldKeys: async () => [] };
   const files = new Map(), bucket = { file: n => ({ save: async b => { files.set(n, b); }, download: async () => [files.get(n)], delete: async () => { files.delete(n); } }) };
-  let r = 0, t = Date.now();
-  const run = (identity, body) => core.handle({ body, identity, store, bucket, host: 'https://apps.sols.tools', ownerEmail, stagingPassword: false, now: () => ++t, random: n => Buffer.alloc(n, ++r) });
-  return { data, run, set, get, reads, files };
+  let r = 0; const clock = { t: Date.now(), cache: undefined };
+  const run = (identity, body) => core.handle({ body, identity, store, bucket, host: 'https://apps.sols.tools', ownerEmail, stagingPassword: false, cache: clock.cache, now: () => ++clock.t, random: n => Buffer.alloc(n, ++r) });
+  return { data, run, set, get, reads, files, store, bucket, clock };
 }
 const google = { firebase: { sign_in_provider: 'google.com' } };
 const owner = { uid: 'own', email: OWNER, email_verified: true, ...google }, teacher = uid => ({ uid, email: uid + '@example.test', email_verified: true, ...google });

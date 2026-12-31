@@ -16,7 +16,7 @@
   'use strict';
   var V = 1, EVERY_MS = 30000, ANSWER_MS = 20000, MAX_WAITING = 5, MAX_TEXT = 5000;
   var RETRY = { offline: true, server: true, busy: true };
-  var KNOWN = ['offline', 'server', 'busy', 'signed_out', 'not_in_class', 'not_available', 'locked', 'not_enabled', 'bad_entry', 'too_many', 'already_approved', 'preview'];
+  var KNOWN = ['offline', 'server', 'busy', 'signed_out', 'not_in_class', 'not_available', 'locked', 'not_enabled', 'bad_entry', 'too_many', 'already_approved', 'preview', 'closed'];
 
   function problem(code, message) { return { code: code, message: message, retry: RETRY[code] === true }; }
   // What went wrong, from an error of ClassActivitiesApi.call (status = the server's answer, reason = its short code).
@@ -53,11 +53,13 @@
       if (o.preview) { post({ type: 'sols-approval-state', ok: true, mode: 'preview', entries: [], counts: { pending: 0, approved: 0, sentBack: 0 } }); return Promise.resolve(); }
       return ask({ action: 'approvalState' }).then(function (d) {
         if (!d || !Array.isArray(d.entries)) throw Object.assign(new Error('bad answer'), { status: 500 });
-        var text = JSON.stringify(d.entries);
+        var text = JSON.stringify([d.entries, d.mivtza]);
         has = d.entries.length > 0;
         if (!tell && text === sent) return;
         sent = text;
-        post({ type: 'sols-approval-state', ok: true, mode: 'student', entries: d.entries, counts: d.counts });
+        var m = { type: 'sols-approval-state', ok: true, mode: 'student', entries: d.entries, counts: d.counts };
+        if (d.mivtza) m.mivtza = d.mivtza; // a mivtza only: approved totals from the server
+        post(m);
       }).catch(function (e) { if (tell) post({ type: 'sols-approval-state', ok: false, error: problemOf(e) }); });
     }
     function submit(d) {
