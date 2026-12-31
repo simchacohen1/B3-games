@@ -9,7 +9,7 @@
   var F = window.B3PrincipalFinder, SAFE = /^[A-Za-z0-9_-]{1,100}$/;
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); };
   var CSS = '' +
-    'body.pf-mode .teacher-bar{display:none!important}body.pf-mode .th-principal{max-height:none;flex:1;min-height:0;overflow:auto;padding:14px 20px;text-align:left;background:#f2f6fc;color:#163151}' +
+    'body.pf-mode .teacher-bar,body.pf-mode #thStopAll[hidden]{display:none!important}body.pf-mode .th-principal{max-height:none;flex:1;min-height:0;overflow:auto;padding:14px 20px;text-align:left;background:#f2f6fc;color:#163151}' +
     '.pf{color:#163151;font:15px Arial,sans-serif;max-width:1282px;margin:0 auto}.pf *{box-sizing:border-box}.pf button,.pf input,.pf select{font:inherit}.pf button{cursor:pointer}.pf-muted{color:#56708d;font-size:13.5px}' +
     '.pf h1{margin:0;font:700 27px/1.15 Arial,sans-serif;letter-spacing:-.5px;color:#163151}.pf h2{margin:0;font:700 18px/1.2 Arial,sans-serif;color:#163151}.pf p{margin:0;line-height:1.4;color:#4f6985}' +
     '.pf a:focus-visible,.pf button:focus-visible,.pf input:focus-visible,.pf select:focus-visible,#pfBar button:focus-visible,#pfBar a:focus-visible{outline:3px solid #50a6ff;outline-offset:2px}' +
@@ -108,7 +108,7 @@
     var countText = function (c) { return c.count === null ? 'boys not known' : c.count + (c.count === 1 ? ' boy' : ' boys'); };
     var boyName = function (b) { return b.name || names[b.id] || b.id; };
     var first = function (s) { return String(s).trim().charAt(0).toUpperCase(); };
-    var badge = function (g) { var m = /^Grade (\d+)$/.exec(g); return m ? 'B' + m[1] : g; };
+    var badge = function (g) { var m = /^Grade (\d+)$/.exec(g); return m ? 'B' + m[1] : g; }, mark = function (g) { var b = badge(g); return b.length < 4 ? b : first(b); };
     /* One row. href: a link; data: a button; neither: it cannot be opened, and the row says why. */
     function row(x) {
       var inside = '<i aria-hidden="true">' + esc(x.icon) + '</i><span><b>' + esc(x.title) + '</b>' + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span>' + (x.end ? '<em>' + esc(x.end) + '</em>' : ''), cls = 'pf-row' + (x.cls ? ' ' + x.cls : '');
@@ -136,9 +136,9 @@
     /* A report is chosen: the same class rows and the same search now open that one report. A class without it cannot be opened. */
     function whyNot(c) { return c.read ? F.quick(at.quick).title + ' is not turned on' : 'Could not be read'; }
     function classRow(c) {
-      if (!at.quick) return row({ icon: badge(c.grade).slice(0, 3), title: c.name, sub: teacherText(c), end: countText(c), cls: 'pf-class', data: ' data-class="' + esc(c.id) + '"' });
+      if (!at.quick) return row({ icon: mark(c.grade), title: c.name, sub: teacherText(c), end: countText(c), cls: 'pf-class', data: ' data-class="' + esc(c.id) + '"' });
       var on = hasTool(c, at.quick);
-      return row({ icon: badge(c.grade).slice(0, 3), title: c.name, sub: on ? teacherText(c) : whyNot(c), end: countText(c), cls: 'pf-class', href: on ? F.openHref(c.id, at.quick, '') : '', data: on ? to(c, at.quick) : '' });
+      return row({ icon: mark(c.grade), title: c.name, sub: on ? teacherText(c) : whyNot(c), end: countText(c), cls: 'pf-class', href: on ? F.openHref(c.id, at.quick, '') : '', data: on ? to(c, at.quick) : '' });
     }
     /* A boy in two classes has a row for each, so the page always opens on the class he chose. */
     function boyRows(b) {
@@ -162,9 +162,9 @@
       var toolName = function (id) { var k = F.quick(id), R = window.B3ReportsCore, t = R && R.tool(id); return k ? k.title : id === 'student' ? 'Overall report' : t ? t.title : ''; };
       var rows = recent().map(function (x) {
         var c = find(x.cls), b = c && x.boy && c.boys.filter(function (y) { return y.id === x.boy; })[0]; if (!c || (x.boy && !b)) return '';
-        var t = toolName(x.tool); return row({ icon: b ? first(boyName(b)) : badge(c.grade).slice(0, 3), title: b ? boyName(b) : c.name, sub: (b ? c.name : c.grade) + (t ? ' · Last report: ' + t : ''), cls: 'pf-last', data: b ? ' data-boy="' + esc(b.id) + '" data-in="' + esc(c.id) + '"' : ' data-class="' + esc(c.id) + '"' });
+        var t = toolName(x.tool); return row({ icon: b ? first(boyName(b)) : mark(c.grade), title: b ? boyName(b) : c.name, sub: (b ? c.name : c.grade) + (t ? ' · Last report: ' + t : ''), cls: 'pf-last', data: b ? ' data-boy="' + esc(b.id) + '" data-in="' + esc(c.id) + '"' : ' data-class="' + esc(c.id) + '"' });
       }).join(''), c0 = !rows && G() && G().current ? find(G().current()) : null;
-      if (c0) rows = row({ icon: badge(c0.grade).slice(0, 3), title: c0.name, sub: c0.grade + ' · The class you were on last', cls: 'pf-last', data: ' data-class="' + esc(c0.id) + '"' });
+      if (c0) rows = row({ icon: mark(c0.grade), title: c0.name, sub: c0.grade + ' · The class you were on last', cls: 'pf-last', data: ' data-class="' + esc(c0.id) + '"' });
       return '<div class="pf-line"><h2>Continue where you left off</h2></div>' + (rows ? '<div>' + rows + '</div>' : '<p class="pf-muted">The classes and boys you open will be listed here.</p>');
     }
     function gridHome() {
@@ -274,7 +274,9 @@
     el.__ph = api; draw();
     Promise.all(ids.map(function (id) { return get(WSP + '/classes/' + id).then(function (row) { return F.classInfo(id, row, access.supervisedTeachers, nameOf); }); })).then(function (all) {
       if (dead) return;
-      classes = all.filter(Boolean); draw();
+      classes = all.filter(Boolean); var c = find(at.cls);
+      if (c && !at.reports && (!at.boy || c.boys.some(function (b) { return b.id === at.boy; }))) remember({ cls: at.cls, boy: at.boy });   // opened from a link, or refreshed
+      draw();
     });
     return api;
   }

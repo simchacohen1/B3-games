@@ -21,7 +21,7 @@ test('home, class and boy: one grade at a time, one search, and only his own cla
   const page = await open(context, '/teacher-home.html');
   await expect(page.locator('.pf-grades button')).toHaveText(['B3', 'B4', 'B5', 'B6', 'B7', 'B8'], { timeout: 9000 });
   await expect(page.locator('.pf-class')).toHaveCount(2); await expect(page.locator('#pfGrade')).toHaveText('Grade 3');   // not every grade at once
-  await expect(page.locator('.pf-nav')).toHaveText(/Classes & students.*School reports.*Live classes/); await expect(page.locator('input[type=search]')).toHaveCount(1);
+  await expect(page.locator('.pf-nav')).toHaveText(/Classes & students.*School reports.*Live classes/); await expect(page.locator('.pf input[type=search]')).toHaveCount(1); await expect(page.locator('#thStopAll')).toBeHidden();
   await page.locator('.pf-grades button', { hasText: 'B4' }).click(); await expect(page.locator('.pf-class')).toHaveCount(3); await expect(page).toHaveURL(/pg=Grade/);
   await page.fill('#pfQ', 'mendel tw'); await expect(page.locator('#pfBoys .pf-boy')).toHaveCount(2); await expect(page.locator('#pfBoys')).toContainText('Another boy has the same name');
   await page.fill('#pfQ', 'hidden'); await expect(page.locator('#pfBoys')).toContainText('No boy in your classes');
@@ -66,6 +66,14 @@ test('from a report back to his class and to the boy, and Home remembers it', as
   await goHome(page); await expect(page.locator('.pf-last').first()).toContainText(/Mendel Twin.*B3 ET · Last report: Shorashim/s);
   await page.locator('.pf-last').first().click(); await page.locator('.pf-reports a', { hasText: 'Posuk Practice' }).click(); await expect(page.locator('#ppWhere a')).toHaveAttribute('href', '../teacher-home.html?pc=k0', { timeout: 9000 });
   await page.locator('#ppWhere a').click(); await expect(page.locator('.pf h1')).toHaveText('B3 ET', { timeout: 9000 }); await notMine(page);
+});
+
+test('view-as: said in words what does not open, and nothing is remembered', async ({ context }) => {
+  const page = await open(context, '/teacher-home.html'); await expect(page.locator('.pf-class').first()).toBeVisible({ timeout: 9000 });
+  await page.evaluate(() => { const w = window as any; sessionStorage.removeItem('pfLast'); w.B3PrincipalHome.mount({ el: document.querySelector('#principalDashboard'), pickHost: document.querySelector('.th-mid'), db: w.firebase.database(), WS: 'b3-2026', user: { uid: 't' }, access: w.B3SiteSettings.getAccess(), readOnly: true, preview: '?previewTeacher=t', previewHref: (tool: string, id: string) => `teacher-preview-tool.html?class=${id}&tool=${tool}`, links: [] }); });
+  await expect(page.locator('.pf')).toContainText('What opens in this view'); await expect(page.locator('.pf-quick, #pfTools, #pfWatch')).toHaveCount(0);
+  await page.locator('.pf-class').first().click(); await expect(page.locator('#pfView')).toContainText('not a missing permission'); await expect(page.locator('.pf-reports a')).toHaveCount(1); await expect(page.locator('.pf-reports a')).toContainText('Overall class report');
+  await expect(page.locator('.pf-reports .pf-row.off', { hasText: 'Posuk Practice' })).toContainText('Opens from the principal’s own sign-in'); await shot(page, '7-view-as'); expect(await page.evaluate(() => sessionStorage.getItem('pfLast'))).toBeNull(); expect(await findOverlaps(page)).toEqual([]);
 });
 
 test('large school (28 classes): three screens, a boy of two classes, keyboard only, phone', async ({ context }) => {
