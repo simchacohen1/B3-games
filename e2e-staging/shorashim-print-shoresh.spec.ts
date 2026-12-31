@@ -26,7 +26,7 @@ const printed = (p: Page) => p.evaluate(() => {
 
 test('print cards: the shoresh under the Hebrew, on and off', async ({ browser }) => {
   test.setTimeout(5 * 60 * 1000);
-  const C = tempClass('create', '--name', 'shorashim-shoresh-' + Date.now().toString(36), '--teacher', teacherAccount.uid), ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), t = await ctx.newPage(), errors: string[] = [];
+  const C = tempClass('create', '--name', 'shoresh-' + Date.now().toString(36), '--teacher', teacherAccount.uid), ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), t = await ctx.newPage(), errors: string[] = [];
   t.setDefaultTimeout(45000); t.on('pageerror', e => errors.push(String(e))); await ctx.addInitScript(() => { (window as any).__prints = 0; window.print = () => { (window as any).__prints++; }; });
   const range = async (a: number, b: number) => { await t.locator('#prA').selectOption(String(a)); await t.locator('#prB').selectOption(String(b)); await t.locator('#prAB').click(); };
   const look = async (name: string) => { for (const z of [{ width: 1093, height: 614 }, { width: 1280, height: 720 }, { width: 1366, height: 768 }]) { await t.setViewportSize(z); await expect.poll(() => problems(t), { message: name + ' ' + z.width, timeout: 60000 }).toEqual([]); await t.screenshot({ path: path.join(SHOTS, name + '-' + z.width + 'x' + z.height + '.png') }); } };
