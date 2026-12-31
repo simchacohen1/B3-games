@@ -124,4 +124,4 @@ async function classList({get,classId,live,names}){
   return{activities};
 }
 
-module.exports={ROOT,LIMITS,MARK,cleanEntry,state,submit,decide,classList};
+module.exports={ROOT,LIMITS,MARK,cleanEntry,rowsOf,state,submit,decide,classList};

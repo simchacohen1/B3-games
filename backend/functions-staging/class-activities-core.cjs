@@ -17,6 +17,7 @@ const oneLockServer=require('./one-lock-server.cjs');
 const lockAllow=require('./lock-allow-server.cjs');
 const mirror=require('./class-activities-mirror.cjs');
 const approval=require('./class-activities-approval.cjs');
+const campaign=require('./class-activities-campaign.cjs');
 
 const WS='b3-2026';
 const base=`b3Games/workspaces/${WS}/`;
@@ -44,6 +45,8 @@ const MAX_MB=25;
 const MAX_BYTES=MAX_MB*1024*1024;
 const megabytes=bytes=>(bytes/1048576).toFixed(1);
 const MAX_CLASSES=20;
+// Only for the owner's picker (isOwner / campaign owner): one activity for all the sections of several grades. A teacher's limit stays MAX_CLASSES.
+const MAX_OWNER_CLASSES=40;
 const MAX_PER_CLASS=40;
 const MAX_PER_TEACHER=60;
 const TOKEN_SECONDS=5*60;
@@ -113,8 +116,10 @@ async function canManage({get,identity,record,ownerEmail,stagingPassword}){
   if(ownerOk||await get(`b3Games/admins/${identity.uid}/active`)===true)return true;
   const provider=identity.firebase?.sign_in_provider;
   if(provider!=='google.com'&&!(stagingPassword&&identity.b3StagingAccount===true&&provider==='password'))return false;
+  if(record.owner!==identity.uid)return false;
   const teacher=await get(`${base}teachers/${identity.uid}`);
-  return record.owner===identity.uid&&!!teacher&&teacher.active===true;
+  // The campaign owner may manage his own activities also without a teacher record, and never anybody else's.
+  return(!!teacher&&teacher.active===true)||campaign.isCampaignOwner({get,identity,stagingPassword});
 }
 
 // Any active teacher, an admin or the site owner (not tied to one class).
@@ -186,7 +191,7 @@ function gameOf(board){
 async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log}){
   const get=store.get;
   const action=String(body?.action||'');
-  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers','approvalState','approvalSubmit','approvals','approvalDecide','distribution','assign'].includes(action))throw fail('Unknown request.',400);
+  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers','approvalState','approvalSubmit','approvals','approvalDecide','distribution','assign','campaignReport'].includes(action))throw fail('Unknown request.',400);
   const student=isStudent(identity);
   // "check" (must the open viewer close?) and "use" (time on screen) come from every open activity; they are not logged (too many).
   if(log&&action!=='check'&&action!=='use')log({action,uid:identity&&identity.uid});
@@ -312,12 +317,15 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   if(student)throw fail('Only a teacher can do that.');
   if(!identity||!identity.uid)throw fail('Teacher sign-in required.');
   if(action==='mine')await requireTeacher({get,identity,ownerEmail,stagingPassword});
+  // Who may choose classes he does not teach: the site owner, or the campaign owner (class-activities-campaign.cjs), who may do it only with his own activities.
+  const byCampaign=['mine','distribution','upload','assign','campaignReport'].includes(action)&&!isOwner(identity,ownerEmail)&&await campaign.isCampaignOwner({get,identity,stagingPassword});
+  const picker=isOwner(identity,ownerEmail)||byCampaign,maxClasses=picker?MAX_OWNER_CLASSES:MAX_CLASSES;
 
   if(action==='mine'){
     // This teacher's activities, plus the classes they may use. (An admin/owner without a teacher record sees the two original classes.)
     const mineIds=Object.keys(await get(`${ROOT}byOwner/${identity.uid}`)||{}).filter(validAddonId);
     const rows=[];
-    for(const id of mineIds){const r=await loadRecord({get,id});if(r){const row=publicRow(r,true);const pic=await get(PREVIEWS+id);if(typeof pic==='string'&&PREVIEW_URL.test(pic))row.preview=pic;rows.push(row)}}
+    for(const id of mineIds){const r=await loadRecord({get,id});if(r){const row=publicRow(r,true);if(picker&&r.state.approval===true)row.approval=true;const pic=await get(PREVIEWS+id);if(typeof pic==='string'&&PREVIEW_URL.test(pic))row.preview=pic;rows.push(row)}}
     rows.sort((a,b)=>b.updatedAt-a.updatedAt);
     const folderNodes=await get(FOLDERS+identity.uid)||{};
     const folders=Object.keys(folderNodes).filter(k=>FOLDER_ID.test(k)&&folderNodes[k]&&typeof folderNodes[k].name==='string').map(k=>({id:k,name:folderNodes[k].name,at:Number(folderNodes[k].at)||0})).sort((a,b)=>a.at-b.at);
@@ -331,20 +339,29 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       classes.push({id,name:cleanText(name,60)||id});
     }
     // The owner also gets the names of the other classes his activities are in, so nothing he shared is shown as a bare id or lost.
-    const owner=isOwner(identity,ownerEmail),known=new Set(classes.map(c=>c.id)),others=[];
+    const owner=picker,known=new Set(classes.map(c=>c.id)),others=[];
     if(owner)for(const id of new Set(rows.flatMap(a=>a.classIds)))if(!known.has(id)&&validId(id))others.push({id,name:cleanText(await get(`${base}classes/${id}/name`),60)||id});
-    return{activities:rows,classes,folders,maxBytes:MAX_BYTES,...(owner?{owner:true,otherClasses:others,maxClasses:MAX_CLASSES}:{})};
+    return{activities:rows,classes,folders,maxBytes:MAX_BYTES,...(owner?{owner:true,otherClasses:others,maxClasses}:{})};
   }
 
   // The owner's list of classes to choose from: every active class, by school. Test classes are marked, so the page can keep them apart.
   if(action==='distribution'){
-    if(!isOwner(identity,ownerEmail))throw fail('Only the site owner can do that.');
+    if(!picker)throw fail('Only the site owner can do that.');
     const [ids,schools]=await Promise.all([store.keys(base+'classes'),get(base+'schools')]);
     const cards=(await Promise.all(ids.filter(validId).slice(0,500).map(id=>classCard(get,id)))).filter(Boolean);
     const schoolName=id=>cleanText(schools&&schools[id]&&schools[id].name,80);
     for(const c of cards)if(!schoolName(c.schoolId))c.schoolId='';
     return{classes:cards.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'})),
-      schools:[...new Set(cards.map(c=>c.schoolId))].filter(Boolean).map(id=>({id,name:schoolName(id)})).sort((a,b)=>a.name.localeCompare(b.name)),maxClasses:MAX_CLASSES};
+      schools:[...new Set(cards.map(c=>c.schoolId))].filter(Boolean).map(id=>({id,name:schoolName(id)})).sort((a,b)=>a.name.localeCompare(b.name)),maxClasses};
+  }
+
+  // One read-only report of one activity across all its classes: only for the person above, and only for an activity that is his own.
+  if(action==='campaignReport'){
+    const id=body?.id,detail=body?.detail===undefined?'':body.detail;
+    const r=picker&&validAddonId(id)?await loadRecord({get,id}):null;
+    if(!r||r.owner!==identity.uid)throw fail('That report is not available.',404);
+    if(detail!==''&&detail!=='all'&&!validId(detail))throw fail('Choose a valid class.',400);
+    return{...await campaign.report({store,record:r,detail,cleanText}),at:now()};
   }
 
   // Folders belong to the teacher who made them (an admin working here gets their own).
@@ -380,8 +397,14 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
 
   if(action==='upload'){
     const classIds=[...new Set(Array.isArray(body?.classIds)?body.classIds:[])];
-    if(!classIds.length||classIds.length>MAX_CLASSES)throw fail('Choose at least one of your classes.',400);
-    for(const c of classIds)await authorize({get,identity,classId:c,ownerEmail,stagingPassword});
+    if(!classIds.length)throw fail('Choose at least one of your classes.',400);
+    if(classIds.length>maxClasses)throw fail('One activity can be in '+maxClasses+' classes at most.',400);
+    // The campaign owner: any class in use, for a new activity or his own. A class his activity is already in stays when he replaces the file.
+    const old=byCampaign&&validAddonId(body?.id)?await loadRecord({get,id:body.id}):null,his=byCampaign&&(!body?.id||(!!old&&old.owner===identity.uid));
+    for(const c of classIds){
+      if(!his)await authorize({get,identity,classId:c,ownerEmail,stagingPassword});
+      else if(!(old&&old.profile.classIds&&old.profile.classIds[c]===true)&&!await classCard(get,c))throw fail('One of those classes does not exist or is not in use.',404);
+    }
     // The owner is not tied to a list of classes, so a class he names must really exist and be in use.
     if(isOwner(identity,ownerEmail)&&!body?.id)for(const c of classIds)if(!await classCard(get,c))throw fail('One of those classes does not exist or is not in use.',404);
     const size=checkHtml(body?.html);
@@ -463,18 +486,18 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   // assign (owner only): add or take away exactly these classes. Every class that is not named stays as it is, and so do Shown / Hidden,
   // the file and every boy's saved progress (also in a class it is taken away from, for when it is given back).
   if(action==='assign'){
-    if(!isOwner(identity,ownerEmail))throw fail('Only the site owner can do that.');
+    if(!picker)throw fail('Only the site owner can do that.');
     const list=v=>[...new Set(Array.isArray(v)?v:[])];
     const has={...(record.profile.classIds||{})},add=list(body.add).filter(c=>has[c]!==true),remove=list(body.remove).filter(c=>typeof c==='string'&&has[c]===true);
     for(const c of add){
       if(!await classCard(get,c))throw fail('One of those classes does not exist or is not in use.',404);
-      await authorize({get,identity,classId:c,ownerEmail,stagingPassword});
+      if(!byCampaign)await authorize({get,identity,classId:c,ownerEmail,stagingPassword}); // his own activity: canManage above
       if((await idsForClass(get,c)).length>=MAX_PER_CLASS)throw fail('That class already has '+MAX_PER_CLASS+' activities.',409);
     }
     if(list(body.add).some(c=>remove.includes(c)))throw fail('A class cannot be added and taken away at once.',400);
     const total=Object.keys(has).length+add.length-remove.length;
     if(total<1)throw fail('Choose at least one class.',400);
-    if(total>MAX_CLASSES)throw fail('One activity can be in '+MAX_CLASSES+' classes at most.',400);
+    if(total>maxClasses)throw fail('One activity can be in '+maxClasses+' classes at most.',400);
     if(!add.length&&!remove.length)return{added:0,removed:0,classIds:Object.keys(has)};
     // One path for each class, so nothing else about the activity is written.
     const updates={[`${ROOT}profile/${id}/updatedAt`]:now()};
