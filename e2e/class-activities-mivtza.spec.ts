@@ -47,6 +47,8 @@ const FIREBASE = (claims: any) => `(function(){
 async function person(context: BrowserContext, who: any): Promise<Page> {
   const page = await context.newPage();
   await page.setViewportSize({ width: 1366, height: 768 });
+  // The page and the activity inside it live on the test's day too: on the real day, an act would be dated after the server's today and refused.
+  await page.addInitScript(t => { const Real = Date, ahead = t - Real.now(); (window as any).Date = class extends Real { constructor(...a: any[]) { if (a.length) super(...(a as [any])); else super(Real.now() + ahead); } static now() { return Real.now() + ahead; } }; }, w.clock.t);
   if (who.b3StudentId) await page.addInitScript(([s, c]) => { for (const [k, v] of Object.entries({ studentId: s, studentClass: c, classPin: '1234', studentName: 'Test boy' })) sessionStorage.setItem('b3Games_' + k, v); (window as any).EventSource = undefined; }, [who.b3StudentId, who.b3ClassId]);
   await page.route('**/*', async route => {
     const req = route.request(), u = new URL(req.url()), name = decodeURIComponent(u.pathname);
