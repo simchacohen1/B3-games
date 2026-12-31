@@ -113,11 +113,11 @@ const needContent=async n=>await contentOf(n)||fail(404,'Story '+n+' is not read
 const laterTracks=c=>c&&!legacy(c)?{[c]:0}:{et:0,wt:0};
 function withLater(data,saved,c){const t=laterTracks(c),next={version:Number.isInteger(saved?.version)?saved.version:0,unlocked:{...t},unlockedSteps:{...t},sections:structuredClone(data.sections)};for(const k of Object.keys(saved?.unlockedSteps||{}))if(Number.isInteger(saved.unlockedSteps[k])&&saved.unlockedSteps[k]>=0&&saved.unlockedSteps[k]<=data.steps.length)next.unlockedSteps[k]=saved.unlockedSteps[k];for(const k of Object.keys(next.unlockedSteps))next.unlocked[k]=sectionsForSteps(next.sections,next.unlockedSteps[k]);return next}
 const laterCfg=async(n,data,c)=>withLater(data,await get(laterConfigPath(n,c)),c);
-// The part of Story 3 that a class may see: its open steps only (a teacher: all of them).
+// The part of Story 3 that a class may see: its open steps only (a teacher: all of them). The recording is one piece for each step.
 const story3Lesson=(d,steps)=>({title:d.title,titleYi:d.titleYi,steps:d.steps,known:d.known.slice(0,steps),words:d.words.filter(w=>w.step<steps),questions:d.questions.filter(q=>q.step<steps),sentences:Object.fromEntries(d.words.filter(w=>w.step<steps&&d.sentences[w.yi]).map(w=>[w.yi,d.sentences[w.yi]]))});
 async function story3Reader(d,steps){
  const last=steps?d.steps[steps-1]:null,open=last?d.paras.filter(p=>p.p<=last.last):[],pictures=last?d.pictures.filter(p=>p.at<last.end):[];
- return {...story3Lesson(d,steps),paras:open,audio:last?await mediaUrl(d.audio):null,pictures:await Promise.all(pictures.map(async p=>({...p,src:await mediaUrl(p.src)})))};
+ return {...story3Lesson(d,steps),paras:open,audio:await Promise.all(d.audio.slice(0,steps).map(f=>mediaUrl(f))),pictures:await Promise.all(pictures.map(async p=>({...p,src:await mediaUrl(p.src)})))};
 }
 // Story 1 is finished once every Story 1 word has been through a completed practice round,
 // which happens when the boy has finished a practice round in every Story 1 step.

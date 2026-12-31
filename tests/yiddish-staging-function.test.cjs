@@ -13,7 +13,7 @@ test('the staging service is the same code and words as the live one, and only t
 function load(project,data,tokens){
  const seen={},ref=p=>({once:async()=>({val:()=>data[p]??null}),set:async v=>{data[p]=v},transaction:async f=>{const v=f(data[p]??null);if(v!==undefined)data[p]=v}});
  const app={options:{projectId:'fun-torah-tools-staging',databaseURL:'https://fun-torah-tools-staging-default-rtdb.firebaseio.com'}};
- const fakes={'firebase-admin':{apps:[app],database:()=>({ref}),auth:()=>({verifyIdToken:async t=>{if(!tokens[t])throw Error('bad');return tokens[t]}})},
+ const fakes={'firebase-admin':{apps:[app],database:()=>({ref}),storage:()=>({bucket:name=>{seen.bucket=name;return {file:()=>({download:async()=>{throw Error('no storage here')}})}}}),auth:()=>({verifyIdToken:async t=>{if(!tokens[t])throw Error('bad');return tokens[t]}})},
   'firebase-functions/v2/https':{onRequest:(o,h)=>{seen.options=o;return h}}};
  const real=Module._load,file=path.join(root,'backend/functions-staging/yiddish.js'),before=process.env.GCLOUD_PROJECT;
  Module._load=function(id,...a){return fakes[id]||real.call(this,id,...a)};delete require.cache[file];
@@ -29,8 +29,13 @@ test('staging addresses only, and it refuses to work in any other project',async
  const f=load('fun-torah-tools-staging',row(),tokens),ok=o=>f.options.cors.some(c=>c instanceof RegExp?c.test(o):c===o);
  assert.ok(ok('https://fun-torah-tools-staging.web.app'));assert.ok(ok('https://fun-torah-tools-staging--claude-x-abc123.web.app'));
  for(const o of ['https://sols.tools','https://www.sols.tools','https://simchacohen1.github.io'])assert.ok(!ok(o),o);
- assert.equal((await f.call({action:'status'},'GET')).code,405);assert.equal((await f.call({action:'status'})).code,401);assert.equal(f.headers['X-Staging-Version'],'story2-teacher-only');
+ assert.equal((await f.call({action:'status'},'GET')).code,405);assert.equal((await f.call({action:'status'})).code,401);assert.equal(f.headers['X-Staging-Version'],'story3-private');
  assert.equal((await load('b3-games',row(),tokens).call({action:'teacherLoad',idToken:'owner',classId:CLASS})).code,403);
+});
+test('Story 3 comes from the private staging bucket, and a storage problem does not stop Stories 1 and 2',async()=>{
+ const f=load('fun-torah-tools-staging',row(),tokens);assert.equal(f.bucket,'fun-torah-tools-staging-yiddish-private');
+ const r=await f.call({action:'teacherLoad',idToken:'t1',classId:CLASS});assert.equal(r.code,200);assert.ok(r.out.story2);assert.equal(r.out.story3,undefined);
+ assert.doesNotMatch(read('backend/functions/yiddish.js'),/privateStory|yiddish-private/,'the live function gets Story 3 only with its own approval');
 });
 test('the fictional owner and the class\'s own teacher can open steps; the live owner address and another teacher cannot',async()=>{
  const data=row(),f=load('fun-torah-tools-staging',data,tokens),open=(idToken,steps)=>f.call({action:'teacherSetUnlock',story:2,idToken,classId:CLASS,track:CLASS,steps});

@@ -66,7 +66,7 @@ for(const classId of ['alpha','et'])test(classId+': only the teacher\'s open ste
 test('the text, pictures and recording go only to a boy with open steps, and only of those steps',async()=>{
  const x=setup(),token=await login(x);await open3(x,2);
  const {content:c}=await x.service({action:'storyContent',token,story:3});
- assert.deepEqual(c.paras.map(p=>p.p),[0,1,2,3]);assert.equal(c.pictures.length,4);assert.ok(c.pictures.every(p=>p.src.startsWith('https://private.test/scene-')));assert.equal(c.audio,'https://private.test/story.m4a?for=a-while');
+ assert.deepEqual(c.paras.map(p=>p.p),[0,1,2,3]);assert.equal(c.pictures.length,4);assert.ok(c.pictures.every(p=>p.src.startsWith('https://private.test/scene-')));assert.deepEqual(c.audio,[1,2].map(n=>'https://private.test/step-'+n+'.m4a?for=a-while'),'the sound of the open steps only');
  assert.equal(c.questions.length,4);assert.equal(Object.keys(c.sentences).length,8);
  assert.ok(!JSON.stringify(c).includes(D.words[8].en),'no word of a closed step');
  await assert.rejects(x.service({action:'storyContent',story:3}),e=>e.code===401);

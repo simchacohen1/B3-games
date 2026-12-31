@@ -5,7 +5,7 @@
    the script refuses an output folder inside any git checkout. The server reads the result from private storage (core.cjs, story3).
    It stops with an error if a word was already taught, is missing from its step, or a time, picture or question does not fit. */
 'use strict';
-const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), {execFileSync} = require('node:child_process');
 
 const letters = s => String(s).normalize('NFKD').replace(/[\u0591-\u05C7]/g, '').replace(/װ/g, 'וו').replace(/ױ/g, 'וי').replace(/ײ/g, 'יי').replace(/[^א-ת]/g, '');
 const wordId = yi => 'yi3_' + crypto.createHash('sha256').update('story3:' + yi).digest('hex').slice(0, 16);
@@ -80,7 +80,7 @@ function build({manifest: m, timings: t, storyboard: b, words1, words2}) {
   const pictures = b.pictures.map(p => ({src: path.posix.basename(p.src), at: p.at, para: p.para, caption: p.caption}));
   pictures.forEach((p, i) => { if ((i && p.at <= pictures[i - 1].at) || p.at >= m.audioEnd || !/^[\w.-]+$/.test(p.src)) fail('picture ' + (i + 1) + ' is out of order'); });
   const sections = [0, 1, 2, 3].map(g => ({start: steps[g * 2].start, end: steps[g * 2 + 1].end, first: steps[g * 2].first, last: steps[g * 2 + 1].last, verified: true, words: words.filter(w => w.group === g).map(w => w.id)}));
-  return {story: 3, title: m.title, titleYi: m.titleYi, audioEnd: m.audioEnd, paraLast: m.paraLast, audio: 'story.m4a', steps, sections, known: m.known, words, sentences, questions, pictures, paras};
+  return {story: 3, title: m.title, titleYi: m.titleYi, audioEnd: m.audioEnd, paraLast: m.paraLast, audio: steps.map((s, i) => 'step-' + (i + 1) + '.m4a'), steps, sections, known: m.known, words, sentences, questions, pictures, paras};
 }
 module.exports = {build, letters, wordId};
 
@@ -93,7 +93,8 @@ if (require.main === module) {
     words1: require(path.join(service, 'words.json')), words2: require(path.join(service, 'story2.json')).words});
   fs.mkdirSync(path.join(to, 'media'), {recursive: true});
   for (const p of content.pictures) fs.copyFileSync(path.join(from, 'pictures', p.src), path.join(to, 'media', p.src));
-  fs.copyFileSync(path.join(from, 'audio', content.audio), path.join(to, 'media', content.audio));
+  // One piece of the recording for each step, so a class can only be given the sound of its open steps. Cut without encoding again (needs ffmpeg).
+  content.steps.forEach((s, i) => execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(from, 'audio', 'story.m4a'), '-ss', String(s.start), '-to', String(s.end), '-map', '0:a', '-map_metadata', '-1', '-c', 'copy', '-movflags', '+faststart', path.join(to, 'media', content.audio[i])]));
   fs.writeFileSync(path.join(to, 'story3.json'), JSON.stringify(content));
   console.log('Story 3: ' + content.words.length + ' words, ' + content.paras.length + ' paragraphs, ' + content.pictures.length + ' pictures, ' + content.questions.length + ' questions, ' + Object.keys(content.sentences).length + ' Missing Word sentences, ' + content.paras.reduce((n, x) => n + Object.keys(x.m).length, 0) + ' marked words.');
 }

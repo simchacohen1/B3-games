@@ -26,10 +26,10 @@ const service = makeService(store, async t => t === 'teacher' ? {uid: 'teacher',
 
 // A silent recording and plain pictures for the made-up story.
 function silence(seconds) { const n = seconds * 8000, b = Buffer.alloc(44 + n, 128); b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40); return b; }
-const quiet = dir ? null : silence(content.audioEnd);
+const quiet = dir ? null : content.steps.map(s => silence(Math.round(s.end - s.start)));
 function media(f) {
   if (dir) { const file = path.join(dir, 'media', path.basename(f)); return fs.existsSync(file) ? [fs.readFileSync(file), f.endsWith('.webp') ? 'image/webp' : 'audio/mp4'] : null; }
-  if (f === content.audio) return [quiet, 'audio/wav'];
+  if (content.audio.includes(f)) return [quiet[content.audio.indexOf(f)], 'audio/wav'];
   return [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500"><rect width="800" height="500" fill="#dbe9f6"/><text x="400" y="260" font-size="48" text-anchor="middle" fill="#143e69">' + path.basename(f, '.webp') + '</text></svg>'), 'image/svg+xml'];
 }
 

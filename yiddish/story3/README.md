@@ -9,4 +9,4 @@
   `yiddish.js` gives it a private source, the server answers "not ready" and Story 3 is not shown anywhere.
 - `scripts/yiddish-story3-local.cjs`: tries it on this computer only, with a made-up class and boys.
 
-The private files are kept in private storage, for staging only so far; the server is not connected to it yet (issue 1591). Sound Builder is hidden for Story 3 until its word parts are written and checked.
+The private files are in a private storage bucket that only the staging server reads (`yiddish-service/private-story.cjs`). The live server has no source yet. Sound Builder is hidden for Story 3 until its word parts are written and checked.

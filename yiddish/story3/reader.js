@@ -30,26 +30,34 @@
   const words1 = window.YIDDISH_CONTENT?.words || [], words2 = window.YIDDISH_STORY_2_CONTENT?.words || [];
   const KEY = 'yiddish-story3-reader', LAST = 'yiddish-story3-last-part';
   const query = new URLSearchParams(location.search), stored = (s, k) => { try { return s.getItem(k); } catch (e) { return null; } };
-  let S = null, story1Words = null, openSteps = 0, step = 0, pos = 0, activePara = -1, onWord = null, onPhrase = null, moving = false, ready = false, load = null, freshAt = 0;
+  let S = null, story1Words = null, openSteps = 0, step = 0, pos = 0, activePara = -1, onWord = null, onPhrase = null, moving = false, ready = false, piece = -1, want = null, load = null, freshAt = 0;
   let state = {font: 28, width: 55}; try { state = {...state, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch (e) {}
+
+  // The recording is one piece for each step. Every time in the story counts from the start of the whole recording.
+  const from = () => S && piece >= 0 ? S.steps[piece].start : 0, clock = () => want ? want.t : audio.currentTime + from();
+  function seek(t, play = false) {
+    if (!S) return;
+    if (!ready || piece !== step) { want = {t, play}; if (piece !== step) { piece = step; ready = false; audio.src = S.audio[step] || ''; } return; }
+    audio.currentTime = Math.max(0, t - from()); if (play) audio.play().catch(() => {});
+  }
 
   /* ---------- open and closed ---------- */
   const shown = on => { document.querySelector('main').hidden = !on; document.querySelector('.lesson-bar').hidden = !on; document.querySelector('.player').hidden = !on; $('lockedNote').hidden = on; };
   function closeStory(text) {
     audio.pause(); shown(false); openSteps = 0;
     // A closed story is taken off the page, not only covered.
-    S = null; ready = false; box.replaceChildren(); $('stage').replaceChildren(); $('thumbs').replaceChildren(); audio.removeAttribute('src');
+    S = null; ready = false; piece = -1; want = null; box.replaceChildren(); $('stage').replaceChildren(); $('thumbs').replaceChildren(); audio.removeAttribute('src');
     const back = document.createElement('a'); back.href = '../index.html'; back.textContent = '← Back to Yiddish'; $('lockedNote').replaceChildren(text, ' ', back);
   }
   function openStory(answer, steps) {
-    const first = !S, at = audio.currentTime, playing = !audio.paused; S = answer.content; openSteps = steps; freshAt = Date.now();
+    const first = !S, at = clock(), playing = !audio.paused || !!want?.play; S = answer.content; openSteps = steps; freshAt = Date.now();
     story1Words = Array.isArray(answer.story1Words) ? answer.story1Words : words1.map(w => w.id);
     $('title').textContent = S.title || 'Story 3'; document.title = (S.title || 'Story 3') + ' · Yiddish · SOLS'; $('titleYi').textContent = S.titleYi || ''; $('titleYi').hidden = !S.titleYi;
     $('vocabEarlier').textContent = 'Previously introduced' + (Array.isArray(answer.story1Words) ? '' : ' (standard word list)');
     $('lessonSelect').replaceChildren(...S.steps.map((s, i) => { const o = document.createElement('option'); o.value = String(i); o.disabled = i >= steps; o.textContent = (o.disabled ? '🔒 ' : '') + 'Step ' + (i + 1); return o; }));
-    drawText(); ready = false; audio.src = S.audio || ''; shown(true);
+    drawText(); ready = false; piece = -1; want = null; shown(true);
     if (first) { const asked = query.has('part') ? Number(query.get('part')) : Number(stored(localStorage, LAST)); chooseStep(Number.isInteger(asked) ? asked : 0); }
-    else { const keep = step < steps; chooseStep(step); if (keep) audio.addEventListener('loadedmetadata', () => { audio.currentTime = at; if (playing) audio.play().catch(() => {}); }, {once: true}); }
+    else { const keep = step < steps; chooseStep(step); if (keep) seek(at, playing); }
   }
 
   /* ---------- text ---------- */
@@ -69,7 +77,7 @@
       });
       e.onclick = ev => {
         const w = ev.target.closest('.w'), ph = ev.target.closest('.ph'), own = w && x.t[Number(w.dataset.k)];
-        setActive(x.p, false); if (ready) { audio.currentTime = own ? own[0] : ph ? Number(ph.dataset.s) : x.ph[0][0]; audio.play().catch(() => {}); }
+        setActive(x.p, false); seek(own ? own[0] : ph ? Number(ph.dataset.s) : x.ph[0][0], true);
       };
       return e;
     }));
@@ -85,7 +93,7 @@
     light(null); activePara = -1; setActive(s.first, false); paint();
     $('lessonSelect').value = String(step); $('lessonPrev').disabled = step === 0; $('lessonNext').disabled = step >= openSteps - 1;
     $('lessonCount').textContent = 'Step ' + (step + 1) + ' of ' + S.steps.length + (s.title ? ' · ' + s.title : ''); $('lessonEnd').textContent = '';
-    if (ready) audio.currentTime = s.start;
+    seek(s.start);
     pos = 0; S.pictures.forEach((p, i) => { if (p.at <= s.start + 0.05) pos = i; }); drawPicture();
     try { localStorage.setItem(LAST, String(step)); } catch (e) {}
     moving = false;
@@ -106,18 +114,17 @@
   /* ---------- recording ---------- */
   function tick() {
     if (moving || !S || !ready) return;
-    const s = S.steps[step], t = audio.currentTime;
-    if (t >= s.end - 0.08) { audio.pause(); if (t > s.end - 0.09) audio.currentTime = s.end - 0.1; $('lessonEnd').textContent = step >= S.steps.length - 1 ? 'You finished the story!' : step >= openSteps - 1 ? 'Step complete!' : 'Step complete! Choose Next part to continue.'; return; }
-    if (t < s.start - 0.2) { audio.pause(); audio.currentTime = s.start; return; }
+    const s = S.steps[step], t = clock();
+    if (audio.ended) { $('lessonEnd').textContent = step >= S.steps.length - 1 ? 'You finished the story!' : step >= openSteps - 1 ? 'Step complete!' : 'Step complete! Choose Next part to continue.'; return; }
     const at = spoken(S.paras, t); if (at) { setActive(at.p, true); light(at); }
     let j = 0; S.pictures.forEach((p, i) => { if (p.at <= t + 0.05) j = i; }); if (j !== pos) { pos = j; drawPicture(); }
   }
   let raf = 0; const loop = () => { tick(); if (!audio.paused) raf = requestAnimationFrame(loop); };
-  audio.addEventListener('loadedmetadata', () => { ready = true; $('notice').textContent = ''; audio.currentTime = S ? S.steps[step].start : 0; });
-  audio.addEventListener('play', () => { cancelAnimationFrame(raf); loop(); }); audio.addEventListener('seeked', tick); audio.addEventListener('timeupdate', tick);
+  audio.addEventListener('loadedmetadata', () => { if (!S || piece !== step) return; ready = true; $('notice').textContent = ''; const w = want; want = null; if (w) seek(w.t, w.play); });
+  audio.addEventListener('play', () => { $('lessonEnd').textContent = ''; cancelAnimationFrame(raf); loop(); }); audio.addEventListener('seeked', tick); audio.addEventListener('timeupdate', tick); audio.addEventListener('ended', tick);
   // The private addresses work only for a while: ask for new ones, but not again and again.
   audio.addEventListener('error', () => { if (!S || !audio.getAttribute('src')) return; if (load && Date.now() - freshAt > 60000) load(true); else $('notice').textContent = 'The recording is not ready yet.'; });
-  $('speed').onchange = e => { audio.playbackRate = +e.target.value; }; $('rewind').onclick = () => { audio.currentTime = Math.max(0, audio.currentTime - 10); };
+  $('speed').onchange = e => { audio.defaultPlaybackRate = audio.playbackRate = +e.target.value; }; $('rewind').onclick = () => { audio.currentTime = Math.max(0, audio.currentTime - 10); };
   $('full').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch (e) {} };
 
   /* ---------- pictures ---------- */
@@ -131,7 +138,7 @@
   }
   function goPicture(i) {
     if (!S || !S.pictures[i]) return; const at = S.pictures[i].at, k = S.steps.findIndex(s => at >= s.start && at < s.end);
-    if (k !== step) chooseStep(k); pos = i; drawPicture(); if (ready) audio.currentTime = at;
+    if (k !== step) chooseStep(k); pos = i; drawPicture(); seek(at);
   }
   $('prev').onclick = () => goPicture(pos - 1); $('next').onclick = () => goPicture(pos + 1);
   document.addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA|AUDIO/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') { goPicture(pos + 1); e.preventDefault(); } if (e.key === 'ArrowLeft') { goPicture(pos - 1); e.preventDefault(); } });
