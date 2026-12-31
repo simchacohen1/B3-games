@@ -3,6 +3,7 @@ const {onRequest}=require('firebase-functions/v2/https');
 const admin=require('firebase-admin');
 const core=require('./class-activities-core.cjs');
 const labs=require('./teacher-labs-core.cjs');
+const {adminShallowKeys}=require('./student-directory.cjs');
 if(!admin.apps.length)admin.initializeApp();
 // STAGING COPY of backend/functions/class-activities.js (fun-torah-tools-staging only).
 // Differences: the staging bucket, owner and add-ons address, approved staging test accounts may use a password, only the staging
@@ -23,6 +24,8 @@ const store=()=>{
     set:(path,value)=>db.ref(path).set(value),
     update:updates=>db.ref().update(updates),
     remove:path=>db.ref(path).remove(),
+    // Only the ids at a path, without reading what is under them (a class record can be big).
+    keys:async path=>{const ids=await adminShallowKeys(path);if(!Array.isArray(ids))throw new Error('The class list could not be read.');return ids},
     transaction:(path,fn)=>db.ref(path).transaction(fn),
     // Remove a value and return what was there (only one caller can get it): used to make a link work once.
     take:async path=>{let seen=null;const r=await db.ref(path).transaction(cur=>{seen=cur;return null});return r.committed?seen:null},
@@ -44,7 +47,7 @@ exports.classActivities=onRequest({region:'us-central1',cors:SITE_ORIGINS,maxIns
   }catch(error){
     const code=Number.isInteger(error.code)&&error.code>=400&&error.code<600?error.code:500;
     if(code===500)console.error('classActivities',error);
-    return res.status(code).json({error:code===500?'Class Activities could not be opened.':error.message});
+    return res.status(code).json({error:code===500?'Class Activities could not be opened.':error.message,...(typeof error.reason==='string'?{reason:error.reason}:{})});
   }
 });
 
