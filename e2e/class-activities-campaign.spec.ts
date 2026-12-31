@@ -46,6 +46,14 @@ test('the approved file goes once to all 23 approved sections, each named first'
   expect(Object.keys((Object.values(w.data.teacherAddons.profile)[0] as any).classIds)).toHaveLength(22);
 });
 
+test('the upload was saved but its answer was lost: the page looks, and shows the report', async ({ page }) => {
+  const { w } = await school(), run = w.run; let tries = 0;
+  w.run = async (who: any, body: any) => { const r = await run(who, body); if (body.action === 'campaignCreate') { tries++; throw Object.assign(new Error('lost'), { code: 500 }); } return r; };
+  await open(page, w, me, 'campaign-report.html'); await page.getByLabel('Title').fill('Kind acts'); await page.getByLabel('The approved file').setInputFiles({ name: 'a.html', mimeType: 'text/html', buffer: Buffer.from(FILE) });
+  await page.getByRole('button', { name: 'Upload for all 23 classes' }).click(); await expect(page.locator('.tile')).toHaveCount(23); await expect(page.getByRole('button', { name: /Upload/ })).toHaveCount(0);
+  expect(tries).toBe(1); expect(Object.keys(w.data.teacherAddons.profile)).toHaveLength(1);
+});
+
 test('the report: all classes at a glance, one class, the file, and a class that cannot be read', async ({ page }) => {
   const { w, give, send, decide, breakClass } = await school(), id = await give();
   await send(id, 'a0', 'sec01', 'e1', 'I helped'); await send(id, 'a0', 'sec01', 'e2', 'I helped'); await send(id, 'b0', 'sec01', 'e3', 'I shared <b>snack</b>'); await send(id, 'a22', 'sec23', 'e1', 'I called my Zaidy');

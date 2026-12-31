@@ -22,11 +22,61 @@ test('one upload reaches all 23 approved sections, and every boy opens the same 
   assert.equal(m.owner, undefined, 'not the site owner'); assert.equal(m.maxClasses, undefined); assert.deepEqual(m.campaign, { id }); assert.equal(m.activities[0].campaign, true);
 });
 
-test('only once: again, at the same moment, or after a failed save', async () => {
-  const a = await school(), done = await Promise.allSettled([a.give(), a.give(), a.give()]);
-  assert.equal(done.filter(r => r.status === 'fulfilled').length, 1); assert.equal(Object.keys(a.w.data.teacherAddons.profile).length, 1); assert.equal(a.w.files.size, 1); await code(a.give(), 409);
-  const b = await school(), real = b.w.store.update; b.w.store.update = async () => { throw new Error('down'); };
-  await assert.rejects(b.give(), /down/); assert.equal(b.w.data.teacherAddons.campaignActivity, undefined); b.w.store.update = real; await b.give();
+const made = w => w.data.teacherAddons.campaignActivity, later = w => w.set('teacherAddons/campaignActivity/at', made(w).at - 6 * 60000);
+const one = (w, ids, id) => { // exactly one whole activity, under the reserved id
+  assert.deepEqual(Object.keys(w.data.teacherAddons.owners), [id]); assert.deepEqual(Object.keys(w.data.teacherAddons.profile), [id]); assert.deepEqual(Object.keys(w.data.teacherAddons.state), [id]);
+  assert.deepEqual(classesOf(w, id), ids); assert.deepEqual([...w.files.keys()], [`classActivities/${id}.html`]); assert.equal(made(w).id, id); assert.equal(made(w).done, true);
+  assert.ok(ids.every(c => snap(Object.keys(w.data.teacherAddons.byClass[c])) === snap([id]))); assert.deepEqual(Object.keys(w.data.teacherAddons.campaignHistory), [id]);
+};
+test('only once: again, or at the same moment', async () => {
+  const { w, ids, give } = await school(), done = await Promise.allSettled([give(), give(), give()]), ok = done.filter(r => r.status === 'fulfilled');
+  assert.equal(ok.length, 1); one(w, ids, ok[0].value); await code(give(), 409); await later(w); await code(give(), 409); one(w, ids, ok[0].value);
+});
+
+test('the answer is lost after the save arrived: it is found, and there is still one activity', async () => {
+  const { w, ids, give, report, send } = await school(), real = w.store.update; w.store.update = async u => { await real(u); throw new Error('connection lost'); };
+  const id = await give(); w.store.update = real; one(w, ids, id); await code(give(), 409); assert.equal((await report()).created, true);
+  // The same, and the look afterwards fails too: he is told to wait, and nothing is given up.
+  const b = await school(), save = b.w.store.update, get = b.w.store.get; let down = false; b.w.store.get = p => down ? Promise.reject(new Error('down')) : get(p);
+  b.w.store.update = async u => { await save(u); down = true; throw new Error('connection lost'); };
+  await code(b.give(), 503); b.w.store.update = save; down = false;
+  const kept = made(b.w).id; one(b.w, b.ids, kept); await b.send(kept, 'a0', 'sec01', 'e1', 'I helped'); const before = snap(b.w.data);
+  await code(b.give(), 409); await later(b.w); await code(b.give(), 409); await b.w.set('teacherAddons/campaignActivity/at', made(b.w).at + 6 * 60000); assert.equal(snap(b.w.data), before, 'the saved activity and its acts are untouched');
+});
+
+test('the save did not arrive, or is still on its way: same id, and never a second activity', async () => {
+  const { w, ids, give, report } = await school(), real = w.store.update; let late;
+  w.store.update = async u => { late = u; throw new Error('connection lost'); };
+  await code(give(), 503); const id = made(w).id; assert.ok(id); assert.notEqual(made(w).done, true); assert.equal((await report()).created, false);
+  w.store.update = real; await code(give(), 409); // it may still arrive
+  await later(w); assert.equal(await give(), id, 'the next try uses the same id'); one(w, ids, id);
+  await real(late); one(w, ids, id); // the first save arrives after all
+  // It arrives while nobody is looking, before any second try.
+  const b = await school(), save = b.w.store.update; let slow; b.w.store.update = async u => { slow = u; throw new Error('connection lost'); };
+  await code(b.give(), 503); b.w.store.update = save; await save(slow); await later(b.w); await code(b.give(), 409); one(b.w, b.ids, made(b.w).id);
+});
+
+test('the file did not save, or a slow try wakes up after another one: nothing half made', async () => {
+  const { w, ids, give } = await school(), file = w.bucket.file; w.bucket.file = () => ({ save: async () => { throw new Error('down'); } });
+  await assert.rejects(give(), /down/); const id = made(w).id; assert.equal(w.data.teacherAddons.owners, undefined); w.bucket.file = file;
+  assert.equal(await give(), id, 'at once, with the same id'); one(w, ids, id);
+  const b = await school(), save = b.w.bucket.file; let wake; b.w.bucket.file = n => ({ ...save(n), save: async x => { await new Promise(r => { wake = r; }); return save(n).save(x); } });
+  const slow = b.give(); while (!wake) await new Promise(r => setImmediate(r)); b.w.bucket.file = save;
+  await code(b.give(), 409); await later(b.w); const got = await b.give(); let writes = 0; const up = b.w.store.update; b.w.store.update = u => { writes++; return up(u); };
+  wake(); await code(slow, 409); assert.equal(writes, 0, 'the slow try writes nothing'); one(b.w, b.ids, got);
+});
+
+test('a reservation or a record that does not match is never overwritten', async () => {
+  for (const [k, v] of [['sha256', 'a'.repeat(64)], ['uid', 'other'], ['schoolId', 'other'], ['id', 5]]) {
+    const { w, give } = await school(); await w.set('teacherAddons/campaignActivity', { id: 'ad_reserved0', at: 1, run: 'x', uid: 'camp', schoolId: 'main', sha256: w.data.teacherAddons.campaign.sha256, [k]: v });
+    const before = snap(w.data); await code(give(), 409); assert.equal(snap(w.data), before, k); assert.equal(w.files.size, 0);
+  }
+  for (const [p, v] of [['owners', 'someone'], ['state', { hash: 'x' }], ['profile', { name: 'x' }]]) {
+    const { w, give } = await school(); await w.set('teacherAddons/campaignActivity', { id: 'ad_reserved0', at: 1, run: 'x', uid: 'camp', schoolId: 'main', sha256: w.data.teacherAddons.campaign.sha256 }); await w.set(`teacherAddons/${p}/ad_reserved0`, v);
+    await code(give(), 409); assert.equal(snap(w.data.teacherAddons[p].ad_reserved0), snap(v)); assert.equal(w.files.size, 0);
+  }
+  const { w, give } = await school(), id = await give(); for (const p of ['owners', 'profile', 'state']) await w.set(`teacherAddons/${p}/${id}`, null); // taken away by hand
+  await later(w); await code(give(), 409); assert.equal(w.data.teacherAddons.owners[id], undefined, 'still never a second one');
 });
 
 test('only the approved file', async () => {

@@ -2,7 +2,8 @@
 // Class Activities: ONE approved activity for ONE approved list of classes, and one read-only report of it (issue #1683, docs/class-activities-campaign.md).
 // Server-only records (no browser can read or write them):
 //   teacherAddons/campaign = {uid,schoolId,classes:{<class>:true},sha256}   the owner's grant: who, which school, exactly which classes, exactly which file
-//   teacherAddons/campaignActivity = {id,at}                                the one activity made with it (once)
+//   teacherAddons/campaignActivity = {id,at,run,uid,schoolId,sha256,done}  the one activity made with it. Its id is reserved before anything is saved and
+//                                                                           is never given up; done is written together with the activity itself
 //   teacherAddons/campaignHistory/<activity>/<class> = time                 every class it was ever given to (never removed)
 // The grant opens nothing else: no other activity (also not another one of his own), class, approval, answer or saved work. It cannot approve.
 // The class's own rebbi does that. Locks and points are not touched. The grant is checked again on every call; delete it and it is over.
@@ -26,7 +27,7 @@ async function grantFor({get,identity,stagingPassword}){
   const ids=Object.keys(g.classes);
   if(!ids.length||ids.length>MAX||ids.some(c=>!validId(c)||g.classes[c]!==true))return null;
   const made=await get(MADE);
-  return{uid:g.uid,schoolId:g.schoolId,sha256:g.sha256,classes:ids,made:made&&typeof made.id==='string'?made:null};
+  return{uid:g.uid,schoolId:g.schoolId,sha256:g.sha256,classes:ids,made:made&&typeof made==='object'&&typeof made.id==='string'?made:null};
 }
 // Is this record the campaign's one activity, and his own?
 const isHis=(grant,record)=>!!grant&&!!record&&record.owner===grant.uid&&!!grant.made&&grant.made.id===record.id&&record.state.campaign===true;
@@ -39,15 +40,36 @@ async function approvedClasses({get,grant,classCard}){
   return{classes:cards.filter(ok).map(x=>x.card).sort(sort),refused:cards.filter(x=>!ok(x)).map(x=>x.id)};
 }
 
-// Only once: two presses, two tabs, or a second try later never make a second activity.
-async function claim({store,grant,id,now}){
-  const seen=grant.made;
-  if(seen&&(now()-(Number(seen.at)||0)<CLAIM_MS||await store.get(ROOT+'owners/'+seen.id)))throw fail('The mivtza was already uploaded. There can only be one.',409);
-  let got=false;
-  await store.transaction(MADE,cur=>{got=(cur&&cur.id||'')===(seen?seen.id:'');return got?{id,at:now()}:cur});
-  if(!got)throw fail('The mivtza was already uploaded. There can only be one.',409);
+// Only once, also when it is not known whether a save arrived. The id is reserved first and every later try uses the SAME id, so a save that
+// arrives late writes the same activity again and never a second one. Nothing here ever gives the id up: only the site owner can, by hand.
+// While one try may still be running (CLAIM_MS, longer than a request can live) no other try starts.
+const ONCE='The mivtza was already uploaded. There can only be one.',BUSY='An upload is still running, or did not finish. Wait 5 minutes, then refresh this page and look before you try again.',CHECK='An earlier upload does not match. Nothing was changed. The site owner has to check it.';
+async function reserve({store,grant,id,run,now}){
+  let out;
+  await store.transaction(MADE,cur=>{
+    out={};
+    if(cur===null||cur===undefined){out.id=id;return{id,at:now(),run,uid:grant.uid,schoolId:grant.schoolId,sha256:grant.sha256}}
+    if(cur.done===true)out.stop=ONCE;
+    else if(typeof cur.id!=='string'||cur.uid!==grant.uid||cur.schoolId!==grant.schoolId||cur.sha256!==grant.sha256)out.stop=CHECK;
+    else if(now()-(Number(cur.at)||0)<CLAIM_MS)out.stop=BUSY;
+    else{out.id=cur.id;return{...cur,at:now(),run}}
+    return undefined;
+  });
+  if(out.stop)throw fail(out.stop,409);
+  return out.id;
 }
-const release=({store,id})=>store.transaction(MADE,cur=>cur&&cur.id===id?null:cur);
+// Asked right before the save: is this still the try that holds the id?
+async function holds({get,id,run}){const m=await get(MADE);return!!m&&m.id===id&&m.run===run&&m.done!==true}
+// Only when the save was surely never sent: the next try need not wait. The id stays reserved.
+const retryNow=({store,run})=>store.transaction(MADE,cur=>cur&&cur.run===run&&cur.done!==true?{...cur,at:0}:cur===null?null:undefined);
+// What is really there under the reserved id. 'none' = nothing, 'whole' = exactly this upload, 'other' = anything else (never touched).
+async function saved({get,grant,id}){
+  const [owner,mine,profile,state,history]=await Promise.all([get(ROOT+'owners/'+id),get(`${ROOT}byOwner/${grant.uid}/${id}`),get(ROOT+'profile/'+id),get(ROOT+'state/'+id),get(HISTORY+id)]);
+  if(!owner&&!mine&&!profile&&!state&&!history)return'none';
+  const classes=Object.keys(profile&&profile.classIds||{});
+  if(owner!==grant.uid||mine!==true||!classes.length||!state||state.campaign!==true||state.approval!==true||state.hash!==grant.sha256||state.uploadedBy!==grant.uid||classes.some(c=>!history||!history[c]))return'other';
+  return(await Promise.all(classes.map(c=>get(`${ROOT}byClass/${c}/${id}`)))).every(v=>v===true)?'whole':'other';
+}
 
 const plain=t=>String(t||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const tally=statuses=>({approved:statuses.filter(s=>s==='approved').length,pending:statuses.filter(s=>s==='pending').length,sentBack:statuses.filter(s=>s==='sent_back').length});
@@ -94,4 +116,4 @@ async function report({store,record,detail,cleanText}){
   });
   return out;
 }
-module.exports={GRANT,MADE,HISTORY,grantFor,isHis,approvedClasses,claim,release,report};
+module.exports={GRANT,MADE,HISTORY,grantFor,isHis,approvedClasses,reserve,holds,retryNow,saved,BUSY,CHECK,ONCE,report};

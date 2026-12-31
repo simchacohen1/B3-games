@@ -53,7 +53,13 @@
         if (!title.value.trim() || !file.files[0]) { say('Give it a title and choose the approved file.', true); return; }
         go.disabled = true; say('Uploading…');
         file.files[0].text().then(function (html) { return api.call({ action: 'campaignCreate', name: title.value.trim(), html: html }); })
-          .then(function () { load(); }, function (e) { go.disabled = bad.length > 0; say(e.message || 'The upload did not work.', true); });
+          .then(function () { load(); }, function (e) {
+            // The answer can get lost after the upload was saved, so look before saying that it did not work.
+            return ask('').catch(function () { return null; }).then(function (d) {
+              if (d && d.created !== false) { data = d; overview(); return; }
+              go.disabled = bad.length > 0; say(e.message || 'The upload did not work.', true);
+            });
+          });
       }, 'b go');
       go.disabled = bad.length > 0;
       [title, file, go].forEach(function (n) { form.appendChild(n); }); box.appendChild(form);

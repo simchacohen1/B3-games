@@ -337,19 +337,29 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     if(refused.length)throw fail('Nothing was uploaded. '+refused.length+' of the approved classes cannot be used now: '+refused.join(', ')+'.',409);
     if(Object.keys(await get(`${ROOT}byOwner/${grant.uid}`)||{}).length>=MAX_PER_TEACHER)throw fail('You already have '+MAX_PER_TEACHER+' activities. Delete one first.',409);
     for(const c of classes)if((await idsForClass(get,c.id)).length>=MAX_PER_CLASS)throw fail('Nothing was uploaded. '+c.name+' already has '+MAX_PER_CLASS+' activities.',409);
-    let id;do{id=newAddonId(random)}while(await get(`${ROOT}owners/${id}`));
-    await campaign.claim({store,grant,id,now});
+    let fresh;do{fresh=newAddonId(random)}while(await get(`${ROOT}owners/${fresh}`));
+    const run=newAddonId(random),id=await campaign.reserve({store,grant,id:fresh,run,now}),done={id,classes:classes.length};
+    // An earlier try may have saved it after all.
+    if(await campaign.saved({get,grant,id})!=='none')throw fail(campaign.CHECK,409);
+    let sent=false;
     try{
       await bucket.file(`classActivities/${id}.html`).save(Buffer.from(body.html,'utf8'),{resumable:false,contentType:'text/html; charset=utf-8',metadata:{cacheControl:'no-store'}});
       const stamp=now(),updates={
+        [`${campaign.MADE}/done`]:true, // in the same all-or-nothing save as the activity
         [`${ROOT}owners/${id}`]:grant.uid,[`${ROOT}byOwner/${grant.uid}/${id}`]:true,
         [`${ROOT}profile/${id}`]:{name,icon:'🧩',classIds:Object.fromEntries(classes.map(c=>[c.id,true])),version:1,createdAt:stamp,updatedAt:stamp},
         [`${ROOT}state/${id}`]:{hidden:false,size,hash,approval:true,campaign:true,...(/sols-done/.test(body.html)?{tellsFinish:true}:{}),uploadedAt:stamp,uploadedBy:identity.uid}
       };
       for(const c of classes){updates[`${ROOT}byClass/${c.id}/${id}`]=true;updates[`${USE}${c.id}/${id}/given`]=stamp;updates[`${campaign.HISTORY}${id}/${c.id}`]=stamp}
+      if(!await campaign.holds({get,id,run}))throw fail(campaign.BUSY,409);
+      sent=true;
       await store.update(updates);
-    }catch(e){await campaign.release({store,id}).catch(()=>{});throw e}
-    return{id,classes:classes.length};
+    }catch(e){
+      // Never sent: try again at once, with the same id. Sent, but the answer is an error: it may have been saved or may still arrive, so look, and keep the id.
+      if(!sent){await campaign.retryNow({store,run}).catch(()=>{});throw e}
+      if(await campaign.saved({get,grant,id}).catch(()=>'')!=='whole'){console.error('classActivities: campaign save not confirmed',e&&e.message);throw fail(campaign.BUSY,503)}
+    }
+    return done;
   }
 
   if(action==='mine'){
