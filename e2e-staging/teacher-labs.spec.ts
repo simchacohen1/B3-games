@@ -2,6 +2,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { branchBuild } from './branch-build';
 
 // Teacher Labs, end to end on a staging preview, fictional accounts and the run's OWN temporary class only:
 //   owner makes the TEST-ALEF teacher a builder -> he uploads a tool (several files) on his upload page -> it is closed for the boys
@@ -76,7 +77,8 @@ test.setTimeout(4 * 60 * 1000);
 test.skip(!!process.env.CI && !FRESH, 'NOT VERIFIED: on GitHub run this spec with students=5 (fresh boys), see the note at the top');
 test.skip(!SITE || !CLASS || alef.length < 2 || !beis || !teacherAccount || !ownerAccount || !otherTeacherAccount, 'NOT VERIFIED: set FTT_LABS_PREVIEW, FTT_LABS_CLASS and the fictional staging credentials to run this');
 
-test.beforeAll(async ({ browser }) => {
+test.beforeAll(async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE); // this branch's own pages when no preview place is free
   teacher = await newPage(browser); owner = await newPage(browser); otherTeacher = await newPage(browser);
   boy1 = await newPage(browser); boy2 = await newPage(browser); other = await newPage(browser, 1100, 800);
   await signInAdult(teacher, teacherAccount!, SITE);

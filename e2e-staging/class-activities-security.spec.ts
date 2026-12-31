@@ -2,6 +2,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { branchBuild } from './branch-build';
 
 // Class Activities security: (1) a link works once, only inside the viewer's frame, and lasts 5 minutes;
 // (2) hiding / deleting / locking closes copies that students already have open, in every tab, within seconds.
@@ -72,7 +73,8 @@ async function uploadSample(name: string) {
   return String(r.data.id);
 }
 
-test.beforeAll(async ({ browser }) => {
+test.beforeAll(async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE); // this branch's own pages when no preview place is free
   student = await newPage(browser); studentTab2 = await newPage(browser); teacher = await newPage(browser);
   await signInStudent(student, aleph[0]);
   await signInAdult(teacher, teacherAccount!, SITE);

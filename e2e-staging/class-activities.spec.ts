@@ -2,6 +2,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { branchBuild } from './branch-build';
 import { menuAction, openUpload } from './class-activities-ui';
 
 // Class Activities: a teacher uploads one HTML file; students of the class open it in a sandboxed frame.
@@ -59,7 +60,8 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(3 * 60 * 1000);
 test.skip(!SITE || !CLASS || aleph.length < 1 || !beis || !teacherAccount, 'NOT VERIFIED: set FTT_ACTIVITIES_PREVIEW, FTT_ACTIVITIES_CLASS and the fictional staging credentials to run this');
 
-test.beforeAll(async ({ browser }) => {
+test.beforeAll(async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE); // this branch's own pages when no preview place is free
   student = await newPage(browser); studentOther = await newPage(browser); teacher = await newPage(browser);
   await signInStudent(student, aleph[0], CLASS_LABEL);
   await signInStudent(studentOther, beis!, null);
