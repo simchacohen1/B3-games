@@ -182,6 +182,22 @@ test('a rebbi pauses it for his class on the approvals page: an open copy closes
   await ctx.close(); await rebbi.context().close();
 });
 
+// The overlap check does not look inside an activity, so the two buttons have to stay off the whole frame.
+test('the bug and idea buttons have their own strip: they never stand on the activity', async ({ browser }) => {
+  await save();
+  const ctx = await browser.newContext(), avi = await person(ctx, boy('s4', 'b4et')), pill = avi.locator('#b3-report-bug-root');
+  await avi.goto(SITE + '/class-activities/mivtza.html'); await expect(inside(avi).locator('#counts')).toBeVisible(); await avi.addScriptTag({ url: '/report-bug.js' }); await expect(pill).toBeVisible({ timeout: 15_000 });
+  for (const line of [false, true]) {
+    // The boy's line at the bottom, the way activity-share.js draws it (left out of this test's pages).
+    if (line) await avi.evaluate(() => { const s = document.createElement('style'); s.textContent = 'html{overflow:hidden!important;height:100%!important}body{height:calc(100% - 26px)!important;overflow:auto!important}'; document.head.appendChild(s); const n = document.createElement('div'); n.id = 'cpMirrorNote'; n.textContent = 'Your teacher or principal may view your SOLS Tools screen.'; n.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:2px;height:22px;width:396px;font:600 12px/22px sans-serif;pointer-events:none'; document.documentElement.appendChild(n); });
+    for (const [width, height] of [[1366, 768], [1280, 620], [1024, 700], [900, 700]]) {
+      await avi.setViewportSize({ width, height });
+      await expect.poll(() => avi.evaluate(() => { const p = document.querySelector('#b3-report-bug-root')!.getBoundingClientRect(), f = document.querySelector('main>iframe')!.getBoundingClientRect(); return p.width > 0 && (p.top >= f.bottom || p.bottom <= f.top) && f.height > innerHeight * .75; }), { timeout: 12_000, message: `${width}x${height}, line ${line}` }).toBe(true);
+    }
+  }
+  await ctx.close();
+});
+
 test('a teacher does not get the owner settings, and an activity without Teacher approval has none', async ({ browser }) => {
   const mine = (await w.run(teacher('tB4'), { action: 'upload', name: 'Mine', classIds: ['b4et'], html: SAMPLE })).id, plain = (await w.run(owner, { action: 'upload', name: 'Plain', classIds: ['b4et'], html: '<!doctype html><p>game</p>' })).id;
   for (const [who, act] of [[teacher('tB4'), mine], [owner, plain]] as [any, string][]) {

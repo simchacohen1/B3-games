@@ -15,6 +15,11 @@ body{display:flex;flex-direction:column}
 .bar{display:flex;align-items:center;gap:12px;padding:8px 14px;background:#172033;color:#fff;min-height:52px}
 .bar h1{margin:0;font-size:18px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 main{flex:1;min-width:0;min-height:0;position:relative}
+/* A strip of its own for "Report a bug" and "Suggest an idea" (report-bug.js), so they never stand on the activity. The boy's line at the
+   bottom (activity-share.js) already takes 26px of it; in a narrow window the buttons stand above that line. */
+main{margin-bottom:38px}
+html:has(#cpMirrorNote) main{margin-bottom:12px}
+@media(max-width:980px){html:has(#cpMirrorNote) main{margin-bottom:38px}}
 main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 main>iframe[inert]{visibility:hidden}
 .msg{max-width:520px;margin:12vh auto;padding:18px 20px;border-radius:14px;background:#fff;border:1px solid #cbd5e1;text-align:center;font-size:17px}
