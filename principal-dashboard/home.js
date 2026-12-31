@@ -128,7 +128,8 @@
       var one = function (id, icon, title, sub, main) { return row({ icon: icon, title: title, sub: readOnly ? his : sub, cls: main ? 'main' : '', href: readOnly ? '' : F.openHref(c.id, id, boy), data: readOnly ? '' : to(c, id, boy) }); };
       var out = F.QUICK.filter(function (x) { return has(x.id); }).map(function (x) { return one(x.id, x.icon, x.title, SUBS[x.id][boy ? 1 : 0], x.id === 'posuk'); }).join('');
       var sr = studentReport(c, boy), off = F.QUICK.filter(function (x) { return !has(x.id); }).map(function (x) { return x.title; }), rest = list.filter(function (t) { return !F.quick(t.id); });
-      out += row({ icon: '📊', title: boy ? 'Overall student report' : 'Overall class report', sub: sr ? (boy ? 'Everything he did, in every tool' : 'Every tool, boy by boy') : his, href: sr, data: sr ? to(c, 'student', boy) : '' });
+      var all = row({ icon: '📊', title: boy ? 'Overall student report' : 'Overall class report', sub: sr ? (boy ? 'Everything he did, in every tool' : 'Every tool, boy by boy') : his, href: sr, data: sr ? to(c, 'student', boy) : '' });
+      out = readOnly && sr ? all + out : out + all;   // view-as: the one that opens comes first
       return '<div class="pf-reports' + (boy ? ' boy' : '') + '">' + out + '</div>' +
         (rest.length ? '<details class="pf-more"' + (moreOpen ? ' open' : '') + '><summary>More reports (' + rest.length + ')</summary><div>' + rest.map(function (t) { return one(t.id, t.icon, t.title, ''); }).join('') + '</div></details>' : '') +
         (off.length ? '<p class="pf-muted" id="pfNotOn">Not turned on for ' + esc(c.name) + ': ' + esc(off.join(', ')) + '.</p>' : '');
