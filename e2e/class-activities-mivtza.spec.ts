@@ -190,7 +190,7 @@ test('the bug and idea buttons have their own strip: they never stand on the act
   for (const line of [false, true]) {
     // The boy's line at the bottom, the way activity-share.js draws it (left out of this test's pages).
     if (line) await avi.evaluate(() => { const s = document.createElement('style'); s.textContent = 'html{overflow:hidden!important;height:100%!important}body{height:calc(100% - 26px)!important;overflow:auto!important}'; document.head.appendChild(s); const n = document.createElement('div'); n.id = 'cpMirrorNote'; n.textContent = 'Your teacher or principal may view your SOLS Tools screen.'; n.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:2px;height:22px;width:396px;font:600 12px/22px sans-serif;pointer-events:none'; document.documentElement.appendChild(n); });
-    for (const [width, height] of [[1366, 768], [1280, 620], [1024, 700], [900, 700]]) {
+    for (const [width, height] of [[1366, 768], [1280, 620], [1024, 700], [900, 700], [1366, 768]]) {
       await avi.setViewportSize({ width, height });
       await expect.poll(() => avi.evaluate(() => { const p = document.querySelector('#b3-report-bug-root')!.getBoundingClientRect(), f = document.querySelector('main>iframe')!.getBoundingClientRect(); return p.width > 0 && (p.top >= f.bottom || p.bottom <= f.top) && f.height > innerHeight * .75; }), { timeout: 12_000, message: `${width}x${height}, line ${line}` }).toBe(true);
     }
