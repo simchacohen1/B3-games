@@ -101,6 +101,10 @@ test('Student Screens goes on by itself when the lesson tab is asleep', async ({
   await expect.poll(() => people(b), { timeout: 90000, message: 'both boys are here' }).toBe(2);
   console.log('ASLEEP both boys are here after seconds:', Math.round((Date.now() - from) / 1000));
   await expect.poll(() => b.locator('.board-tile .board-mirror .replayer-wrapper').count(), { timeout: 60000, message: 'both screens are on show, with no click' }).toBe(2);
+  // A picture frame alone proves nothing: each boy's own page, with his name on it, must be drawn in it, and no tile may still be connecting.
+  await expect.poll(() => b.evaluate(names => { const pages = Array.from(document.querySelectorAll('.board-tile .board-mirror .replayer-wrapper iframe')).map(f => (f as HTMLIFrameElement).contentDocument?.body?.innerText || ''); return names.filter(n => pages.some(p => p.includes(n))).length; }, boys.map(x => x.name)), { timeout: 60000, message: 'both boys\' own pages are drawn' }).toBe(2);
+  await expect(b.getByText('Connecting to their page').filter({ visible: true })).toHaveCount(0, { timeout: 15000 });
+  console.log('ASLEEP both pages are drawn after seconds:', Math.round((Date.now() - from) / 1000));
   await shot(b, 'both-boys-by-themselves');
 
   // ---- 2. The old lesson tab wakes ----
