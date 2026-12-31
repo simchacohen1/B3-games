@@ -71,6 +71,17 @@ test('real words without a card are listed with their pesukim, never printed or 
   const r = pick(upTo(1, 20), new Set()); assert.deepEqual(r.missing.map(m => m.root), ['ברך', 'שאב', 'יכח', 'שכם', 'גמא', 'ערה']); assert.deepEqual(r.missing[1].at.map(a => a[0]), [11, 13, 19, 20, 20]);
   assert.equal(pick(null, new Set()).missing.length, 25); assert.deepEqual(pick(new Set([22]), new Set()).missing.map(m => m.root), ['נזם', 'בקע', 'צמיד']); assert.deepEqual(pick(null, new Set([22]), '23').missing, []);
 });
+test('Perek 25 (issue 1608): every one of its 405 words has an answer, with the counts and the notes', () => {
+  const x = json('pesukim.json').perakim['25'], l = list('25'), get = (p, skip, cardsOnly = false) => WB.perekCards(l, { index: x, pesukim: p, skip, cardsOnly, words }), id = name => l.find(c => c.en === name).id, at = name => [...new Set(x.at[l.find(c => c.en === name).ids.find(i => x.at[i])].map(p => Math.floor(p / 100)))];
+  assert.equal(torah[24].reduce((n, p) => n + B.wordsOf(p).length, 0), 405); assert.deepEqual(Object.keys(x.at).sort(), perakim.perakim['25'].slice().sort());
+  assert.deepEqual(at('Sold'), [31, 33]); assert.deepEqual(at('Tired'), [4, 29, 30]); assert.deepEqual(at('Year'), [7, 17, 20, 26], 'shnei chayei: years, not two'); assert.deepEqual(at('Two'), [16, 23]); assert.deepEqual(at('Come'), [18, 29]); assert.deepEqual(at('Therefore'), [30]);
+  assert.equal(get(null, new Set()).cards.length, 112); assert.equal(get(upTo(19, 34), upTo(18, 24)).cards.length, 10);
+  assert.deepEqual(en(get(null, upTo(18, 24)).cards), ['Tired', 'Before/eastern', 'Full (from eating)', 'Gather', 'Yard', 'Rested/Neighbor', 'Stomach', 'Separated', 'First', 'Red', 'Hair', 'Six/linen', 'Capture', 'wholeness', 'Sold']);
+  const some = get(new Set([4, 23]), new Set()); assert.match(some.notes[id('Tired')], /person's name/); assert.match(some.notes[id('Full')], /not full/); assert.ok(!get(null, new Set()).notes[id('Tired')], 'pasuk 29 has a tired Eisav');
+  const old = get(null, upTo(1, 24)); assert.match(old.notes[id('Red')], /Ground.*Man/, 'both notes'); assert.ok(old.left.find(c => c.c.en === 'Bread') && !old.left.find(c => c.c.en === 'Bread').same.length, 'bread is left out as the same card, never for war');
+  assert.deepEqual(x.missing.map(m => m[0]), ['פילגש', 'גוע', 'שיבה', 'טירה', 'נשיא', 'לאום', 'עתר', 'עקר', 'רצץ', 'דרש', 'מעים', 'אמץ', 'תאם', 'אדרת', 'עקב', 'זיד', 'לעט', 'עדש', 'בזה']);
+  const s = JSON.parse(JSON.stringify(source)); s.perakim['25'].earlier = {}; assert.throws(() => B.build(s), /is first in pasuk 18, the word list says 29/); s.perakim['25'].earlier = { 'cv-l1-026': 18, 'cv-l1-170': 31 }; assert.throws(() => B.build(s), /nothing to correct/);
+});
 test('Hebrew numbers', () => {
   assert.deepEqual([1, 15, 16, 20, 24, 67, 115].map(WB.heNum), ['א׳', 'ט״ו', 'ט״ז', 'כ׳', 'כ״ד', 'ס״ז', 'קט״ו']); assert.equal(WB.heList([18, 19, 20, 23]), 'י״ח–כ׳, כ״ג');
 });

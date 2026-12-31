@@ -15,6 +15,9 @@ const nfc = s => String(s).normalize('NFC');
 /* the words of a pasuk as they are read: the ksiv in (round) brackets and the {פ} marks are left out */
 const wordsOf = pasuk => nfc(pasuk).replace(/\([^)]*\)|\{[^}]*\}|[[\]]/g, '').split(/[ \u05BE]+/).filter(w => /[א-ת]/.test(w));
 
+/* related[id]: [other card, note], or a list of them */
+const relatedOf = (s, id) => { const r = s.related[id] || []; return Array.isArray(r[0]) ? r : r.length ? [r] : []; };
+
 function build(src = read('scripts', 'shorashim-revamp', 'pesukim-words.json')) {
   const list = read('scripts', 'shorashim-revamp', 'perakim-words.json').perakim, torah = read('weekly-quiz', 'torah-pointed.json').books.Genesis, perakim = {};
   Object.keys(src.perakim).forEach(n => {
@@ -34,11 +37,13 @@ function build(src = read('scripts', 'shorashim-revamp', 'pesukim-words.json')) 
     }));
     form.forEach((v, w) => { if (!used.has(w)) fail(w + ' is not in the perek'); });
     Object.keys(s.at).forEach(p => { if (!places.has(p)) fail('no place ' + p); });
-    list[n].forEach(([id, first, w]) => { if (!at[id].length) fail(id + ' is in no pasuk'); if (Math.floor(at[id][0] / 100) !== first) fail(id + ' ' + w + ' is first in pasuk ' + Math.floor(at[id][0] / 100) + ', the word list says ' + first); });
-    Object.keys(s.related).forEach(id => { if (!known.has(id)) fail('no card ' + id); });
+    list[n].forEach(([id, first, w]) => { if (!at[id].length) fail(id + ' is in no pasuk'); if (Math.floor(at[id][0] / 100) !== ((s.earlier || {})[id] || first)) fail(id + ' ' + w + ' is first in pasuk ' + Math.floor(at[id][0] / 100) + ', the word list says ' + first); });
+    Object.keys(s.related).forEach(id => { if (!known.has(id)) fail('no card ' + id); relatedOf(s, id).forEach(([o, why]) => { if (!read('shorashim', 'revamp', 'perakim.json').words[o] || !why) fail('related: no card ' + o); }); });
+    // earlier: the word list starts this card at a later pasuk than it really is. The list is not changed (its order is the order the boys learn), so the difference is written down here.
+    Object.keys(s.earlier || {}).forEach(id => { const row = list[n].find(x => x[0] === id); if (!row || s.earlier[id] >= row[1]) fail('nothing to correct for ' + id); });
     const roots = {}, family = {}, { words, perakim: lists } = read('shorashim', 'revamp', 'perakim.json'), before = [...new Set(Array.from({ length: n - 1 }, (_, i) => lists[i + 1] || []).flat())];
     // family: the cards of earlier perakim with the same root in the bank. A match that is not sure stands in "related" with a note, and is never left out for its root.
-    ids.forEach(id => { const r = rootOf(words[id]); if (!r) return; roots[id] = r; const same = before.filter(b => b !== id && rootOf(words[b]) === r && (s.related[id] || [])[0] !== b); if (same.length) family[id] = same; });
+    ids.forEach(id => { const r = rootOf(words[id]); if (!r) return; roots[id] = r; const same = before.filter(b => b !== id && rootOf(words[b]) === r && !relatedOf(s, id).some(r => r[0] === b)); if (same.length) family[id] = same; });
     perakim[n] = { pesukim: torah[n - 1].length, at, notes, related: s.related, roots, family, missing: Object.keys(missing).map(r => [r, missing[r]]).sort((a, b) => a[1][0][0] - b[1][0][0]) };
   });
   return { version: 1, note: 'Built by scripts/shorashim-revamp/build-pesukim.cjs. Do not edit by hand. at: pasuk * 100 + the place of the word in the pasuk. family: cards of earlier perakim with the same root in shoresh-bank.js. missing: words with no card, [root, [[pasuk, as written], ...]].', perakim };

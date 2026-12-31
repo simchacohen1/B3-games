@@ -77,7 +77,7 @@
   const loadBuiltin = async () => builtinLists || (builtinLists = ((await (await fetch('lists.json?v=20261215-vocab3')).json()).lists || []));
   let perakimData = null;
   let pesukimData = null;   // every pasuk of each card, only for printing chosen pesukim
-  const loadPesukim = async () => { if (!pesukimData) { const r = await fetch('pesukim.json?v=20261230-pesukim3'); if (!r.ok) throw new Error('pesukim.json ' + r.status); pesukimData = await r.json(); } return pesukimData; };
+  const loadPesukim = async () => { if (!pesukimData) { const r = await fetch('pesukim.json?v=20261230-pesukim4'); if (!r.ok) throw new Error('pesukim.json ' + r.status); pesukimData = await r.json(); } return pesukimData; };
   const loadPerakim = async () => { if (!perakimData) { const r = await fetch('perakim.json?v=20261221-perakim'); if (!r.ok) throw new Error('perakim.json ' + r.status); perakimData = await r.json(); } return perakimData; };
   const RANK = { mastered: 3, learning: 2, needs: 1 }, rank = w => RANK[E.statusOf(w)] || 0;
   /* View all words (owner 2026-12-21): every word of the perek he is on, in one list: Hebrew, English, picture, and mastered / learning / new.
