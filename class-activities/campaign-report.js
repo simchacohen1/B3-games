@@ -106,7 +106,7 @@
       }).catch(function (e) { if (mine === asked) say(e.message || 'That did not load.', true); });
     }
     function classView() {
-      $('name').textContent = data.activity.name + ': ' + open.name; totals();
+      $('name').textContent = data.activity.name + ': ' + open.name; totals(); $('totals').textContent = ''; // those are the whole school's; this class's own numbers are on the tabs
       var all = data.entries, names = {}, pick = el('select', { 'aria-label': 'Boy' }), mine = all.filter(function (e) { return !boy || e.studentId === boy; });
       all.forEach(function (e) { names[e.studentId] = e.name || 'Name not found'; });
       pick.appendChild(el('option', { value: '' }, 'All boys (' + Object.keys(names).length + ')'));
@@ -147,7 +147,10 @@
       var mine = ++asked;
       if (quiet) say('Loading…'); else show('Loading…');
       ask('').then(function (d) { if (mine !== asked) return; data = d; $('msg').hidden = true; $('app').hidden = false; overview(); })
-        .catch(function (e) { if (mine !== asked) return; if (quiet) say('Could not refresh. These are the last numbers.', true); else show(e.message || 'The report could not be loaded.', function () { load(); }); });
+        .catch(function (e) { if (mine !== asked) return; if (quiet) say('Could not refresh. These are the last numbers.', true); else show(e.message || 'The report could not be loaded.', function () { load(); });
+          // A slow sign-in: go on by itself as soon as it is there.
+          if (e.reason === 'signed_out' && window.firebase && firebase.auth) { var off = firebase.auth().onAuthStateChanged(function (u) { if (!u) return; setTimeout(function () { off(); }); if (mine === asked) load(); }); }
+        });
     }
     load();
   }

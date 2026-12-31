@@ -20,6 +20,8 @@ const contexts: BrowserContext[] = [], run = 'g' + Date.now().toString(36);
 let s: any, x: any, seeded = false, n = 0, camp: Page, rebbi: Page, boy: Page;
 const shot = async (page: Page, name: string) => { n += 1; await page.waitForTimeout(300); await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const newPage = async (browser: Browser) => { const c = await browser.newContext({ viewport: { width: 1366, height: 768 } }); contexts.push(c); const p = await c.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
+// The site's Report a bug button keeps its own strip under the box. It moves a moment after the window changes size.
+const bugFree = (page: Page) => expect.poll(async () => { const b = (await page.locator('#b3-report-bug-root').boundingBox())!, x = (await page.locator('#box').boundingBox())!; return b.y >= x.y + x.height || b.x >= x.x + x.width || b.x + b.width <= x.x; }, { timeout: 10000 }).toBe(true);
 const fits = async (page: Page) => { expect(await overlapsAtEverySize(page)).toEqual([]); await page.setViewportSize({ width: 1366, height: 768 }); expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true); };
 const goto = (page: Page, p: string) => page.goto(SITE + '/class-activities/' + p, { waitUntil: 'domcontentloaded' });
 const counts = async (text: string) => { await goto(boy, 'view.html?id=' + x.id); await expect(boy.frameLocator('iframe[sandbox]').locator('#counts')).toHaveText(text, { timeout: 60000 }); };
@@ -66,7 +68,7 @@ test('4. a boy sends an act, his rebbi approves it, and only then the report cou
   await row.getByRole('button', { name: '✓ Approve' }).click(); await expect(rebbi.locator('[data-tab=approved]')).toContainText('(', { timeout: 60000 }); await expect(row).toHaveCount(0, { timeout: 60000 });
   await counts('2 approved, 0 waiting, 0 sent back'); await shot(boy, 'boy-approved');
   await camp.getByRole('button', { name: 'Refresh' }).click(); await expect(camp.locator('#totals')).toContainText('4approved acts', { timeout: 60000 }); await expect(camp.locator(`[data-class=${x.ids[lib.OFF]}]`)).toContainText('Class Activities is off');
-  await fits(camp); await shot(camp, 'report-all-classes'); await camp.locator(`[data-class=${x.ids[lib.SECOND]}]`).click(); await expect(camp.locator('.item', { hasText: 'I set the table' })).toBeVisible({ timeout: 60000 }); await fits(camp); await shot(camp, 'report-one-class');
+  await bugFree(camp); await fits(camp); await bugFree(camp); await shot(camp, 'report-all-classes'); await camp.locator(`[data-class=${x.ids[lib.SECOND]}]`).click(); await expect(camp.locator('.item', { hasText: 'I set the table' })).toBeVisible({ timeout: 60000 }); await bugFree(camp); await shot(camp, 'report-one-class'); await fits(camp); await bugFree(camp);
 });
 test('5. locking the class closes the open activity, and opening it brings it back with its act', async () => {
   await counts('2 approved, 0 waiting, 0 sent back'); const lock = (open: boolean) => s.db.patch(lib.openWrites(x.ids[lib.SECOND], open, Date.now(), false));

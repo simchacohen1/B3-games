@@ -8,11 +8,11 @@ const { school, FILE, me, teacher } = require('../tests/helpers/class-activities
 // One activity for all 23 B2-B6 sections and its one report (issue #1683): the real pages with the real server code on a pretend database.
 const ROOT = path.join(__dirname, '..'), SITE = 'https://sols.test', REAL = /^\/(class-activities\/|site-class\.js)/;
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-async function open(page: Page, w: any, who: any, file: string) {
+async function open(page: Page, w: any, who: any, file: string, slowSignIn = false) {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.route('**/*', async route => {
     const u = new URL(route.request().url()), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
-    if (u.pathname.endsWith('/firebase-app-compat.js')) return route.fulfill({ contentType: 'text/javascript', body: `(function(){var A={currentUser:{uid:'x',getIdToken:async()=>'x'}};window.firebase={apps:[1],auth:()=>A,database:()=>({})}})()` });
+    if (u.pathname.endsWith('/firebase-app-compat.js')) return route.fulfill({ contentType: 'text/javascript', body: `(function(){var U={uid:'x',getIdToken:async()=>'x'},L=[],A={currentUser:${slowSignIn ? 'null' : 'U'},onAuthStateChanged:f=>{L.push(f);setTimeout(()=>f(A.currentUser));return()=>{L=L.filter(x=>x!==f)}}};window.signInNow=()=>{A.currentUser=U;L.slice().forEach(f=>f(U))};window.firebase={apps:[1],auth:()=>A,database:()=>({})}})()` });
     if (u.origin === SITE) {
       const f = path.join(ROOT, u.pathname);
       return REAL.test(u.pathname) && fs.existsSync(f) ? route.fulfill({ contentType: TYPES[path.extname(f)] || 'text/plain', body: fs.readFileSync(f) }) : route.fulfill({ contentType: 'text/javascript', body: '' });
@@ -67,7 +67,7 @@ test('the report: all classes at a glance, one class, the file, and a class that
   expect(await fits(page)).toEqual({ page: true, box: true });
   expect(await overlapsAtEverySize(page)).toEqual([]); await page.setViewportSize({ width: 1366, height: 768 });
 
-  await page.locator('[data-class=sec01]').click(); await expect(page.locator('.item')).toHaveCount(2); await expect(page.locator('.item').first()).toContainText('Ari 0'); await shot(page, '04-report-class');
+  await page.locator('[data-class=sec01]').click(); await expect(page.locator('.item')).toHaveCount(2); await expect(page.locator('.item').first()).toContainText('Ari 0'); await expect(page.locator('#totals')).toBeEmpty(); await shot(page, '04-report-class');
   await expect(page.getByRole('button', { name: /approve$/i })).toHaveCount(0);
   expect(await overlapsAtEverySize(page)).toEqual([]); await page.setViewportSize({ width: 1366, height: 768 });
   await page.getByRole('button', { name: 'Sent back (1)' }).click(); await expect(page.locator('.item')).toContainText('I shared b snack /b'); await expect(page.locator('.item')).toContainText('With whom?');
@@ -81,6 +81,11 @@ test('the report: all classes at a glance, one class, the file, and a class that
   expect(await overlapsAtEverySize(page)).toEqual([]);
   let got = false; page.on('download', () => { got = true; });
   await page.getByRole('button', { name: 'Download for a spreadsheet' }).click(); await expect(page.locator('#status')).toContainText('Not downloaded'); expect(got).toBe(false); fix();
+});
+
+test('a slow sign-in: the report comes by itself when the sign-in is there', async ({ page }) => {
+  const { w, give } = await school(); await give(); await open(page, w, me, 'campaign-report.html', true);
+  await expect(page.locator('#msg')).toContainText('sign in', { timeout: 15000 }); await page.evaluate(() => (window as any).signInNow()); await expect(page.locator('.tile')).toHaveCount(23);
 });
 
 test('a rebbi gets no report and no menu entry', async ({ page }) => {
