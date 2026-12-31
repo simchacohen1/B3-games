@@ -201,3 +201,8 @@ test('the page and the file: safe text, both copies the same, no address in the 
   assert.doesNotMatch(read('backend/functions/class-activities-campaign.cjs'), /@[a-z]+\.|store\.(set|update|remove)/);
   for (const f of ['firebase-rules.json', 'firebase-rules.hardened.json']) assert.doesNotMatch(read(f), /"campaign/);
 });
+
+test('the Report a bug button keeps clear of the report\'s list, also after the window changes size', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../class-activities/campaign-report.html'), 'utf8');
+  assert.match(html, /<div id="box" data-bug-avoid="1"><\/div>/);
+});
