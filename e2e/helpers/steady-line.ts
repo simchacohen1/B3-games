@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 // What the permanent "may view your SOLS Tools screen" line (activity-share.js) does to a page: shared by the local sweep
 // (e2e/steady-notice-page-heights.spec.ts) and the signed-in staging one (e2e-staging/steady-notice-real-pages.spec.ts).
-export const STRIP = 26, SLACK = 3;
+export const STRIP = 18, SLACK = 3;
 const CALLS = ['if(topPage)screenNotice.sync();', "if(topPage&&typeof setInterval==='function'){const timer=setInterval(screenNotice.sync,1000);timer?.unref?.()}"];
 // activity-share.js with everything in it except the line, for the comparison page.
 export function withoutLine(js: string) { for (const c of CALLS) { if (!js.includes(c)) throw new Error('The line is no longer started by: ' + c); js = js.replace(c, ''); } return js; }
