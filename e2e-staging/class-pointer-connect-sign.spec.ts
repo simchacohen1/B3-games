@@ -4,11 +4,10 @@ import path from 'node:path';
 import { loadCredentials } from './staging-common';
 
 // The student's connection sign (bottom left) must never sit on a red "Reconnecting…" with no reason:
-//  - while it is still trying it is amber and says "Connecting to your teacher…"
-//  - when the classroom service cannot be reached it turns red and says what is wrong and what to do
+//  - a boy who cannot connect and is not being shown anything gets no sign, only "Class Pointer is open — tap to join." (24 Dec 2026)
 //  - when the boy's internet is off it says so
 //  - when it works the sign goes away
-// Runs on a preview channel of fun-torah-tools-staging with the fictional TEST-ALEF accounts only.
+// Runs on a preview channel of fun-torah-tools-staging with the fictional accounts only, in the run's own temporary class (workflow "Staging browser tests").
 //   FTT_CONNSIGN_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app
 //   FTT_STAGING_CREDENTIALS_FILE=<the ignored staging/test-credentials.local.json>
 const SITE = String(process.env.FTT_CONNSIGN_PREVIEW || '').replace(/\/$/, '');
@@ -16,10 +15,11 @@ if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test
 const SHOTS = process.env.FTT_CONNSIGN_SHOTS || path.join('staging-results', 'connect-sign-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const CLASS = 'TEST-ALEF';
-const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === CLASS);
-const studentAccounts = credentials?.studentAccounts.filter(a => a.classId === CLASS && (a.name === 'Test Student A1' || a.name === 'Test Student A2')) || [];
-test.skip(!SITE || !teacherAccount || studentAccounts.length < 2, 'Needs FTT_CONNSIGN_PREVIEW and the fictional staging credentials file.');
+const CLASS = String(process.env.FTT_CONNSIGN_CLASS || '');   // the run's own temporary class
+if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use your own temporary class.');
+const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
+const studentAccounts = credentials?.studentAccounts.filter(a => a.classId === 'TEST-ALEF' && (a.name === 'Test Student A1' || a.name === 'Test Student A2')) || [];
+test.skip(!SITE || !CLASS || !teacherAccount || studentAccounts.length < 2, 'Needs FTT_CONNSIGN_PREVIEW and the fictional staging credentials file.');
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(300000);
 
@@ -32,7 +32,7 @@ test.afterAll(async () => { for (const c of contexts) await c.close().catch(() =
 const BLOCK_PEER = () => {
   const Real = window.WebSocket;
   (window as any).WebSocket = function (url: string, protocols?: string | string[]) {
-    return new Real(/peerjs\.com/.test(String(url)) ? 'wss://127.0.0.1:1/' : url, protocols as any);
+    return new Real(/peerjs\.com|peer\.sols\.tools/.test(String(url)) ? 'wss://127.0.0.1:1/' : url, protocols as any);
   } as any;
   Object.assign((window as any).WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3, prototype: Real.prototype });
 };
@@ -42,7 +42,7 @@ async function newPage(browser: Browser, blockPeer = false) {
   contexts.push(ctx);
   if (blockPeer) {
     await ctx.addInitScript(BLOCK_PEER);
-    await ctx.route(/peerjs\.com/, route => route.abort());
+    await ctx.route(/peerjs\.com|peer\.sols\.tools/, route => route.abort());
   }
   const page = await ctx.newPage();
   page.on('dialog', dialog => dialog.accept().catch(() => undefined));
@@ -58,8 +58,9 @@ async function openTeacherClassroom(page: Page) {
   await page.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   const whiteboard = page.locator('.cp-source-tile[data-source="openWhiteboard"]');
   await expect(whiteboard).toBeVisible({ timeout: 60000 });
-  // Start a lesson, so there is something for the boys to join.
+  // Share a whiteboard, so there is something for the boys to see.
   await whiteboard.click();
+  await page.locator('#cpBoardShare').click({ timeout: 30000 });
   await page.waitForTimeout(3000);
 }
 
@@ -69,7 +70,7 @@ async function signInStudent(page: Page, account: { name: string; passcode: stri
   await page.locator('#studentNameInput').fill(account.name);
   await page.locator('#classPinInput').fill(account.passcode);
   await page.locator('#studentSignInBtn').click();
-  const pick = page.getByRole('button', { name: 'Test Class Alef' });
+  const pick = page.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5), exact: true });
   await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
   if (await pick.isVisible()) await pick.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
@@ -88,24 +89,14 @@ test('a connected boy sees no red sign', async ({ browser }) => {
   await shot(teacher, 'teacher-sees-boy-joined');
 });
 
-test('classroom service blocked: amber "Connecting…" first, then red with a reason and what to do', async ({ browser }) => {
+test('classroom service blocked: no sign, only "tap to join"; the problem is still logged', async ({ browser }) => {
   const teacher = await newPage(browser);
   const boy = await newPage(browser, true);
   await openTeacherClassroom(teacher);
   await signInStudent(boy, studentAccounts[1]);
-  await expect(sign(boy)).toBeVisible({ timeout: 60000 });
-  await expect(sign(boy)).toContainText('Connecting to your teacher');
-  await shot(boy, 'boy-blocked-amber-connecting');
-  // Never a bare "Reconnecting…": after about 20 seconds it says what is wrong.
-  await expect(sign(boy)).toContainText('Can’t reach your teacher’s class', { timeout: 90000 });
-  const text = (await sign(boy).innerText()).trim();
-  expect(text).not.toBe('Reconnecting…');
-  // Plain words only: no technical terms anywhere on the boy's screen.
-  expect(text).not.toMatch(/peerjs|port|443|server|service|network|error/i);
-  // Only ONE banner exists (never a second one stacked above it).
-  expect(await boy.locator('#fttClassLinkStatus').count()).toBe(0);
-  expect(await boy.locator('#fttConnectionSign').count()).toBe(1);
-  await shot(boy, 'boy-blocked-red-with-reason');
+  await expect(boy.locator('#fttJoinCard h2')).toHaveText('Class Pointer is open — tap to join.', { timeout: 90000 });
+  await expect(sign(boy)).toHaveCount(0);
+  await shot(boy, 'boy-blocked-tap-to-join');
   // The failure log: closing the page sends the record of this problem (reason + how long). Checked afterwards in the staging database.
   // A problem that lasts 90 seconds is reported while the page is still open ("still-trying"); closing the page reports the rest.
   const isLog = (r: any) => r.method() === 'POST' && /classPointerShareAuth/.test(r.url()) && /"action":"linkLog"/.test(r.postData() || '');
@@ -113,7 +104,6 @@ test('classroom service blocked: amber "Connecting…" first, then red with a re
   console.log('LINKLOG POST (still-trying) SEEN:', !!first, first ? first.postData() : '');
   expect(first).not.toBeNull();
   await boy.close({ runBeforeUnload: true }).catch(() => undefined);
-  console.log('RED SIGN TEXT:', text);
 });
 
 test('boy goes offline: the sign says no internet and that it reconnects by itself', async ({ browser }) => {
@@ -123,6 +113,8 @@ test('boy goes offline: the sign says no internet and that it reconnects by itse
   await signInStudent(boy, studentAccounts[0]);
   await expect(boy.getByText('Your teacher’s lesson')).toBeVisible({ timeout: 120000 });
   await boy.context().setOffline(true);
+  // The browser's offline switch leaves the direct line to the teacher up; a real internet loss ends it too.
+  await boy.evaluate(() => (window as any).ClassPointerConn.simulateDrop());
   await expect(sign(boy)).toContainText('No internet', { timeout: 30000 });
   await shot(boy, 'boy-offline-says-no-internet');
   await boy.context().setOffline(false);

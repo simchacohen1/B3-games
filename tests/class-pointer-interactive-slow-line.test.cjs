@@ -109,7 +109,8 @@ test('the page he is on comes from the tab he is looking at; the Class Pointer p
 
 test('boy: "Tap to join" card: only in a live lesson he cannot connect to, can be closed, opens Class Pointer, which shows "Show to class" too', () => {
   const fn = share.slice(share.indexOf('function checkJoinCard()'), share.indexOf('function schedulePresence('));
-  assert.match(fn, /live=!!s&&sameStudent\(\)&&Number\.isFinite/); assert.match(fn, /wanted=!connected&&live&&!!connectingSince/); assert.match(fn, /if\(connected\|\|!live\)closeJoinCard\(\)/);
+  assert.match(fn, /live=!!s&&sameStudent\(\)&&Number\.isFinite/); assert.match(fn, /teacherHere=live&&!Number\.isFinite\(s\.teacherOfflineAt\)/, 'never "is open" after the teacher closed it');
+  assert.match(fn, /wanted=!connected&&teacherHere&&!!connectingSince/); assert.match(fn, /if\(connected\|\|!teacherHere\)closeJoinCard\(\)/);
   assert.match(fn, /serverNow\(\)-s\.lastSeenAt<180000/);
   assert.match(fn, /joinClosed=room;closeJoinCard\(\)/);
   assert.match(fn, /class-pointer-prototype\/student-view\.html/);
