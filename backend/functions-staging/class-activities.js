@@ -3,6 +3,7 @@ const {onRequest}=require('firebase-functions/v2/https');
 const admin=require('firebase-admin');
 const core=require('./class-activities-core.cjs');
 const labs=require('./teacher-labs-core.cjs');
+const {adminShallowKeys}=require('./student-directory.cjs');
 if(!admin.apps.length)admin.initializeApp();
 // STAGING COPY of backend/functions/class-activities.js (fun-torah-tools-staging only).
 // Differences: the staging bucket, owner and add-ons address, approved staging test accounts may use a password, only the staging
@@ -16,6 +17,14 @@ const HOST='https://fun-torah-tools-staging-apps.web.app';
 const SITE_ORIGINS=['https://fun-torah-tools-staging.web.app',/^https:\/\/fun-torah-tools-staging--[a-z0-9-]+\.web\.app$/];
 const FRAME_ANCESTORS=['https://*.web.app'];
 
+// What the sign-in service knows about one address (only for giving the mivtza report to a coordinator). null = no such account.
+const findAccount=async email=>{
+  try{const u=await admin.auth().getUserByEmail(email);return{uid:u.uid,email:u.email,verified:u.emailVerified===true,disabled:u.disabled===true,google:u.providerData.some(p=>p.providerId==='google.com'),claims:u.customClaims||{}}}
+  catch(e){if(e&&e.code==='auth/user-not-found')return null;throw e}
+};
+// The mivtza's approved totals, kept for a minute in this copy of the function, so a class looking together reads them once.
+const cache=new Map();
+
 const store=()=>{
   const db=admin.database();
   return{
@@ -23,6 +32,8 @@ const store=()=>{
     set:(path,value)=>db.ref(path).set(value),
     update:updates=>db.ref().update(updates),
     remove:path=>db.ref(path).remove(),
+    // Only the ids at a path, without reading what is under them (a class record can be big).
+    keys:async path=>{const ids=await adminShallowKeys(path);if(!Array.isArray(ids))throw new Error('The class list could not be read.');return ids},
     transaction:(path,fn)=>db.ref(path).transaction(fn),
     // Remove a value and return what was there (only one caller can get it): used to make a link work once.
     take:async path=>{let seen=null;const r=await db.ref(path).transaction(cur=>{seen=cur;return null});return r.committed?seen:null},
@@ -38,13 +49,13 @@ exports.classActivities=onRequest({region:'us-central1',cors:SITE_ORIGINS,maxIns
     if(!token)return res.status(401).json({error:'Sign-in required.'});
     let identity;
     try{identity=await admin.auth().verifyIdToken(token,true)}catch(_){return res.status(401).json({error:'Sign in again, then try again.'})}
-    const result=await core.handle({body:req.body,identity,store:store(),bucket:admin.storage().bucket(BUCKET),ownerEmail:'owner@funtorahtools-staging.test',stagingPassword:true,host:HOST,
+    const result=await core.handle({body:req.body,identity,store:store(),bucket:admin.storage().bucket(BUCKET),ownerEmail:'owner@funtorahtools-staging.test',stagingPassword:true,host:HOST,cache,findAccount,
       log:entry=>console.info('classActivities',JSON.stringify(entry))});
     return res.status(200).json(result);
   }catch(error){
     const code=Number.isInteger(error.code)&&error.code>=400&&error.code<600?error.code:500;
     if(code===500)console.error('classActivities',error);
-    return res.status(code).json({error:code===500?'Class Activities could not be opened.':error.message});
+    return res.status(code).json({error:code===500?'Class Activities could not be opened.':error.message,...(typeof error.reason==='string'?{reason:error.reason}:{})});
   }
 });
 
