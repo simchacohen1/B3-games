@@ -1,0 +1,45 @@
+/* Quick Marking: one question at a time, every boy's typed answer in one list. Only the list scrolls. The class bar stays above it. */
+#quickMarkModal{padding:80px 12px 10px}
+.qm-box{width:min(1180px,97vw);height:100%;max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:12px 18px;outline:none}
+.qm-head,.qm-tools,.qm-foot{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.qm-head h2{margin:0;font-size:22px}
+.qm-count{background:#fbe6b5;color:#7a5200;border-radius:999px;padding:3px 12px;font-weight:800;font-size:16px}
+.qm-count.all{background:var(--good-bg);color:#17683d}
+.qm-nav{display:flex;align-items:center;gap:6px;min-width:0}
+.qm-nav select{font:inherit;font-size:16px;padding:7px 10px;max-width:min(340px,60vw)}
+.qm-nav button{padding:7px 13px;font-size:18px;line-height:1}
+.qm-close{margin-left:auto}
+.qm-q{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px}
+.qm-q>div{border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:18px;line-height:1.4;max-height:92px;overflow:auto}
+.qm-q b{display:block;font-size:14px;color:#4a5b7c}
+.qm-q span{unicode-bidi:plaintext;white-space:pre-wrap;overflow-wrap:anywhere;display:block}
+.qm-q .qm-key{background:var(--good-bg)}
+.qm-tools{font-size:15px;color:#33456a}
+.qm-tools label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600}
+.qm-tools input{width:18px;height:18px;margin:0}
+.qm-keys{font-size:15px;color:#4a5b7c}
+.qm-list{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.qm-row{display:grid;grid-template-columns:190px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);border-left:5px solid transparent}
+.qm-row.current{border-left-color:var(--blue);background:#f1f7ff}
+.qm-row.qm-group{background:#fbf8ef}
+.qm-row.in-group{padding-left:26px}
+.qm-who b{overflow-wrap:anywhere;font-size:16px}
+.qm-try{display:inline-block;margin-left:6px;background:#e3ecfb;color:#234a86;border-radius:6px;padding:0 7px;font-size:13px;font-weight:700}
+.qm-res{font-size:14px;font-weight:700;color:#4a5b7c}
+.qm-res.pending{color:#7a5200}.qm-res.correct{color:#17683d}.qm-res.incorrect,.qm-res.problem{color:#a3333a}.qm-res.partial{color:#7a5200}
+.qm-ans{font-size:19px;line-height:1.35;unicode-bidi:plaintext;white-space:pre-wrap;overflow-wrap:anywhere;max-height:104px;overflow:auto}
+.qm-names{font-size:14px;color:#4a5b7c}
+.qm-do{display:flex;align-items:center;gap:6px}
+.qm-do button{padding:7px 11px;font-size:15px;white-space:nowrap}
+.qm-do input{width:66px;padding:6px;font:inherit}
+.qm-note{grid-column:2/-1;padding:6px 10px;font:inherit;width:100%;box-sizing:border-box}
+.qm-empty{padding:28px;text-align:center;font-size:17px;color:#4a5b7c}
+.qm-foot{min-height:38px}
+.qm-status{flex:1;min-width:180px;font-size:16px;font-weight:600}
+.wq-bar button.summary.summary-mark{cursor:pointer;font:inherit;font-weight:700;font-size:16px;text-decoration:underline}
+@media(max-width:900px){
+  .qm-row{grid-template-columns:minmax(0,1fr)}
+  .qm-do{flex-wrap:wrap}.qm-note{grid-column:1}
+  .qm-keys{display:none}
+}
+@media(max-width:600px){#quickMarkModal{padding:116px 4px 4px}.qm-box{padding:8px 10px}.qm-q{grid-template-columns:minmax(0,1fr)}.qm-q>div{max-height:64px}}

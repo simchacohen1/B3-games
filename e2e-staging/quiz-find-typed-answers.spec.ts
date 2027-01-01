@@ -73,7 +73,7 @@ test('1. the original quiz shows no waiting answer, the send is stopped by three
 });
 
 test('2. the list names the boy, the try and each question, fits the window, and Escape closes it without marking', async () => {
-  await teacher.locator('#markLeftBanner button').click();
+  await teacher.locator('#markLeftBanner').getByRole('button', { name: 'Show me' }).click();
   const list = teacher.locator('#fttPendingAnswers');
   await expect(list.locator('h2')).toHaveText('3 typed answers left to mark');
   for (const q of [1, 2, 3]) await expect(row(students[1].name, 'Make-Up · Question ' + q)).toBeVisible();
