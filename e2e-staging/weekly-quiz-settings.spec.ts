@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, acceptNigriSubject } from './staging-common';
 
 // Weekly Quiz improvements on a staging PREVIEW channel, with a teacher and three fictional boys in YOUR OWN temporary class:
 //   node scripts/staging-test-class.mjs create --name wq-settings --student <id> --student <id> --student <id> --teacher <uid>
@@ -56,6 +56,7 @@ async function newPage(browser: Browser, nigriStandIn = false) {
       (window as any).NigriConnect = {
         ready: Promise.resolve({ role: 'teacher', saved: true }), state: { role: 'teacher', saved: true, ready: true },
         cannotSync: async () => null, onChange: () => {},
+        markSubjects: async () => ({ subjects: [{ id: '901', label: 'Gemara' }, { id: '902', label: 'Chumash' }, { id: '903', label: 'Chumash Comprehension' }] }),
         sendMarks: async (body: any) => { (window as any).__nigriSent.push(JSON.parse(JSON.stringify(body))); return { via: 'teacher', response: { ok: true, status: 200, json: async () => ({ status: 'success', test_id: 'MOCK-' + (window as any).__nigriSent.length, results: [] }) } }; },
       };
     });
@@ -63,6 +64,7 @@ async function newPage(browser: Browser, nigriStandIn = false) {
   contexts.push(ctx);
   const page = await ctx.newPage();
   page.on('dialog', d => { console.log('DIALOG:', d.message().slice(0, 300)); d.accept().catch(() => undefined); });
+  await acceptNigriSubject(page);
   page.on('response', async r => {
     if (!/weeklyquizstudent/i.test(r.url()) || r.status() < 400) return;
     try { console.log('REFUSED', label, r.status(), (r.request().postData() || '').slice(0, 160), (await r.text()).slice(0, 120), 'at', new Date().toISOString().slice(11, 23)); } catch { /* page closing */ }

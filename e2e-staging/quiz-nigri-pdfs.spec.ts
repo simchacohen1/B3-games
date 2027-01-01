@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, NIGRI_SUBJECTS, acceptNigriSubject } from './staging-common';
 
 // 18 Dec 2026: "Send marks to Nigri" is the one way to send and always attaches each boy's PDF report (the real jsPDF
 // builder runs in the browser); a mark sent earlier without PDFs gets "Add missing PDFs to Nigri mark #…", which checks
@@ -61,6 +61,7 @@ async function newPage(browser: Browser, isTeacher = false) {
       const b = req.postData() ? JSON.parse(req.postData() || '{}') : {};
       arrived.push({ method: req.method(), path: url.pathname, body: b });
       if (url.pathname === '/nigri-login') return json(200, { saved: true, hint: 'her' });
+      if (url.pathname === '/nigri-mark-subjects') return json(200, { class_section: url.searchParams.get('class_section'), subjects: NIGRI_SUBJECTS });
       if (url.pathname === '/sync-marks') return json(200, { status: 'success', test_id: FAKE_MARK, results: (b.students || []).map((s: any) => s.name + ' ok') });
       if (url.pathname === '/attach-reports') {
         if (String(b.test_id) !== FAKE_MARK) return json(409, { status: 'error', detail: 'Wrong mark. Nothing was changed.' });
@@ -72,6 +73,7 @@ async function newPage(browser: Browser, isTeacher = false) {
   contexts.push(ctx);
   const page = await ctx.newPage();
   page.on('dialog', d => { console.log('DIALOG:', d.message().slice(0, 300)); d.accept().catch(() => undefined); });
+  await acceptNigriSubject(page);
   page.on('pageerror', e => console.log('PAGE-JS-ERROR', String(e).slice(0, 300)));
   return page;
 }

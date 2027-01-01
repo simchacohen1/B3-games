@@ -19,7 +19,7 @@ function world({ classId = 'et', skill = 'translation', pick = '', root = {}, ok
   const boxes = require('./helpers/nigri-subject-box.cjs')(document, n => { if (whileOpen) whileOpen(w); return typeof pick === 'function' ? pick(n) : pick; });
   const sandbox = {
     window: { WEEKLY_NIGRI_ROSTER: roster, B3NigriGate: { ready: new Promise(() => {}) }, B3QuizNigri: { nigriName: () => '', onList: () => true }, NigriAuth: {},
-      NigriConnect: { ensureConnected: async () => '', sendMarks: async b => { sent.push(JSON.parse(JSON.stringify(b))); return { response: { ok, status: ok ? 200 : 500, json: async () => (ok ? { status: 'success', test_id: '7' + sent.length, results: [] } : { status: 'error', detail: 'made up' }) } }; } } },
+      NigriConnect: { ensureConnected: async () => '', markSubjects: async () => ({ subjects: [{ id: '903', label: 'Chumash Translation' }] }), sendMarks: async b => { sent.push(JSON.parse(JSON.stringify(b))); return { response: { ok, status: ok ? 200 : 500, json: async () => (ok ? { status: 'success', test_id: '7' + sent.length, results: [] } : { status: 'error', detail: 'made up' }) } }; } } },
     document, location: { hostname: 'sols.tools' }, activeLaunchId: '', liveLaunch: null, liveResponses: {}, liveQuestions: () => [], allLaunches: L, allResponses: responses, completions, resultsLaunchId: 'R1',
     WQMarks: M, rosterRowsForLaunch: () => boys, classLabel: label, QROOT: 'b3Quiz', TS: () => Date.now(), byId,
     db: { ref: () => ({ child: () => ({ transaction: async fn => ({ committed: fn(null) !== undefined }), remove: async () => {} }), update: async u => { Object.entries(u).forEach(([k, v]) => { const p = k.split('/'); let o = L.R1; p.slice(0, -1).forEach(x => { o = o[x] = o[x] || {}; }); o[p.at(-1)] = v; }); } }) },
@@ -96,8 +96,8 @@ test('an answer that needs marking arrives while the box is open: still nothing 
   await w.send(); assert.equal(w.sent.length, 0); assert.match(w.alerts.at(-1), /1 typed answer left to mark/);
 });
 
-test('other classes: no B3 box; their last question shows the subject and date too', async () => {
+test('other classes: their own list from Nigri, never the B3 one; their last question shows the subject and date too', async () => {
   const w = world({ classId: 'b5_et_morning', roster: { rosters: { b5_et_morning: ['boy_a', 'boy_b'] }, names: { boy_a: 'A Test', boy_b: 'B Test' }, classSections: { b5_et_morning: 'B5 ET' } } });
-  await w.send(); assert.equal(w.boxes.length, 0); assert.equal(w.sent[0].class_section, 'B5 ET');
+  await w.send(); assert.deepEqual(w.boxes[0].options, ['Chumash Translation']); assert.equal(w.sent[0].class_section, 'B5 ET'); assert.equal(w.sent[0].topic_id, '903');
   assert.match(w.asked[0], /Nigri subject: Chumash Translation\nDate in Nigri: Mon, Dec 14, 2026/);
 });

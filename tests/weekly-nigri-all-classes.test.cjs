@@ -32,20 +32,29 @@ test('the Weekly marks page shows the class title but still sends the Nigri clas
 });
 
 // ---- the Weekly Quiz button, run with the real file and fake page parts ----
-function runQuiz({ classId, boys, roster = loadRoster(), skill = 'mixed', host = 'sols.tools', label = id => id, dialogAnswer = true, liveExtra = {}, b3 = null }) {
-  const alerts = [], sent = [], status = { textContent: '', className: '' }, dialogs = [], updates = [];
+const WQ_SUBJECTS = [{ id: '901', label: 'Gemara' }, { id: '902', label: 'Chumash' }];
+function runQuiz({ classId, boys, roster = loadRoster(), skill = 'mixed', host = 'sols.tools', label = id => id, dialogAnswer = true, liveExtra = {}, b3 = null, pick = [], subjects = () => WQ_SUBJECTS, whileReading = null }) {
+  const topics = [], reads = [], alerts = [], sent = [], status = { textContent: '', className: '' }, dialogs = [], updates = [], confirms = [];
   // A tiny fake page so the split dialog can open: it records what the teacher is shown and presses Send (or Cancel).
   const el = () => ({ style: {}, children: [], setAttribute() {}, addEventListener() {}, focus() {}, remove() {}, append(...a) { this.children.push(...a); this.lastChild = a[a.length - 1]; }, appendChild(c) { this.append(c); return c; } });
   const made = [];
   const document = { activeElement: null, addEventListener() {}, removeEventListener() {}, createElement() { const e = el(); made.push(e); return e; },
-    body: { appendChild() { const t = made.find(e => e.id === 'fttNigriSplitText'), b = made.find(e => e.id === (dialogAnswer ? 'fttNigriSplitSend' : 'fttNigriSplitCancel')); dialogs.push(t.textContent); b.onclick(); } } };
+    body: { appendChild(over) {
+      if (over.id === 'fttNigriTopicDialog') {   // the subject box: what it offered, then the teacher's choices (or Cancel)
+        const sel = made.filter(e => /^fttNigriTopicSelect/.test(e.id || '')); topics.push(sel.map(s => ({ options: s.children.map(o => o.value).filter(Boolean), chosen: s.value || '' })));
+        const press = text => made.filter(e => e.textContent === text).pop().onclick();
+        if (pick === null) return press('Cancel');
+        sel.forEach((s, i) => { if (pick[i]) s.value = pick[i]; });
+        return press(sel.length > 1 ? 'Use these subjects' : 'Use this subject');
+      }
+      const t = made.find(e => e.id === 'fttNigriSplitText'), b = made.find(e => e.id === (dialogAnswer ? 'fttNigriSplitSend' : 'fttNigriSplitCancel')); dialogs.push(t.textContent); b.onclick(); } } };
   const answered = Object.fromEntries(boys.map(b => [b.id, true]));
   const ok = { ok: true, json: async () => ({ status: 'success', test_id: '7', results: [] }) };
   const sandbox = {
     window: {
       WEEKLY_NIGRI_ROSTER: roster, B3NigriGate: { ready: new Promise(() => {}) },
       B3QuizNigri: b3 || { nigriName: id => (id === 'berel_raichik' ? 'Raichik Berel' : '') },
-      NigriConnect: { ensureConnected: async () => '', sendMarks: async body => { sent.push(body); return { response: ok }; } },
+      NigriConnect: { ensureConnected: async () => '', markSubjects: async s => { reads.push(s); if (whileReading) whileReading(sandbox); const r = subjects(s); return Array.isArray(r) ? { subjects: r } : { error: r }; }, sendMarks: async body => { sent.push(body); return { response: ok }; } },
       NigriAuth: { request: async () => ({ response: null }) },
     },
     document, location: { hostname: host }, activeLaunchId: 'L1', liveLaunch: Object.assign({ classId, quizSnapshot: { title: 'Quiz', skillType: skill } }, liveExtra),
@@ -54,11 +63,10 @@ function runQuiz({ classId, boys, roster = loadRoster(), skill = 'mixed', host =
     rosterRowsForLaunch: () => boys, classLabel: label, QROOT: 'q', TS: () => 0,
     byId: id => (id === 'nigriMarksStatus' ? status : { disabled: false, textContent: '', title: '', hidden: false }),
     db: { ref: () => ({ child: () => ({ transaction: async fn => ({ committed: fn(null) !== undefined }), remove: async () => {} }), update: async u => { updates.push(u); } }) },
-    alert: m => alerts.push(m), confirm: () => true, setInterval: () => {}, console, Date, Number, String, Object, Promise, Array, Set, RegExp,
+    alert: m => alerts.push(m), confirm: m => { confirms.push(m); return true; }, setInterval: () => {}, console, Date, Number, String, Object, Promise, Array, Set, RegExp,
   };
-  require('./helpers/nigri-subject-box.cjs')(sandbox.document);
   vm.createContext(sandbox); vm.runInContext(quizSrc, sandbox);
-  return sandbox.window.sendQuizMarksToNigri().then(() => ({ alerts, sent, status: status.textContent, dialogs, updates }));
+  return sandbox.window.sendQuizMarksToNigri().then(() => ({ alerts, sent, status: status.textContent, dialogs, updates, topics, reads, confirms }));
 }
 
 test('Quiz, B5 ET Afternoon: sent to Nigri class "B5 ET" under each boy\'s "Last First" name (by id, or by the same words)', async () => {
@@ -260,4 +268,85 @@ test('the other classes still send exactly one mark with no split screen', async
   const R = loadRoster();
   const r = await runQuiz({ classId: 'b4_et_1_morning', boys: [boy(R, R.rosters.b4_et_1_morning[0])] });
   assert.equal(r.sent.length, 1); assert.equal(r.sent[0].class_section, 'B4 ET 1'); assert.equal(r.dialogs.length, 0);
+});
+
+// ---- #1679, 30 Dec 2026: every class but B3 is offered the subjects Nigri really has for it ----
+const R1 = loadRoster(), oneOf = k => boy(R1, R1.rosters[k][0]);
+const B7K = Object.keys(R1.classSections).find(k => R1.classSections[k] === 'B7 ET 1');
+const B7 = [{ id: '801', label: 'Gemara' }, { id: '802', label: 'Mishnah' }];
+
+test('subjects: B7 is offered its own list, never B3\'s; the exact name and number go to Nigri, are shown first and are remembered', async () => {
+  const r = await runQuiz({ classId: B7K, boys: [oneOf(B7K)], subjects: () => B7, pick: ['Gemara'] });
+  assert.deepEqual(r.reads, ['B7 ET 1']);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.topics)), [[{ options: ['Gemara', 'Mishnah'], chosen: '' }]], 'the quiz says "Chumash", which this class does not have: nothing is chosen for him');
+  assert.equal(r.sent[0].topic, 'Gemara'); assert.equal(r.sent[0].topic_id, '801'); assert.match(r.confirms[0], /Nigri subject: Gemara/);
+  assert.equal(r.updates[0]['nigriTopics/B7 ET 1'], 'Gemara'); assert.ok(!('nigriTopic' in r.updates[0]));
+});
+
+test('subjects: the quiz\'s own subject is chosen beforehand only under exactly the same name', async () => {
+  const same = await runQuiz({ classId: B7K, boys: [oneOf(B7K)] });
+  assert.equal(same.topics[0][0].chosen, 'Chumash'); assert.equal(same.sent[0].topic_id, '902');
+  const near = await runQuiz({ classId: B7K, boys: [oneOf(B7K)], subjects: () => [{ id: '5', label: 'Chumash B7' }], pick: null });
+  assert.equal(near.topics[0][0].chosen, ''); assert.equal(near.sent.length, 0); assert.match(near.status, /No Nigri subject chosen/);
+});
+
+test('subjects: B3 is shown its own nine with the suggested one chosen; nothing is read from Nigri and no number is sent', async () => {
+  for (const id of ['et', 'wt']) {
+    const r = await runQuiz({ classId: id, boys: [{ id: 'berel_raichik', name: 'Berel Raichik' }], subjects: () => 'must not be asked' });
+    assert.deepEqual(r.reads, []); assert.equal(r.topics.length, 1); assert.equal(r.topics[0][0].options.length, 9); assert.equal(r.topics[0][0].chosen, 'Chumash'); assert.equal(r.sent[0].topic, 'Chumash'); assert.ok(!('topic_id' in r.sent[0]));
+  }
+  const any = await runQuiz({ classId: 'et', skill: 'general', boys: [{ id: 'berel_raichik', name: 'Berel Raichik' }], pick: ['Parsha'] });
+  assert.equal(any.topics[0][0].options.length, 9); assert.equal(any.sent[0].topic, 'Parsha'); assert.equal(any.updates[0].nigriTopic, 'Parsha');
+});
+
+test('subjects: when Nigri\'s list cannot be read, nothing is sent and he is told why', async () => {
+  const r = await runQuiz({ classId: B7K, boys: [oneOf(B7K)], subjects: () => 'Your Nigri login does not have the class B7 ET 1.' });
+  assert.equal(r.sent.length, 0); assert.equal(r.topics.length, 0); assert.match(r.status, /does not have the class B7 ET 1\. Nothing was sent\./);
+});
+
+test('subjects: B4 ET 1+2 asks for each Nigri class from its own list; one list missing stops both', async () => {
+  const lists = { 'B4 ET 1': [{ id: '10', label: 'Chumash' }], 'B4 ET 2': [{ id: '21', label: 'Mishnah' }, { id: '22', label: 'Chumash B4' }] };
+  const boys = [boy(R1, R1.rosters.b4_et_1_morning[0]), boy(R1, R1.rosters.b4_et_2_morning[0])];
+  const r = await runQuiz(Object.assign({ boys, subjects: s => lists[s], pick: [null, 'Mishnah'] }, AFT));
+  assert.deepEqual([...r.topics[0].map(t => t.chosen)], ['Chumash', '']);
+  assert.deepEqual(r.sent.map(b => [b.class_section, b.topic, b.topic_id]), [['B4 ET 1', 'Chumash', '10'], ['B4 ET 2', 'Mishnah', '21']]);
+  assert.match(r.dialogs[0], /▶ B4 ET 1 [^▶]*\nNigri subject: Chumash\nDate in Nigri: [\s\S]*▶ B4 ET 2 [^▶]*\nNigri subject: Mishnah\nDate in Nigri: /);
+  const bad = await runQuiz(Object.assign({ boys, subjects: s => (s === 'B4 ET 1' ? lists[s] : 'No list.') }, AFT));
+  assert.equal(bad.sent.length, 0);
+});
+
+test('subjects: a follow-up mark goes under the first mark\'s subject without asking; if Nigri no longer has it, he is asked', async () => {
+  const liveExtra = { nigriMarksEntry: { testId: '5', name: 'Quiz' }, nigriTopics: { 'B7 ET 1': 'Mishnah' } };
+  const r = await runQuiz({ classId: B7K, boys: [oneOf(B7K)], subjects: () => B7, liveExtra });
+  assert.equal(r.topics.length, 0); assert.equal(r.sent[0].topic_id, '802'); assert.equal(r.sent[0].test_name, 'Quiz (late boys)');
+  assert.match(r.confirms.at(-1), /Nigri subject: Mishnah \(the same as the first mark, so this quiz stays under one subject/);
+  const gone = await runQuiz({ classId: B7K, boys: [oneOf(B7K)], subjects: () => B7.slice(0, 1), liveExtra, pick: null });
+  assert.equal(gone.topics.length, 1); assert.equal(gone.sent.length, 0);
+});
+
+test('subjects: marks sent from another screen while the list was being read are not sent a second time', async () => {
+  const b = oneOf(B7K);
+  const r = await runQuiz({ classId: B7K, boys: [b], subjects: () => B7, pick: ['Gemara'], whileReading: box => { box.liveLaunch.nigriMarks = { [b.id]: { mark: 50, at: 1 } }; } });
+  assert.equal(r.sent.length, 0); assert.match(r.status, /marks changed while the subjects were being read\. Nothing was sent/);
+});
+
+test('NigriConnect.markSubjects: his sign-in only, a plain read, kept for the page; every failure is an answer in words and is never kept', async () => {
+  const calls = []; let reply = { status: 404, body: null };
+  const box = { console, Promise, encodeURIComponent, document: { readyState: 'complete', querySelectorAll: () => [], addEventListener() {} }, URL,
+    B3NigriGate: { ready: Promise.resolve({ allowed: true, reason: 'teacher' }) }, NigriAuth: { BASE: 'https://stand-in.test', getToken: async () => 'his-token' },
+    fetch: async (url, init) => { if (/nigri-login/.test(url)) return { ok: true, status: 200, json: async () => ({ saved: true, hint: 'abc' }) };
+      calls.push({ url, method: init.method, headers: init.headers }); return { ok: reply.status === 200, status: reply.status, json: async () => reply.body }; } };
+  box.window = box; vm.createContext(box); vm.runInContext(fs.readFileSync(root + '/sync-to-nigri/nigri-connect.js', 'utf8'), box);
+  const ask = (status, body) => { reply = { status, body }; return box.NigriConnect.markSubjects('B7 ET 1'); };
+  assert.match((await ask(404, null)).error, /not turned on yet/);
+  assert.match((await ask(403, { code: 'not_your_class', error: 'x' })).error, /does not have the class B7 ET 1/);
+  assert.match((await ask(502, { code: 'unreadable', error: 'Could not read the subjects.' })).error, /Try again/);
+  assert.match((await ask(200, { class_section: 'B8 WT', subjects: B7 })).error, /no subjects/, 'another class\'s list is never used');
+  assert.match((await ask(200, { class_section: 'B7 ET 1', subjects: [{ id: '0', label: 'All' }] })).error, /no subjects/);
+  assert.deepEqual(JSON.parse(JSON.stringify((await ask(200, { class_section: 'B7 ET 1', subjects: B7 })).subjects)), B7);
+  const real = box.fetch, down = m => { box.NigriAuth.fetchWhenAwake = async () => { throw new Error(m); }; return box.NigriConnect.markSubjects('B8 WT'); };
+  assert.match((await down('The Nigri sync service is not answering. Nothing was sent to Nigri.')).error, /not answering/);
+  assert.match((await down('It may have arrived')).error, /^Could not reach/); delete box.NigriAuth.fetchWhenAwake; assert.equal(box.fetch, real);
+  const n = calls.length; assert.equal((await ask(502, {})).subjects.length, 2); assert.equal(calls.length, n);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), { url: 'https://stand-in.test/nigri-mark-subjects?class_section=B7%20ET%201', method: 'GET', headers: { Authorization: 'Bearer his-token' } });
 });

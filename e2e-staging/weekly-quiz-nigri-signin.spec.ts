@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, NIGRI_SUBJECTS } from './staging-common';
 
 // Weekly Quiz improvements on a staging PREVIEW channel, with a teacher and two fictional boys in YOUR OWN temporary class:
 //   node scripts/staging-test-class.mjs create --name wq-nigri-signin --student <id> --student <id> --teacher <uid>
@@ -65,6 +65,7 @@ async function newPage(browser: Browser, nigriStandIn = false) {
         if (req.method() === 'PUT') { const b = JSON.parse(req.postData() || '{}'); savedLogin = String(b.username || ''); return json(200, { saved: true, hint: savedLogin.slice(-3) }); }
         if (req.method() === 'DELETE') { savedLogin = ''; return json(200, { saved: false }); }
       }
+      if (url.pathname === '/nigri-mark-subjects') return json(200, { class_section: url.searchParams.get('class_section'), subjects: NIGRI_SUBJECTS });
       if (url.pathname === '/sync-marks') { const b = JSON.parse(req.postData() || '{}'); return json(200, { status: 'success', test_id: 'FAKE-1', results: (b.students || []).map((s: any) => s.name + ' ok') }); }
       return json(404, {});
     });
@@ -185,6 +186,11 @@ test('3. Sign in, it is saved, then the marks are sent with his own login (no sh
   await dialog().locator('#fttNigriPass').fill('fictional-pass-123');
   await dialog().getByRole('button', { name: 'Sign in and continue' }).click();
   await expect(dialog()).toHaveCount(0, { timeout: 20000 });
+  // Then the subject, from this class's own list in Nigri; the quiz's subject (Chumash) is there, so it is chosen beforehand.
+  const subject = teacher.locator('#fttNigriTopicDialog');
+  await expect(subject.locator('option')).toHaveText(['Choose a subject…', ...NIGRI_SUBJECTS.map(s => s.label)], { timeout: 20000 });
+  await expect(subject.locator('select')).toHaveValue('Chumash');
+  await subject.getByRole('button', { name: 'Use this subject' }).click();
   await expect(teacher.locator('#nigriMarksStatus')).toContainText('Sent 2 marks', { timeout: 30000 });
   const put = nigriLog.filter(r => r.method === 'PUT' && r.path === '/nigri-login');
   expect(put.length).toBe(1);
@@ -193,6 +199,7 @@ test('3. Sign in, it is saved, then the marks are sent with his own login (no sh
   const sync = nigriLog.filter(r => r.path === '/sync-marks');
   expect(sync.length).toBe(1);
   expect(sync[0].hasBearer).toBe(true); expect(sync[0].hasKey).toBe(false);
+  expect(JSON.parse(sync[0].body)).toMatchObject({ topic: 'Chumash', topic_id: '902' });
   expect(nigriLog.indexOf(put[0])).toBeLessThan(nigriLog.indexOf(sync[0]));
   // The password is never kept on the page.
   const leaked = await teacher.evaluate(() => document.documentElement.innerHTML.includes('fictional-pass-123') || Array.from(document.querySelectorAll('input')).some(i => (i as HTMLInputElement).value.includes('fictional-pass-123')));
@@ -238,10 +245,15 @@ test('6. A quiz set to "Any subject" asks which Nigri subject; Cancel sends noth
   await expect(sendBtn()).toHaveText(/Send marks to Nigri \(1\)/, { timeout: 30000 });   // the button counts the boy only once his answer has reached the teacher
   const picker = () => teacher.locator('#fttNigriTopicDialog');
   // Cancel: nothing is sent and he is told so.
+  // Not connected after test 5: the sign-in box comes first, because the subjects are read with his own login.
   await sendBtn().click();
+  await expect(dialog()).toBeVisible({ timeout: 15000 });
+  await dialog().locator('#fttNigriUser').fill('fictional.teacher');
+  await dialog().locator('#fttNigriPass').fill('fictional-pass-123');
+  await dialog().getByRole('button', { name: 'Sign in and continue' }).click();
   await expect(picker()).toBeVisible({ timeout: 15000 });
-  await expect(picker()).toContainText('Any subject');
-  await expect(picker().locator('option')).toHaveCount(10);                       // "Choose a subject…" + the 9 Nigri subjects
+  await expect(picker().locator('option')).toHaveCount(1 + NIGRI_SUBJECTS.length);   // this class's own list, not B3's nine
+  await expect(picker().locator('select')).toHaveValue('');
   await shot(teacher, 'teacher-any-subject-quiz-asks-which-nigri-subject');
   await picker().getByRole('button', { name: 'Use this subject' }).click();      // nothing chosen yet
   await expect(picker()).toContainText('Choose a subject first');
@@ -249,20 +261,16 @@ test('6. A quiz set to "Any subject" asks which Nigri subject; Cancel sends noth
   await expect(picker()).toHaveCount(0);
   await expect(teacher.locator('#nigriMarksStatus')).toContainText('No Nigri subject chosen. Nothing was sent.');
   expect(nigriLog.filter(r => r.path === '/sync-marks').length).toBe(before);
-  // Choose a subject: then (not connected after test 5) the sign-in box, then the mark goes with that subject.
+  // Choose a subject: the mark goes with that subject.
   await sendBtn().click();
   await expect(picker()).toBeVisible({ timeout: 15000 });
-  await picker().locator('#fttNigriTopicSelect').selectOption('Chumash');
+  await picker().locator('#fttNigriTopicSelect').selectOption('Gemara');
   await picker().getByRole('button', { name: 'Use this subject' }).click();
-  await expect(dialog()).toBeVisible({ timeout: 15000 });
-  await dialog().locator('#fttNigriUser').fill('fictional.teacher');
-  await dialog().locator('#fttNigriPass').fill('fictional-pass-123');
-  await dialog().getByRole('button', { name: 'Sign in and continue' }).click();
   await expect(teacher.locator('#nigriMarksStatus')).toContainText('Sent 1 mark', { timeout: 30000 });
   const sent = nigriLog.filter(r => r.path === '/sync-marks');
   expect(sent.length).toBe(before + 1);
   const body = JSON.parse(sent[sent.length - 1].body);
-  expect(body.topic).toBe('Chumash');
+  expect(body.topic).toBe('Gemara'); expect(body.topic_id).toBe('901');
   expect(body.test_name).toBe('Nigri any-subject quiz');
   await shot(teacher, 'teacher-any-subject-quiz-sent-with-chosen-subject');
 });

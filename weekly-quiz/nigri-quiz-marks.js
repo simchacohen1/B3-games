@@ -79,12 +79,13 @@
   }
   // Nigri subjects a mark can be filed under (same list as the older Results screen).
   const NIGRI_TOPICS = ['Shoroshim', 'Chumash Comprehension', 'Chumash Translation', 'Chumash Havana', 'Chumash', 'Chumash-Rashi', 'Chumash-HW', 'Halacha-Yahadus', 'Parsha'];
-  // The B3 classes use exactly these nine, so their teacher is always shown the subject before the first send and can change it.
+  // These nine are B3's. Every other class has its own list, read from Nigri when the marks are sent (#1679).
   const hasB3Topics = section => section === 'B3 ET' || section === 'B3 WT';
   const prettyDay = iso => { const [y, m, d] = String(iso).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); };
-  // The Nigri subject in a small box, before anything is sent: the suggested one is already chosen (`want`; '' = he must choose).
-  // Resolves to the chosen subject, or '' if he cancelled.
-  function chooseTopic(quizTitle, text, want) {
+  const topicKey = section => String(section).replace(/[.#$\[\]\/]/g, '_');
+  // The Nigri subject in a small box, before anything is sent. B3: its nine, the suggested one already chosen (`want`; '' = he must choose). Other classes: `asks` is one
+  // {section, subjects, want} per Nigri class, each with its own list. Resolves to the chosen subjects in that order, or null if cancelled.
+  function chooseTopic(quizTitle, asks, text, want) {
     return new Promise(resolve => {
       const prevFocus = document.activeElement;
       const over = document.createElement('div');
@@ -94,24 +95,36 @@
       box.style.cssText = 'background:#fff;color:#18324a;border-radius:14px;padding:20px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)';
       const h = document.createElement('h3'); h.style.cssText = 'margin:0 0 4px;font-size:19px'; h.textContent = want ? 'Nigri subject for these marks' : 'Which Nigri subject?';
       const p = document.createElement('p'); p.style.cssText = 'margin:4px 0 12px;color:#4a6274;font-size:14px;line-height:1.4';
-      p.textContent = text || '“' + quizTitle + '” is set to “Any subject”, but Nigri files every mark under a subject. Choose the one to use for this mark.';
-      const sel = document.createElement('select'); sel.id = 'fttNigriTopicSelect'; sel.setAttribute('aria-label', 'Nigri subject');
+      p.textContent = asks ? 'Nigri files every mark under a subject. These are the subjects Nigri has for ' + asks.map(a => a.section).join(' and ') + '. Choose the one to use for “' + quizTitle + '”.'
+        : text || '“' + quizTitle + '” is set to “Any subject”, but Nigri files every mark under a subject. Choose the one to use for this mark.';
+      const fields = [], picks = (asks || [{ section: '', subjects: NIGRI_TOPICS.map(t => ({ label: t })), want }]).map((ask, i) => {
+      const sel = document.createElement('select'); sel.id = 'fttNigriTopicSelect' + (i ? i + 1 : ''); sel.setAttribute('aria-label', ask.section ? 'Nigri subject for ' + ask.section : 'Nigri subject');
       sel.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin:0 0 12px;padding:10px;border:1px solid #bdd5e8;border-radius:9px;font:inherit';
       const first = document.createElement('option'); first.value = ''; first.textContent = 'Choose a subject…'; sel.appendChild(first);
-      NIGRI_TOPICS.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); });
-      if (want && NIGRI_TOPICS.includes(want)) sel.value = want;
+      ask.subjects.forEach(t => { const o = document.createElement('option'); o.value = t.label; o.textContent = t.label; sel.appendChild(o); });
+      // The quiz's own subject is chosen beforehand only when Nigri has it in this class under exactly that name. Never a near match.
+      const has = !!ask.want && ask.subjects.some(t => t.label === ask.want);
+      if (has) sel.value = ask.want;
+      if (asks && (asks.length > 1 || (ask.want && !has))) { const l = document.createElement('div'); l.style.cssText = 'margin:0 0 4px;font-size:14px;line-height:1.4'; l.textContent = ask.section + (ask.want && !has ? ': Nigri has no “' + ask.want + '” in this class.' : ''); fields.push(l); }
+      fields.push(sel);
+      return { sel, ask };
+      });
       const msg = document.createElement('div'); msg.setAttribute('role', 'status'); msg.style.cssText = 'min-height:1.2em;font-size:14px;margin:0 0 8px;color:#b91c1c';
       const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
       const mkBtn = (text, plain, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = fn;
         b.style.cssText = 'padding:10px 16px;border-radius:9px;font:inherit;font-weight:700;cursor:pointer;' + (plain ? 'background:#fff;color:#2d6ea3;border:1px solid #bdd5e8' : 'border:0;background:#2d6ea3;color:#fff'); return b; };
-      const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(''); } };
+      const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
       const done = v => { document.removeEventListener('keydown', onKey, true); over.remove(); try { prevFocus && prevFocus.focus && prevFocus.focus(); } catch (e) {} resolve(v); };
-      const ok = mkBtn('Use this subject', false, () => { if (!sel.value) { msg.textContent = 'Choose a subject first.'; return; } done(sel.value); });
-      row.append(mkBtn('Cancel', true, () => done('')), ok);
+      const ok = mkBtn(picks.length > 1 ? 'Use these subjects' : 'Use this subject', false, () => {
+        const empty = picks.find(x => !x.sel.value);
+        if (empty) { msg.textContent = 'Choose a subject' + (picks.length > 1 ? ' for ' + empty.ask.section : '') + ' first.'; return; }
+        done(picks.map(x => x.ask.subjects.find(t => t.label === x.sel.value)));
+      });
+      row.append(mkBtn('Cancel', true, () => done(null)), ok);
       document.addEventListener('keydown', onKey, true);
-      over.addEventListener('mousedown', e => { if (e.target === over) done(''); });
-      box.append(h, p, sel, msg, row); over.append(box); document.body.appendChild(over);
-      sel.focus();
+      over.addEventListener('mousedown', e => { if (e.target === over) done(null); });
+      box.append(h, p, ...fields, msg, row); over.append(box); document.body.appendChild(over);
+      picks[0].sel.focus();
     });
   }
   // The split screen for a class that mixes two Nigri classes: shown BEFORE anything is sent. Resolves true on "Send", false on Cancel/Escape.
@@ -223,6 +236,12 @@
   }
 
   // Typed (free text) answers the teacher has not marked yet, in the attempts that count. While any are left, nothing goes to Nigri.
+  // What a send would do right now, to notice a change that came in while the page was waiting.
+  function sendState(c) {
+    if (!c) return '';
+    const p = plan(c);
+    return JSON.stringify([p.toSend.map(x => [x.id, x.mark, x.section]), p.already.map(x => x.id), c.root.nigriMarksEntry || null, c.root.nigriFollowUp || null]);
+  }
   function unmarkedLeft(c) {
     if (!c) return 0;
     return rosterRowsForLaunch(c.root).reduce((n, st) => { const i = markInfo(c, st.id); return n + (i ? i.pending : 0); }, 0);
@@ -481,17 +500,17 @@
     if (notSendable) { say(notSendable, 'err'); alert(notSendable); return; }
     // The subject: from the quiz, or one already chosen for this quiz's first mark, or ask now (Any subject).
     const snap = root.quizSnapshot || {}, baseTitle = snap.title || 'Weekly Quiz';
-    const noTopic = 'No Nigri subject chosen. Nothing was sent.', b3 = !splitKey(root.classId) && hasB3Topics(sectionFor(root.classId));
+    const split = !!splitKey(root.classId), ownList = split || !hasB3Topics(sectionFor(root.classId)), noTopic = 'No Nigri subject chosen. Nothing was sent.';
     const sentBefore = !!(root.nigriMarksEntry || p.already.length);
-    const kept = b3 && sentBefore ? String(root.nigriTopic || topicFor(snap.skillType)) : '';   // a follow-up mark keeps the first mark's subject
-    let topic = b3 ? kept || chosen || '' : topicFor(snap.skillType) || String(root.nigriTopic || '');
-    if (!topic) {
-      const want = b3 ? topicFor(snap.skillType) : '';
+    const kept = !ownList && sentBefore ? String(root.nigriTopic || topicFor(snap.skillType)) : '';   // a follow-up mark keeps the first mark's subject
+    let topic = ownList ? '' : kept || chosen || '';
+    if (!ownList && !topic) {
+      const want = topicFor(snap.skillType);
       const text = want && 'The marks of “' + baseTitle + '” (' + sectionFor(root.classId) + ', ' + prettyDay(isoDay(root.createdAt)) + ') go under this Nigri subject. Change it if you want another one. The quiz itself does not change.';
-      choosing = true;
-      try { topic = await chooseTopic(baseTitle, text, want); } finally { choosing = false; }
-      if (!topic) { say(noTopic, 'err'); return; }
-      if (b3) return sendQuizMarksToNigri(c.id, statusId || place.status, topic);
+      choosing = true; let picked;
+      try { picked = await chooseTopic(baseTitle, null, text, want); } finally { choosing = false; }
+      if (!picked) { say(noTopic, 'err'); return; }
+      return sendQuizMarksToNigri(c.id, statusId || place.status, picked[0].label);
     }
     // A teacher uses his own Nigri login; stop (nothing sent) if he has not connected it.
     const blocked = window.NigriConnect ? await (window.NigriConnect.ensureConnected || window.NigriConnect.cannotSync)() : 'The Nigri sync helper did not load. Refresh the page.';
@@ -499,7 +518,6 @@
     // Nigri cannot add boys to a mark that already exists. So the first send is the one mark; boys who finish later go in ONE
     // clearly named follow-up mark (only ever one), after the teacher has been told. A boy already in Nigri is never sent again.
     // A split class (B4 ET 1+2 Afternoon) sends one mark per Nigri class, each boy to his own class; "already sent" and "follow-up" are then per class.
-    const split = !!splitKey(root.classId);
     const entry = root.nigriMarksEntry || (root.nigriSync ? { testId: String(root.nigriSync.testId || ''), name: root.nigriSync.name || baseTitle, at: root.nigriSync.at } : null), fu = root.nigriFollowUp;
     const entrySections = split ? ((root.nigriMarksEntry && root.nigriMarksEntry.sections) || []) : [], fuSections = split ? ((fu && fu.sections) || []) : [];
     const bySection = {}; p.toSend.forEach(x => { (bySection[x.section] = bySection[x.section] || []).push(x); });
@@ -513,9 +531,33 @@
       const m = 'The follow-up mark was already sent' + (split ? ' for ' + blockedGroups.map(g => g.section).join(' and ') : '') + '. Nigri cannot add more boys to it, so please enter ' + blockedGroups.flatMap(g => g.boys.map(x => x.name)).join(', ') + ' in Nigri by hand.';
       say(m, 'err'); if (!live.length) { alert(m); return; }
     }
+    // Every class but B3: its own subjects, read from Nigri now. No list, no send. A follow-up mark goes under the first mark's subject.
+    if (ownList) {
+      const asks = [], before = sendState(c);
+      sending = true; refreshButton();
+      try {
+        for (const g of live) {
+          say('Reading the subjects of ' + g.section + ' from Nigri… this can take up to a minute.');
+          const r = await window.NigriConnect.markSubjects(g.section, () => say('Waking up the Nigri sync service… it sleeps when not in use. This can take up to 2 minutes; keep this page open.'));
+          if (!r.subjects) { const m = r.error + (/Nothing was sent/.test(r.error) ? '' : ' Nothing was sent.'); say(m, 'err'); alert(m); return; }
+          const used = String((root.nigriTopics || {})[topicKey(g.section)] || '');
+          g.subject = used && g.followUp ? r.subjects.find(s => s.label === used) : null;
+          g.kept = !!g.subject;
+          if (!g.subject) asks.push({ g, section: g.section, subjects: r.subjects, want: used || topicFor(snap.skillType) });
+        }
+        say('');
+        if (asks.length) {
+          const picked = await chooseTopic(baseTitle, asks);
+          if (!picked) { say(noTopic, 'err'); return; }
+          asks.forEach((a, i) => { a.g.subject = picked[i]; });
+        }
+      } finally { sending = false; refreshButton(); }
+      // Reading takes a while: if a mark changed or was sent from another screen meanwhile, start over instead of sending an old list.
+      if (sendState(ctxFor(c.id)) !== before) { const m = 'The marks changed while the subjects were being read. Nothing was sent. Press Send marks to Nigri again.'; say(m, 'err'); alert(m); return; }
+    }
     const sendBoys = live.flatMap(g => g.boys);
     // Shown at the top of the last question, before anything is sent: the subject and the date exactly as Nigri gets them.
-    const filed = g => 'Nigri subject: ' + topic + (kept ? ' (the same as the first mark, so this quiz stays under one subject; a mark already in Nigri is never changed from here)' : '')
+    const filed = g => 'Nigri subject: ' + (ownList ? g.subject.label : topic) + ((ownList ? g.kept : kept) ? ' (the same as the first mark, so this quiz stays under one subject; a mark already in Nigri is never changed from here)' : '')
       + '\nDate in Nigri: ' + prettyDay(g.day) + (g.followUp ? ' (today; the quiz was given ' + prettyDay(isoDay(root.createdAt)) + ')' : ' (the day the quiz was given)');
     const lines = g => g.boys.map(x => x.name + ': ' + markText(x)).join('\n');
     const tail = (p.already.length ? '\n\nAlready in Nigri, not sent again: ' + p.already.map(x => x.name).join(', ') : '')
@@ -551,7 +593,7 @@
         const lib = await loadReportPdf();
         const noPdf = [], withPdf = new Set();
         const body = {
-          class_section: g.section, topic: topic, test_name: g.title, type: 'quiz', date: day, description: '',
+          class_section: g.section, topic: ownList ? g.subject.label : topic, ...(ownList ? { topic_id: g.subject.id } : {}), test_name: g.title, type: 'quiz', date: day, description: '',
           students: g.boys.map(x => {   // student_id: the service finds a non-B3 boy's Nigri id from the owner's saved import
             const rep = reportFor(lib, x, { title: g.title, section: g.section, date: day });
             if (!rep) noPdf.push(x.name); else withPdf.add(x.id);
@@ -565,7 +607,7 @@
         if (res && res.ok && data.status === 'success') {
           const failed = (data.results || []).map(String).filter(r => r.includes('FAILED'));
           const ok = g.boys.filter(x => !failed.some(f => f.includes(x.nigriName)));
-          const updates = {}; if (ok.length && (b3 || !topicFor(snap.skillType)) && !root.nigriTopic) updates['nigriTopic'] = topic;
+          const updates = {}; if (ok.length && ownList) updates['nigriTopics/' + topicKey(g.section)] = g.subject.label; else if (ok.length && !root.nigriTopic) updates['nigriTopic'] = topic;
           if (ok.length) {
             const rec = { testId: String(data.test_id || ''), name: g.title, at: TS() };
             if (split) {

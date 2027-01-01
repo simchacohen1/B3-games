@@ -261,5 +261,32 @@
     return { response, via: 'teacher' };
   }
 
-  window.NigriConnect = { ready, state, cannotSync, ensureConnected, openDialog, sendMarks, postToService, onChange: fn => { listeners.push(fn); } };
+  // The subjects one Nigri class really has (read only, #1679): a teacher's own login, the owner's service account. {subjects:[{id,label}]} or
+  // {error} in plain words. A list is kept while the page is open, for this login only; a failure is never kept.
+  const subjectLists = {};
+  async function markSubjects(section, onWaiting) {
+    const reason = await cannotSync();
+    if (reason) return { error: reason };
+    const token = window.NigriAuth && await window.NigriAuth.getToken();
+    if (!token) return { error: describe(401) };
+    const key = [state.role, state.hint, section].join('|');
+    if (subjectLists[key]) return { subjects: subjectLists[key] };
+    const A = window.NigriAuth, url = base() + '/nigri-mark-subjects?class_section=' + encodeURIComponent(section);
+    const init = { method: 'GET', cache: 'no-store', credentials: 'omit', headers: { Authorization: 'Bearer ' + token } };
+    let res, body = null;
+    try { res = await (A.fetchWhenAwake ? A.fetchWhenAwake(url, init, onWaiting) : fetch(url, init)); } catch (e) {
+      // Asleep and did not wake up: the service's own clear words. Any other break is plain here, because a read changes nothing.
+      return { error: /is not answering/.test(String((e && e.message) || '')) ? e.message : 'Could not reach the Nigri sync service. Try again in a few minutes.' };
+    }
+    try { body = await res.json(); } catch (e) { body = null; }
+    if (res.status === 404) return { error: 'Reading the subjects of ' + section + ' from Nigri is not turned on yet. Ask the owner.' };
+    if (body && body.code === 'not_your_class') return { error: 'Your Nigri login does not have the class ' + section + '. Use the Nigri login of a teacher of this class.' };
+    if (res.status === 401) return { error: describe(401) };
+    if (!res.ok) return { error: (body && typeof body.error === 'string' ? body.error : 'Could not read the subjects of ' + section + ' from Nigri.') + (body && body.code === 'no_login' ? '' : ' Try again in a few minutes.') };
+    const list = body && body.class_section === section && Array.isArray(body.subjects) ? body.subjects.filter(s => s && /^[1-9]\d*$/.test(String(s.id)) && typeof s.label === 'string' && s.label.trim()) : [];
+    if (!list.length) return { error: 'Nigri gave no subjects for ' + section + '. Try again in a few minutes.' };
+    return { subjects: (subjectLists[key] = list.map(s => ({ id: String(s.id), label: s.label }))) };
+  }
+
+  window.NigriConnect = { ready, state, cannotSync, ensureConnected, openDialog, markSubjects, sendMarks, postToService, onChange: fn => { listeners.push(fn); } };
 })();

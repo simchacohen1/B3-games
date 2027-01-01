@@ -2,7 +2,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
-import { loadCredentials } from './staging-common';
+import { loadCredentials, NIGRI_SUBJECTS } from './staging-common';
 
 // Quiz Center "Send marks to Nigri": who SEES the button, with the REAL school check (window.B3NigriGate is never replaced here).
 // The other Quiz Center specs replace that check, so they could not catch the 28 Dec 2026 report: in a new tab the saved sign-in is put
@@ -70,6 +70,7 @@ async function session(browser: Browser, who: Person): Promise<Session> {
     const json = (body: any) => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (url.pathname === '/health') return json({ ok: true });
     if (url.pathname === '/nigri-login') return json({ saved: true, hint: '123' });
+    if (url.pathname === '/nigri-mark-subjects') return json({ class_section: url.searchParams.get('class_section'), subjects: NIGRI_SUBJECTS });
     if (url.pathname === '/sync-marks') { const b = JSON.parse(req.postData() || '{}'); posts.push(b); return json({ status: 'success', test_id: '9001', results: (b.students || []).map((s: any) => s.name + ' ok') }); }
     return json({ saved: false });
   });
@@ -146,6 +147,7 @@ test('7. teacher in a new tab sends once; pressing again never sends a second ma
     await showLive(page);
     await expect(page.locator('#nigriMarksBtn')).toHaveText('Send marks to Nigri (1)', { timeout: 15000 });
     await page.locator('#nigriMarksBtn').click({ timeout: 12000 });
+    await page.locator('#fttNigriTopicDialog').getByRole('button', { name: 'Use this subject' }).click();
     await expect(page.locator('#nigriLastSent')).toContainText('9001', { timeout: 60000 });
     expect(s.posts).toHaveLength(1);
     expect(s.posts[0].students).toHaveLength(1); expect(Number(s.posts[0].students[0].mark)).toBe(100);
@@ -155,7 +157,7 @@ test('7. teacher in a new tab sends once; pressing again never sends a second ma
     await page.screenshot({ path: path.join(SHOTS, '7-teacher-sent-once.png') });
   } finally {
     await s.ctx.close();
-    await rest('PATCH', ROOTS.custom.root + '/launches/' + LIVE, { nigriMarks: null, nigriMarksEntry: null, nigriSending: null });   // a retry starts clean
+    await rest('PATCH', ROOTS.custom.root + '/launches/' + LIVE, { nigriMarks: null, nigriMarksEntry: null, nigriSending: null, nigriTopics: null });   // a retry starts clean
   }
 });
 
