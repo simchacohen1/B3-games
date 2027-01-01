@@ -11,7 +11,7 @@
 <script src="firebase-config.js"></script>
 <script src="arcade-open-policy.js?v=20261218-ol1"></script>
 <script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-schedule.js?v=20261217-six1"></script>
-<script src="shared/one-lock.js?v=20261222-before1"></script><script src="shared/boy-tool-switches.js?v=20261226-door1"></script>
+<script src="shared/one-lock.js?v=20270101-school1"></script><script src="shared/boy-tool-switches.js?v=20261226-door1"></script>
 <script src="shared/home-tool-registry.js?v=20261224-tiles3"></script><script src="shared/one-lock-icons.js?v=20261221-icons3"></script>
 <style>
   :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--blue:#1d4ed8;--green:#15803d;--red:#b91c1c;--amber:#92400e}
@@ -95,7 +95,7 @@
   #active .by{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:14px;padding:2px 3px 2px 10px;background:#f8fafc}
   #active .by[data-off=true]>span{color:var(--mut)}
   #active .by button{padding:3px 10px;font-size:12px}
-  #logBtn{background:none;color:var(--blue);text-decoration:underline;padding:2px 4px;font-size:13px}
+  #logBtn,#schoolBtn{background:none;color:var(--blue);text-decoration:underline;padding:2px 4px;font-size:13px}
   #foot{display:flex;align-items:center;gap:12px;flex:none;min-height:24px}
   #foot #status{flex:1 1 auto;min-width:0}
   html.framed #foot{padding-right:140px}   /* inside another page (Home, the owner menu): that page's "Report a bug" sits in this corner */
@@ -191,12 +191,15 @@
   dialog{border:1px solid var(--line);border-radius:14px;padding:14px;width:min(760px,94vw);max-height:90vh}
   .logrow{display:grid;grid-template-columns:170px 1fr;gap:10px;font-size:14px;padding:5px 0;border-top:1px solid #e2e8f0}
   .logrow span:first-child{color:var(--mut)}
+  .schoolRow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-top:1px solid #e2e8f0}
+  .schoolRow b,.schoolRow select{flex:1;min-width:0;font-size:14px}
+  #schoolSay{margin-right:auto;font-size:13px}
   dialog h2{font-size:17px;margin:0 0 8px}
   dialog h3{font-size:14px;margin:10px 0 6px}
   dialog .chips{max-height:34vh;overflow:auto}
   dialog .actions{border:0;justify-content:flex-end}
   /* Only after sign-in: a boy or nobody sees one plain line (see one-lock-editor.js). */
-  body.closed #parts,body.closed #logBtn,body.closed #foot a,body.closed #pickBox,body.closed #mainView,body.closed #planView,body.closed #notYet,body.closed #switchBox,body.closed #notes{display:none!important}
+  body.closed #parts,body.closed #logBtn,body.closed #schoolBtn,body.closed #foot a,body.closed #pickBox,body.closed #mainView,body.closed #planView,body.closed #notYet,body.closed #switchBox,body.closed #notes{display:none!important}
   body.plan #mainView{display:none!important}
   /* "Not in use yet" once only (owner, 20 Dec 2026): on Right now it is in the answer, so the top tag shows only on the weekly schedule. */
   body:not(.plan) #notYet{display:none!important}
@@ -236,7 +239,7 @@
       </div>
     </div>
     <div id="notes" role="status" hidden><div style="flex:1"><b>Heads-up</b><ul id="notesList"></ul></div><button id="notesClose" type="button" aria-label="Close the heads-up">✕</button></div>
-    <div id="foot"><span id="status" role="status" aria-live="polite"></span><a id="toolsLink" hidden>Tools this class has</a><a id="emergencyLink" hidden>Emergency lock</a><button type="button" id="logBtn">Who changed it</button></div>
+    <div id="foot"><span id="status" role="status" aria-live="polite"></span><a id="toolsLink" hidden>Tools this class has</a><a id="emergencyLink" hidden>Emergency lock</a><button type="button" id="schoolBtn" hidden>Open for the whole school</button><button type="button" id="logBtn">Who changed it</button></div>
   </section>
 </main>
 <dialog id="ex" aria-labelledby="exTitle">
@@ -249,6 +252,13 @@
   <div id="logList"></div>
   <div class="actions"><button type="button" id="logClose">Done</button></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261226-door1"></script>
+<dialog id="school" aria-labelledby="schoolTitle">
+  <h2 id="schoolTitle">Open for the whole school</h2>
+  <p class="empty">These tools are open in every class, all day, unless a teacher closes them. Everything else stays closed until a teacher opens it.</p>
+  <div id="schoolList"></div>
+  <div class="schoolRow"><select id="schoolPick" aria-label="Tool to open for the whole school"></select><button type="button" id="schoolAdd" disabled>Open it for everyone</button></div>
+  <div class="actions"><span id="schoolSay" role="status" aria-live="polite"></span><button type="button" id="schoolClose">Done</button></div>
+</dialog>
+<script src="one-lock-editor.js?v=20270101-school1"></script>
 </body>
 </html>

@@ -10,6 +10,8 @@
  * With the switch on, a boy's answer comes from shared/one-lock.js with:
  *   - every class he is in (his memberships in this workspace), each with its teacher's settings (b3Games/workspaces/<w>/oneLock/<c>)
  *   - each class's class times from the ONE place they are set: the Class times page (B3 ET and WT: their own timetable)
+ *   - the tools the owner made open for the whole school (b3Games/workspaces/<w>/oneLockSchoolOpen/<item>/on === true, issue 1711).
+ *     They fill in only where a class chose nothing; one that cannot be read opens nothing
  *   - the owner's emergency lock (b3Games/siteSettings/siteEnabled === false)
  * Class Pointer is always open, also in the emergency lock (the teacher controls it himself). Anything a teacher set nothing for is closed. Anything that could
  * not be read is closed.
@@ -21,6 +23,7 @@ const SAFE = /^[A-Za-z0-9_-]{1,100}$/;
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const switchPath = workspaceId => `b3Games/workspaces/${workspaceId}/oneLockSwitch/on`;
 const recordPath = (workspaceId, classId) => `b3Games/workspaces/${workspaceId}/oneLock/${classId}`;
+const schoolOpenPath = workspaceId => `b3Games/workspaces/${workspaceId}/oneLockSchoolOpen`;
 const schedulePath = (workspaceId, classId) => `multiplayerCenter/workspaces/${workspaceId}/classes/${classId}/schedule`;
 const NOT_READ = Symbol('not read');
 
@@ -54,9 +57,14 @@ async function classIdsOf(store, workspaceId, studentId, classId) {
   return [...ids].slice(0, 20);
 }
 
+// The owner's list -> { <item>: true }. Only an exact "on" counts.
+function schoolOpenOf(list) {
+  return Object.fromEntries(Object.keys(isObject(list) ? list : {}).filter(id => isObject(list[id]) && list[id].on === true && oneLock.canStartOpen(id)).map(id => [id, true]));
+}
+
 // o for shared/one-lock.js. classIds: the classes to ask (all of the boy's, or one class for a class-wide answer).
 async function lens(store, { workspaceId, studentId = '', classIds }) {
-  const [settings, groups] = await Promise.all([safeGet(store, 'b3Games/siteSettings'), safeGet(store, `multiplayerCenter/workspaces/${workspaceId}/gameGroups`)]);
+  const [settings, groups, schoolOpen] = await Promise.all([safeGet(store, 'b3Games/siteSettings'), safeGet(store, `multiplayerCenter/workspaces/${workspaceId}/gameGroups`), safeGet(store, schoolOpenPath(workspaceId))]);
   const classes = {};
   await Promise.all(classIds.map(async c => {
     const [record, schedule] = await Promise.all([safeGet(store, recordPath(workspaceId, c)), classDay.isB3(c) ? null : safeGet(store, schedulePath(workspaceId, c))]);
@@ -67,6 +75,7 @@ async function lens(store, { workspaceId, studentId = '', classIds }) {
   return {
     emergency: settings === NOT_READ ? undefined : isObject(settings) && settings.siteEnabled === false,
     studentId: String(studentId || ''), classes, off: {}, leading: {},
+    schoolOpen: schoolOpen === NOT_READ ? {} : schoolOpenOf(schoolOpen),
     schoolGroups: groups === NOT_READ || !isObject(groups) ? {} : groups,
   };
 }
@@ -118,4 +127,4 @@ function refusal(verdict, name) {
   return `${name || 'This'} is closed right now. Ask your teacher.`;
 }
 
-module.exports = { isOn, forBoy, forClass, boyLens, lensForClass, evaluate: oneLock.evaluate, classTimes, refusal, switchPath };
+module.exports = { isOn, forBoy, forClass, boyLens, lensForClass, evaluate: oneLock.evaluate, classTimes, refusal, switchPath, schoolOpenPath };

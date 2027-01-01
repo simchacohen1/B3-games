@@ -9,6 +9,7 @@
  * -> { on: false, preview } while the switch is off (the old locks are in charge; a teacher gets preview, what it would say). With it on:
  *    { on: true, emergency, open: [item ids], closes: { id: ms when it closes, 0 = stays open past midnight }, next: ms of the next
  *      change by the clock, classIds (a boy's classes, so his page can watch their settings), now }
+ * A teacher also gets { schoolOpen: [item ids] }: the tools the owner made open for the whole school (issue 1711).
  * The owner also gets { owner: true } (the "Turn off the new lock" button) and { switch: { on, at, by } }.
  */
 const oneLock = require('./one-lock.cjs');
@@ -56,9 +57,10 @@ async function statusOf(store, identity, body, now = Date.now(), options = {}) {
   if (!classId && isOwner) return Object.assign({ on: ownerPart.switch.on }, ownerPart);
   await who(store, identity, classId, { ownerEmail, ownerOnly: false });
   const lens = await server.lensForClass(store, { workspaceId: W, classId });
+  const schoolOpen = Object.keys(lens.schoolOpen || {});
   // Switch off: the teacher's page still shows what the new lock WOULD give his boys (preview), marked not in use.
-  if (!(await server.isOn(store, W, classId))) return Object.assign({ on: false, preview: picture(lens, extraItems(body), now) }, ownerPart);
-  return Object.assign(picture(lens, extraItems(body), now), ownerPart);
+  if (!(await server.isOn(store, W, classId))) return Object.assign({ on: false, preview: Object.assign(picture(lens, extraItems(body), now), { schoolOpen }) }, ownerPart);
+  return Object.assign(picture(lens, extraItems(body), now), { schoolOpen }, ownerPart);
 }
 
 module.exports = { statusOf, W };

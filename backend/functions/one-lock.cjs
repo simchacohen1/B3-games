@@ -11,7 +11,8 @@
  *   4. whose time is it? Inside the hours of one or more of his classes only those classes are asked, and with two at once the item
  *      is open only if BOTH say open. Outside all of them it is free time: every class of his is asked, the newest choice wins.
  *   5. each class answers: Open now (or the activity the teacher is leading) -> the item's own exception -> its category -> nothing
- *   6. nobody opened it                      locked
+ *   6. nobody chose anything                 locked, unless the owner made the tool open for the whole school (o.schoolOpen, issue 1711):
+ *      that only fills in where a class chose NOTHING. Every saved close wins over it, and it never opens the Arcade page.
  * Anything that could not be read is locked (except Class Pointer).
  *
  * One class's record:
@@ -27,7 +28,7 @@
  * CHOICE = { on: true|false, at: ms, by: 'name' }            at and by say who chose it last (newest wins, and the clash warning)
  *
  * o = { emergency: false, classes: { <classId>: record, or null when the teacher set nothing yet }, studentId, off: {<item>: true},
- *       schoolGroups: {<game>: category}, leading: { <classId>: { item, at, by } }, homeworkTask: true on a page opened for his assigned task }
+ *       schoolOpen: {<item>: true} (the owner's "open for the whole school"; missing or not read = nothing), schoolGroups: {<game>: category}, leading: { <classId>: { item, at, by } }, homeworkTask: true on a page opened for his assigned task }
  * A class whose record could not be read must be passed as undefined, never as null.
  */
 (function (root) {
@@ -56,6 +57,15 @@
     if (own(PLACE, id)) return PLACE[id];
     return p.isGame(id) ? p.groupOf(id, schoolGroups, record && record.groups) : 'tools';
   }
+
+  // Which tools the owner may make open for the whole school: a tool page, or a game with a page of its own (arcadeOnly). Not Davening,
+  // My Island, the Arcade's games (they need the Arcade page, which stays as the teachers set it) or a Lab tool (each class has its own).
+  function canStartOpen(id) {
+    var p = policy(), item = p && p.ITEMS.filter(function (i) { return i.id === id; })[0];
+    if (!item || !categoryOf(id, null, null) || own(PLACE, id)) return false;
+    return !p.isGame(id) || p.isArcadeOnly(id);
+  }
+  function startsOpen(o, id) { return own(o.schoolOpen, id) === true && canStartOpen(id); }
 
   // ---------- the clock (always New York) ----------
   var format = null;
@@ -180,7 +190,7 @@
 
   // ---------- the answer ----------
   function be(open, reason, classId, by) { return { open: open, reason: reason, classId: classId || '', by: by || '' }; }
-  // -> { open, reason, classId, by }. reason when open: 'class-pointer' | 'open-now' | 'leading' | 'exception' | 'category' | 'homework-task' | 'game-open' (the Arcade)
+  // -> { open, reason, classId, by }. reason when open: 'class-pointer' | 'open-now' | 'leading' | 'exception' | 'category' | 'school-open' | 'homework-task' | 'game-open' (the Arcade)
   //    when locked: 'emergency' | 'unknown' (not read) | 'not-an-item' | 'off' | 'closed' (a teacher closed it) | 'not-opened'
   function evaluate(o, id, ms) {
     o = o || {}; id = String(id || '');
@@ -190,11 +200,15 @@
     if (!p || o.emergency !== false || !(number(ms) > 0)) return be(false, 'unknown');
     if (id !== HUB && !categoryOf(id, null, null)) return be(false, 'not-an-item');
     if (own(o.off, id) === true) return be(false, 'off');
-    if (id === HUB) return p.ITEMS.some(function (i) { return p.isGame(i.id) && evaluate(o, i.id, ms).open; }) ? be(true, 'game-open') : be(false, 'not-opened');
+    // The Arcade page opens with a game a teacher opened, never with a tool that is only open for the whole school.
+    if (id === HUB) return p.ITEMS.some(function (i) { var g = p.isGame(i.id) ? evaluate(o, i.id, ms) : null; return !!g && g.open && g.reason !== 'school-open'; }) ? be(true, 'game-open') : be(false, 'not-opened');
     var v = look(o, ms);
     if (!v.readable) return be(false, 'unknown');
     var said = v.ids.map(function (c) { return { classId: c, say: says(o, v, c, id) }; }), result = null;
-    if (v.kind === 'class') {
+    if (startsOpen(o, id) && !said.some(function (s) { return s.say && !s.say.on; }) && said.some(function (s) { return !s.say; })) {
+      // Open for the whole school: nobody who decides now closed it, and at least one of them chose nothing.
+      result = be(true, 'school-open');
+    } else if (v.kind === 'class') {
       // Every class that meets now must open it.
       var no = said.filter(function (s) { return !s.say || !s.say.on; })[0];
       result = no ? be(false, no.say ? 'closed' : 'not-opened', no.classId, no.say && no.say.by) : be(true, said[0].say.reason, said[0].classId, said[0].say.by);
@@ -306,7 +320,7 @@
     return found;
   }
 
-  var api = { DAYS: DAYS, CATEGORIES: CATEGORIES, categoryOf: categoryOf, decides: decides, evaluate: evaluate, isOpen: isOpen, openItems: openItems,
+  var api = { DAYS: DAYS, CATEGORIES: CATEGORIES, categoryOf: categoryOf, canStartOpen: canStartOpen, decides: decides, evaluate: evaluate, isOpen: isOpen, openItems: openItems,
     nextChange: nextChange, closesAt: closesAt, openNowEnds: openNowEnds, clashes: clashes, hoursLeft: hoursLeft, clashesOf: clashesOf,
     withTimes: withTimes, classSlotsOf: function (record, ms) { return dayOf(record, moment(ms)).classSlots; } };
   if (typeof module === 'object' && module.exports) module.exports = api;
