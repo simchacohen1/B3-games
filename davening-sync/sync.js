@@ -452,9 +452,16 @@
       } catch (_) { /* live list shows ids only */ }
     }
 
-    let liveData = {};
+    let liveData = {}, liveClass = '';
     const micState = {};
+    // The flame board at the top of the page (flame-board.js): the same live status, plus today's saved level, read only.
+    const flames = root.DaveningFlames && root.ChayusHistory && document.querySelector('main') ? root.DaveningFlames.mount({
+      host: document.querySelector('main'), describe: describeLive, now, dayOf: root.ChayusHistory.schoolDayOf,
+      levelInfo: seconds => root.ChayusMeter.levelInfo(seconds),
+      readHistory: async classId => root.ChayusHistory.fetchHistory({ idToken: await root.firebase.auth().currentUser.getIdToken(), classId, days: 1, projectId: root.firebase.app().options.projectId })
+    }) : null;
     function paintLive() {
+      if (flames) flames.update({ classId: liveClass, roster, live: liveData });
       const ids = Object.keys(roster).sort((a, b) => roster[a].localeCompare(roster[b]));
       Object.keys(liveData).forEach(id => { if (!ids.includes(id) && SAFE_ID.test(id)) ids.push(id); });
       let on = 0;
@@ -481,7 +488,7 @@
       if (liveOff) { liveOff(); liveOff = null; }
       pubRef = db.ref(playerPath(classId, page.kind));
       try { pubRef.onDisconnect().remove(); } catch (_) { /* best effort */ }
-      liveData = {}; await loadRoster(classId); paintLive();
+      liveData = {}; liveClass = classId; await loadRoster(classId); paintLive();
       const lref = db.ref(livePath(classId));
       const cb = lref.on('value', s => { liveData = s.val() || {}; paintLive(); }, () => { count.textContent = 'Live meters are not available to this account.'; });
       liveOff = () => lref.off('value', cb);
