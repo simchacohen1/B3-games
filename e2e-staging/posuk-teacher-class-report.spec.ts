@@ -40,6 +40,15 @@ async function signedIn(browser: Browser) {
   return { ctx, page, problems, consoleErrors };
 }
 const noPageScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.body.scrollHeight <= innerHeight + 1);
+// The page is at rest: nothing in the report and not the "Report a bug" button has moved or changed for one second. While the report is still
+// opening, the button sits on the last line for about 0.03 seconds before it moves away (issue 1675); that flash is not an overlap.
+const atRest = (page: Page) => page.waitForFunction(() => {
+  const w = window as any, box = (e: Element | null) => { const r = e?.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ''; };
+  const report = document.querySelector('.cr') as HTMLElement | null;
+  const now = [box(document.getElementById('b3-report-bug-root')), box(report), report?.innerText || '', ...Array.from(report?.querySelectorAll('*') || []).map(box)].join('|');
+  if (w.__restSeen !== now) { w.__restSeen = now; w.__restSince = performance.now(); }
+  return !!report && performance.now() - w.__restSince >= 1000;
+}, null, { polling: 100, timeout: 30000 });
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
 
 test('opens on the Class Report (nothing waiting), fits one screen, boy details and his recordings work', async ({ browser }) => {
@@ -115,6 +124,7 @@ test('every tab still opens, nothing overlaps at three window sizes, ?view=marki
   await page.locator('#overviewTabBtn').click();
   await expect(page.locator('.cr')).toBeVisible({ timeout: 90000 });
   await expect(page.locator('#crTbody tr.cr-row').first()).toBeVisible();
+  await atRest(page);
   const overlaps = await overlapsAtEverySize(page);
   expect(overlaps, 'Class Report overlaps:\n' + overlaps.join('\n')).toEqual([]);
   const tabs: [string, string][] = [['#gradeTabBtn', '#gradeList'], ['#rosterTabBtn', '#mainContent'], ['#summaryTabBtn', '#mainContent'],
