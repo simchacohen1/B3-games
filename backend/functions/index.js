@@ -1371,12 +1371,11 @@ exports.synthesizeSpeech = onRequest(
  *
  * REQUEST FORMAT: JSON body:
  *   - posukText          (required) — the Hebrew text of the posuk
- *   - posukTranslation   (required) — the accepted English translation
- *                         (used as the anchor so chunk-level translations
- *                         stay consistent with the whole-posuk meaning)
+ *   Nothing else is used: the words are translated from the Hebrew itself,
+ *   with no outside translation as a guide (the owner's rule, 22 Dec 2026).
  *
  * RESPONSE: { levels: [ { chunks: [ { hebrew, english: [...] }, ... ] }, ... ] }
- *   - levels[0] is the finest breakdown, levels[last] is a single chunk
+ *   - levels[0] is word by word, levels[last] is a single chunk
  *     containing the entire posuk.
  *   - Each chunk's "english" is a short list (1-3) of acceptable English
  *     translations for that phrase, to allow reasonable wording variance
@@ -1398,46 +1397,35 @@ exports.generateTranslationChunks = onRequest(
       return;
     }
 
-    const { posukText, posukTranslation, perekNum, posukNum } = req.body || {};
-    const staticQuestions = Array.isArray((req.body || {}).staticQuestions)
-      ? (req.body.staticQuestions || []).map(q => String(q || '').trim()).filter(Boolean).slice(0, 20)
-      : [];
-    let classroomReferenceTranslation = (req.body || {}).classroomReferenceTranslation || '';
-    if (!classroomReferenceTranslation.trim() && perekNum && posukNum) {
-      classroomReferenceTranslation = fetchPosukPracticeTorahUmesorahReference(perekNum, posukNum, posukNum, (req.body || {}).sefer);
-    }
-    let kehotReferenceTranslation = '';
-    if (perekNum && posukNum) {
-      try {
-        kehotReferenceTranslation = await fetchPosukPracticeKehotReference(perekNum, posukNum, posukNum, (req.body || {}).sefer);
-      } catch (err) {
-        console.warn('Could not fetch Kehot reference for translation chunk generation', err);
-      }
-    }
-    if (!posukText || !posukText.trim() || !posukTranslation || !posukTranslation.trim()) {
-      res.status(400).json({ error: "posukText and posukTranslation are required" });
+    // The owner's rule (22 Dec 2026): translate from the Hebrew itself. No outside translation (Kehot, Torah Umesorah,
+    // Metsudah or any other) is read or passed on, even when an older page still sends one.
+    const { posukText } = req.body || {};
+    if (!posukText || !String(posukText).trim()) {
+      res.status(400).json({ error: "posukText is required" });
       return;
     }
 
-    const systemPrompt = `You are preparing a posuk (verse) from Chumash (Torah) for a 3rd-grade translation-practice exercise. The Hebrew text will be split into logical, meaningful phrase chunks — groups of words that naturally belong together in meaning, the way a person would naturally pause when translating out loud (e.g. in "Vayeira eilav Hashem" the three words "Vayeira eilav Hashem" belong together as one chunk meaning "and Hashem appeared to him," rather than splitting after just one or two words).
+    const systemPrompt = `You translate one posuk (verse) of Chumash for 3rd graders who are learning to translate. Translate from the Hebrew words themselves, word by word. Do not copy, quote or follow the wording of any published English translation.
 
-Your job: produce MULTIPLE nested granularity levels of this same posuk, from the FINEST breakdown (smallest natural phrase chunks — never split a construct phrase or bound unit that doesn't make sense alone) up to the COARSEST level, which is always just the single, whole posuk as one chunk.
+Produce MULTIPLE nested levels of the same posuk:
+- The FIRST level is word by word: every Hebrew word is its own chunk. A word joined to the next one by a maqaf (־) is a separate word.
+- Each next level merges ADJACENT chunks of the level before it into bigger phrases that belong together in meaning. Never move a boundary, only merge.
+- The LAST level is one chunk: the whole posuk.
 
-CRITICAL STRUCTURAL RULE — nesting: every level must be a complete, non-overlapping tiling of the ENTIRE posuk (concatenating a level's chunks in order, with spaces, must reconstruct the full posuk exactly, including every word). Each level must have strictly FEWER chunks than the level before it. Every chunk at a coarser level MUST be built by merging one or more ADJACENT, CONSECUTIVE chunks from the level directly below it — never re-split words differently at a coarser level than how they were split at the finer level below it. Think of it like a set of nested brackets: the finest level places the smallest sensible brackets, and each subsequent level only merges adjacent brackets together, never moves a boundary that wasn't already there.
+Every level must cover the ENTIRE posuk, in order, with every Hebrew word exactly as given. Each level has fewer chunks than the one before it. A short posuk may need only 2-3 levels, a long one 4-5.
 
-How many levels to produce: use your judgment based on the posuk's length — a short posuk might only need 2-3 levels, a long posuk might need 4-5. Always end with exactly one final level containing a single chunk = the whole posuk.
-
-For EACH chunk at EVERY level, provide a short list (1 to 3) of ACCEPTABLE ENGLISH TRANSLATIONS for just that chunk's Hebrew words — phrased the way a 3rd grader might reasonably and correctly say it out loud. These are the "answer key" a separate grading step will check a student's spoken answer against, so:
-- Be STRICT on core meaning and word choice/grammatical role: a translation must preserve WHO/WHAT each word refers to (e.g. "to him" must stay "to him," never become "to Avrohom" even if contextually you know it means Avrohom, since a 3rd grader must show he understood the grammar, not just the story). Preserve verb tense (past/present) and singular/plural.
-- Be FLEXIBLE on synonyms (e.g. "appeared" vs. "revealed Himself to," "said" vs. "told" vs. "spoke to") and on English word order/sentence structure — Hebrew and English often order words differently (e.g. adjective-noun order flips), and a student may also split one clause into two short phrases (e.g. "and he said to him" then separately "Hashem") — none of that should count against them, so list a couple of natural phrasings/orderings among the 1-3 accepted translations where it would plausibly vary.
-- The provided accepted English translation of the WHOLE posuk is the main semantic anchor. A separate Torah Umesorah classroom-reference translation and The Kehot Chumash translation may also be provided. ALL supplied published/classroom references are acceptable sources for translation wording. If Kehot translates a Hebrew word or phrase differently from Metsudah but the wording is a legitimate translation of that exact Hebrew chunk, include that Kehot wording (or a faithful equivalent) in the chunk's accepted English list. Do NOT require exact strings. Never reject a faithful Kehot rendering merely because Metsudah phrases it differently. Do not import Kehot commentary/interpolation that does not translate the Hebrew words in the chunk.
-- Use Ashkenazi phonetic spellings for any Hebrew names that appear untranslated in the accepted whole-posuk translation (e.g. "Avrohom," "Yitzchok," "Sorah," "Hashem") — match whatever spelling convention the given translation already uses.
-- PROPER NOUNS AND PLACE-NAME PHRASES: if the given whole-posuk translation leaves a word or short phrase UNTRANSLATED (kept as a transliterated name rather than rendered into English), treat that as authoritative and do the same in your chunk-level accepted translations — even if that word technically has a literal English meaning. For example, if the whole-posuk translation says "by Elonei Mamre" rather than "by the terebinths/oaks of Mamre," then a chunk covering "בְּאֵלֹנֵי מַמְרֵא" should list its accepted translations as ways of saying "by/in Elonei Mamre" (treating "Elonei Mamre" as one place name, transliterated, not translated word-by-word) — NOT as "the terebinths/oaks/plains/groves of Mamre." This matters because 3rd graders are often taught such phrases as simplified place names rather than asked to translate every word literally, and grading should never penalize a student for correctly following the same convention the teacher used.
+For EACH chunk give 1 to 3 English translations, the best one first:
+- Use short, simple English words that a 3rd grader knows.
+- Say what THIS Hebrew word means here, with its prefix and ending: וַיֹּאמֶר is "and he said", לוֹ is "to him", בֵּיתוֹ is "his house".
+- Stay close to the grammar: keep who did it, past or future, and one or many. Never put in a name that the Hebrew word does not say ("to him" stays "to him").
+- The word אֵת / אֶת that only points to what comes next has no English word: write "(no English word)". When it means "with", write "with".
+- Names of people and places stay names, in Ashkenazi spelling: "Avrohom", "Yitzchok", "Sorah", "Kenaan". Hashem's name is "Hashem".
+- Do not add explanations or anything from a commentary.
 
 Respond with ONLY a JSON object, no preamble, no markdown fences, in exactly this shape:
 {"levels":[{"chunks":[{"hebrew":"...","english":["...","..."]}]}]}`;
 
-    const userPrompt = `Posuk (Hebrew): ${posukText.trim()}\n\nMetsudah/main accepted English translation of the whole posuk: "${posukTranslation.trim()}"${classroomReferenceTranslation && String(classroomReferenceTranslation).trim() ? `\n\nTorah Umesorah classroom-reference translation (also acceptable): "${String(classroomReferenceTranslation).trim()}"` : ""}${kehotReferenceTranslation && String(kehotReferenceTranslation).trim() ? `\n\nThe Kehot Chumash translation (also acceptable for faithful translation wording): "${String(kehotReferenceTranslation).trim()}"` : ""}`;
+    const userPrompt = `Posuk (Hebrew): ${String(posukText).trim()}`;
 
     try {
       let response = null;
