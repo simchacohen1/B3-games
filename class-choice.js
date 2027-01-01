@@ -41,7 +41,7 @@
     // While the new lock is on, these do nothing for the boys: one line says what is open instead (shared/open-now-line.js).
     var openNow = root.B3OpenNowLine && opts.openNowHref ? root.B3OpenNowLine.mount(host, opts.openNowHref) : null, replaced = false;
 
-    var classId = '', settings = null, rec = {}, got = {}, stops = [], busy = '', wanted = false, alive = true, failedUntil = 0;
+    var classId = '', settings = null, rec = {}, got = {}, stops = [], busy = '', wanted = false, alive = true, failedUntil = 0, alsoText = '', alsoUntil = 0;
 
     function ws() { return root.B3SiteSettings.workspaceId || 'b3-2026'; }
     function ready() { return !!(root.firebase && root.firebase.auth && root.firebase.auth().currentUser && root.B3SiteSettings); }
@@ -77,7 +77,7 @@
         b.tabIndex = on || !shown ? 0 : -1;
       });
       host.setAttribute('data-state', !st ? 'loading' : st.open ? 'open' : 'closed');
-      var text = !st ? 'Checking…' : busy ? 'Saving…' : at < failedUntil ? 'That did not save. Please try again.' : D.words(st, at);
+      var text = !st ? 'Checking…' : busy ? 'Saving…' : at < failedUntil ? 'That did not save. Please try again.' : D.words(st, at) + (at < alsoUntil && alsoText ? ' ' + alsoText : '');
       if (now.textContent !== text) now.textContent = text;
       now.className = at < failedUntil && !busy ? 'bad' : '';
       whole.hidden = recess.hidden = !st || !st.times;   // without class times there is no class and no recess
@@ -91,7 +91,11 @@
     function store(what, write, value) {
       var id = classId;
       busy = what; wanted = value === true; failedUntil = 0; paint();
-      write(id).then(function () { if (id === classId) { busy = ''; paint(); } }, function (e) {
+      // The same change for the other classes the teacher ticked (class-also.js), each saved and checked on its own.
+      var Also = root.B3ClassAlso;
+      write(id).then(function () {
+        return Also ? Also.applyToOthers(id, write).then(function (r) { alsoText = Also.report(r); alsoUntil = alsoText ? schoolNow() + 8000 : 0; }) : null;
+      }).then(function () { if (id === classId) { busy = ''; paint(); } }, function (e) {
         console.warn('The class choice did not save', e);
         if (id === classId) { busy = ''; failedUntil = schoolNow() + 6000; paint(); }
       });

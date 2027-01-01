@@ -11,7 +11,7 @@
 <script src="firebase-config.js"></script>
 <script src="arcade-open-policy.js?v=20261218-ol1"></script>
 <script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-schedule.js?v=20261217-six1"></script>
-<script src="shared/one-lock.js?v=20261222-before1"></script><script src="shared/boy-tool-switches.js?v=20261226-door1"></script>
+<script src="shared/one-lock.js?v=20261222-before1"></script><script src="class-also.js?v=20261228-also3"></script><script src="shared/boy-tool-switches.js?v=20261226-door1"></script>
 <script src="shared/home-tool-registry.js?v=20261224-tiles3"></script><script src="shared/one-lock-icons.js?v=20261221-icons3"></script>
 <style>
   :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--blue:#1d4ed8;--green:#15803d;--red:#b91c1c;--amber:#92400e}
@@ -59,6 +59,9 @@
   button.act{flex:none;font-size:13px;font-weight:700;padding:4px 10px;background:#fff;border:2px solid var(--green);color:var(--green)}
   button.act.close{border-color:var(--red);color:var(--red)}
   #nowBoys{flex:none;max-height:68px;overflow:auto;align-items:center}
+  /* A teacher of several classes: tick the ones that get the same change (class-also.js). One line. */
+  #also{flex:none}#also .also-apply{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:2px 10px;border:1px dashed #94a3b8;border-radius:10px;background:#f8fafc;font-size:13px}
+  #also label{display:inline-flex;align-items:center;gap:5px;font-weight:600;cursor:pointer}#also small{color:var(--mut);font-size:12.5px}
   /* Two columns: the small groups on the left, Recess games on the right. Only this part scrolls when the window is small. */
   #rows{flex:1 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;gap:2px 14px;align-content:start}
   .grow[data-cat=recess]{grid-column:2;grid-row:1/4}
@@ -221,6 +224,7 @@
         <div id="nowAll"></div>
       </div>
       <div id="confirm" role="alertdialog" aria-label="Close during the break?" hidden></div>
+      <div id="also" hidden></div>
       <div id="nowBoys" class="chips" role="group" aria-label="Which boys" hidden></div>
       <div id="rows" aria-label="What is open, and Open or Close for each"></div>
       <div id="active" aria-label="Opened or closed by hand"></div>
@@ -249,6 +253,6 @@
   <div id="logList"></div>
   <div class="actions"><button type="button" id="logClose">Done</button></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261226-door1"></script>
+<script src="one-lock-editor.js?v=20261228-also3"></script>
 </body>
 </html>
