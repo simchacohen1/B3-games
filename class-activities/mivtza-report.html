@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mivtza report · SOLS</title>
+<!-- For the one coordinator the owner gave the report to (issue #1705), who need not be a teacher, so the teacher guard is not here and would send them away.
+     Nothing on this page is private: every number and name comes from the server, which answers only the accounts allowed to read it. -->
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="style.css?v=20261203-activities1">
+<link rel="stylesheet" href="campaign-report.css?v=20261231-reader1">
+</head>
+<body data-direct="1">
+<header class="top">
+  <h1 id="name">Mivtza report</h1>
+  <button class="b" id="signOut" type="button" hidden>Sign out</button>
+</header>
+<p class="msg" id="msg" role="status">Loading…</p>
+<div id="app" hidden>
+  <div class="bar" id="totals"></div>
+  <p id="warn" role="alert" hidden></p>
+  <div class="bar" id="tools"></div>
+  <div id="box" data-bug-avoid="1"></div>
+</div>
+<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="common.js?v=20261229-approval1"></script>
+<script src="campaign-report.js?v=20261231-reader1"></script>
+</body>
+</html>
