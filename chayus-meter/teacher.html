@@ -13,6 +13,8 @@ main{max-width:1150px;margin:auto;padding:20px}
 .classTabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .classTabs button{border:2px solid #ecd2b6;background:#fff;color:#7a2d0a;border-radius:10px;padding:8px 14px;font-weight:bold;cursor:pointer}
 .classTabs button.on{background:#7a2d0a;color:#fff;border-color:#7a2d0a}
+.boyView{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.boyView label{display:flex;align-items:center;gap:8px;cursor:pointer}.boyView input{width:18px;height:18px;accent-color:#7a2d0a}
 .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .toolbar label{font-weight:bold;font-size:14px;display:flex;align-items:center;gap:8px}
 .toolbar input[type=date]{border:2px solid #ecd2b6;border-radius:9px;padding:7px 9px;font-size:15px;background:#fff;color:#3b2a14}
@@ -38,13 +40,14 @@ tr.none td{color:#a89880}
 </style>
 <script src="../shared/report-view.js?v=20261223-oneday1"></script><script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script><script src="../site-settings.js?v=20261215-day1"></script>
-<script src="history.js?v=20261126-history"></script>
+<script src="history.js?v=20261126-history"></script><script src="level-setting.js?v=20261229-levels1"></script>
 </head>
 <body>
 <header><h1>🔥 Chayus Meter — Teacher Dashboard</h1><p>Each student's recorded days: level reached, counted voice minutes and Chayus points. Saved results, not live.</p></header>
 <main>
  <div id="status" class="status">Checking teacher access…</div>
  <div id="classTabs" class="classTabs"></div>
+ <div class="boyView"><label><input type="checkbox" id="showLevels" disabled> <b>Show boys their Chayus level</b></label><span class="muted" id="showLevelsNote">Loading…</span></div>
  <div class="toolbar">
   <label for="day">Day <input type="date" id="day"></label>
   <button type="button" class="light" id="prev">← Previous day</button>
@@ -117,8 +120,22 @@ function setDay(d){
  $("prev").disabled=d<=oldest;$("next").disabled=d>=newest;
  drawSummary();drawRows();
 }
+// The class's choice of what boys see. Watched live, so two teachers of one class always see the same tick.
+let levelRef=null;
+function watchLevels(){
+ const box=$("showLevels"),note=$("showLevelsNote"),classId=current;
+ if(levelRef)levelRef.off();
+ box.disabled=true;note.textContent="Loading…";
+ const ref=levelRef=db.ref(window.ChayusLevelSetting.path(classId));
+ const show=on=>{box.checked=on;note.textContent=on?"On: boys see their level, progress and celebrations.":"Off: boys see only the microphone and whether they are heard. Minutes and points are still saved."};
+ ref.on("value",s=>{if(classId!==current)return;box.disabled=false;show(s.val()!==false)},()=>{if(classId===current)note.textContent="This setting could not be read."});
+ box.onchange=()=>{const on=box.checked;box.disabled=true;note.textContent="Saving…";
+  (on?ref.remove():ref.set(false)).then(()=>{if(classId===current){box.disabled=false;show(on)}})
+  .catch(e=>{console.error(e);if(classId===current){box.disabled=false;box.checked=!on;note.textContent="Not saved. Please try again."}})};
+}
 async function loadClass(){
  const c=classes.find(x=>x.id===current);if(!c)return;
+ watchLevels();
  $("status").textContent="Loading "+c.name+"…";
  try{
   const token=await teacherUser.getIdToken();
