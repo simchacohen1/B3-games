@@ -421,10 +421,12 @@ function renderLiveGrid(force) {
   }
   let totalAnswered = 0, totalCorrect = 0; Object.values(liveResponses).forEach(sr => Object.values(sr || {}).forEach(r => { if (r) { totalAnswered++; totalCorrect += WQTypes.pointsOf(r); } }));
   const finished = students.filter(s => completions[activeLaunchId] && completions[activeLaunchId][s.id]).length;
-  const toMark = WQMarks.pendingCount(qs.length, liveResponses);
+  // The same number as the Nigri button and Quick Marking (the try that counts for each boy, make-ups and retakes too).
+  const toMark = typeof window !== 'undefined' && window.nigriPendingAnswers ? window.nigriPendingAnswers(activeLaunchId).length : WQMarks.pendingCount(qs.length, liveResponses);
   const tile = (label, value) => '<div class="summary"><div>' + label + '</div><b>' + value + '</b></div>';
-  byId('liveSummary').innerHTML = tile('Total students', students.length) + tile('Finished', finished) + tile('Answers submitted', totalAnswered) + tile('Marks sent', marksSent) + tile('Points so far', WQTypes.fmtPoints(totalCorrect))
-    + (toMark ? '<div class="summary summary-mark" id="freeTextLeft" role="status" title="Click a question (Q1, Q2 ...) and then Mark this question, or a cell marked ... for one answer. The marks cannot be sent to Nigri until none are left.">&#9998; <b>' + toMark + '</b> <div>left to mark</div></div>' : '');
+  const sum = tile('Total students', students.length) + tile('Finished', finished) + tile('Answers submitted', totalAnswered) + tile('Marks sent', marksSent) + tile('Points so far', WQTypes.fmtPoints(totalCorrect))
+    + (toMark ? '<button type="button" class="summary summary-mark" id="freeTextLeft" title="Mark every typed answer, question by question. The marks cannot be sent to Nigri until none are left." onclick="openQuickMark(activeLaunchId)">&#9998; Quick Marking (' + toMark + ' left to mark)</button>' : '');
+  const sumBox = byId('liveSummary'); if (sumBox.fttShown !== sum) { sumBox.fttShown = sum; sumBox.innerHTML = sum; }   // not redrawn under a click
 }
 
 // A boy's name opens a small menu: move him to a question (Move him) or give him a retake.

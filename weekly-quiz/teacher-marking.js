@@ -42,6 +42,7 @@ function markQuestionResultText(r) {
 }
 // Also called when answers arrive while the window is open: the note and points being typed are kept unless the answer shown changed.
 function renderMarkQuestion() {
+  if (typeof renderQuickMark === 'function') renderQuickMark();
   if (!markQ) return;
   const { lid, i } = markQ, c = markQuestionCounts(markQuestionItems(lid, i, markQ.results)), list = c.answered;
   let at = list.findIndex(x => x.studentId === markQ.studentId);

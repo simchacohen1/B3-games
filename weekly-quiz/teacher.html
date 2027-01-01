@@ -409,6 +409,7 @@
 <link rel="stylesheet" href="teacher-live-dashboard.css?v=20261223-allq2">
 <link rel="stylesheet" href="teacher-redesign.css?v=20261222-big">
 <link rel="stylesheet" href="teacher-marking.css?v=20261223-markq2">
+<link rel="stylesheet" href="quick-marking.css?v=20270101-quick">
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#lockOverlay[style*="display: none"], #lockError:not(:empty)'></script></head>
 <body>
 <div class="lock-overlay" id="lockOverlay">
@@ -466,6 +467,18 @@
       <button type="button" class="good" id="markQRight" onclick="markQuestionAnswer(true)">Mark Correct</button>
       <button type="button" class="danger" id="markQWrong" onclick="markQuestionAnswer(false)">Mark Incorrect</button>
     </div>
+  </div>
+</div>
+
+<div id="quickMarkModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="quickMarkTitle" data-overlap-ok="a dialog opened on purpose from a Quick Marking button">
+  <div class="modal-box qm-box" id="quickMarkBox" tabindex="-1">
+    <div class="qm-head"><h2 id="quickMarkTitle">Quick Marking</h2><span id="quickMarkLeft" class="qm-count" role="status"></span>
+      <div class="qm-nav"><button type="button" class="secondary" id="quickMarkPrev" onclick="quickStep(-1)" aria-label="Previous question">←</button><select id="quickMarkPick" aria-label="Question" onchange="quickGo(quickQuestions(quickM.lid)[this.value].key)"></select><button type="button" class="secondary" id="quickMarkNext" onclick="quickStep(1)" aria-label="Next question">→</button></div>
+      <button type="button" class="secondary qm-close" onclick="closeQuickMark()">Close</button></div>
+    <div class="qm-q"><div><b>Question</b><span id="quickMarkQuestion" dir="auto"></span></div><div class="qm-key"><b>Answer key</b><span id="quickMarkKey" dir="auto"></span></div></div>
+    <div class="qm-tools"><span id="quickMarkInfo"></span><label><input type="checkbox" id="quickMarkGroup" onchange="quickSetGroup(this.checked)"><span id="quickMarkGroupText"></span></label><label><input type="checkbox" id="quickMarkAll" onchange="quickSetAll(this.checked)">Show marked answers too</label><span class="qm-keys">Keys: C correct · I incorrect · ↑ ↓ boys · ← → questions</span></div>
+    <div class="qm-list" id="quickMarkList"></div>
+    <div class="qm-foot"><span id="quickMarkStatus" class="qm-status" role="status"></span><button type="button" class="secondary hidden" id="quickMarkGo" onclick="quickNext()"></button></div>
   </div>
 </div>
 
@@ -1015,6 +1028,7 @@
                 <summary>More ▾</summary>
                 <div class="menu-list">
                   <button id="resultsScoreBtn" onclick="toggleResultsScoreRelease()">Score & review hidden</button>
+                  <button id="quickMarkMoreBtn" type="button" onclick="this.closest('details').open=false;openQuickMark(resultsLaunchId)">Quick Marking: typed answers</button>
                   <button onclick="copyLaunchLink(resultsLaunchId)">Copy direct link to this test</button>
                   <button id="resultsNigriMoreBtn" type="button" onclick="this.closest('details').open=false;sendQuizMarksToNigri(resultsLaunchId,'resultsNigriStatus')" hidden>Send marks to Nigri</button>
                   <hr>
@@ -1944,7 +1958,7 @@ function renderMarkLeftBanner(){
   const l=allLaunches[resultsLaunchId],list=l&&window.nigriPendingAnswers?window.nigriPendingAnswers(resultsLaunchId):[],n=list.length,there=new Set(list.filter(x=>x.launchId!==resultsLaunchId).map(x=>x.attempt.toLowerCase()));
   const by=allResponses[resultsLaunchId]||{},here=l?WQMarks.pendingCount(launchQuestions(l).length,Object.fromEntries(launchStudentRows(l).filter(st=>by[st.id]).map(st=>[st.id,by[st.id]]))):0,old=Math.max(0,here-list.filter(x=>x.launchId===resultsLaunchId).length);
   box.classList.toggle('hidden',!n&&!old);
-  box.innerHTML=n?'<span><b>&#9998; '+esc(WQMarks.pendingText(n))+'.</b> '+(there.size?'Some are in another try of this quiz ('+esc([...there].join(', '))+'). ':'Click a question at the top (Q1, Q2…) to mark every boy, or a cell marked <b>&hellip;</b> for one. ')+'This quiz cannot be sent to Nigri until every typed answer is marked.</span><button type="button" class="primary" onclick="openPendingAnswers(resultsLaunchId)">Show me</button>'
+  box.innerHTML=n?'<span><b>&#9998; '+esc(WQMarks.pendingText(n))+'.</b> '+(there.size?'Some are in another try of this quiz ('+esc([...there].join(', '))+'). ':'Click a question at the top (Q1, Q2…) to mark every boy, or a cell marked <b>&hellip;</b> for one. ')+'This quiz cannot be sent to Nigri until every typed answer is marked.</span><button type="button" class="primary" id="quickMarkResultsBtn" onclick="openQuickMark(resultsLaunchId)">Quick Marking ('+n+' left)</button><button type="button" class="secondary" onclick="openPendingAnswers(resultsLaunchId)">Show me</button>'
     :old?'<span><b>&#9998; '+esc(WQMarks.pendingText(old))+' in this try.</b> Another try of this quiz counts for '+(old===1?'that boy':'those boys')+', so this does not stop the marks from going to Nigri.</span>':'';
 }
 function renderResults(){
@@ -2131,15 +2145,16 @@ populateProgressStudents();
 <script src="quiz-subjects.js?v=20261214-qc3"></script>
 <script src="teacher-builder.js?v=20261223-automark"></script>
 <script src="school-library.js?v=20261207-freetext"></script>
-<script src="teacher-control.js?v=20261223-nozoom"></script>
+<script src="teacher-control.js?v=20270101-quick"></script>
 <script src="teacher-live.js?v=20261223-change1"></script>
-<script src="teacher-marking.js?v=20261223-markq"></script>
+<script src="teacher-marking.js?v=20270101-quick"></script>
+<script src="quick-marking.js?v=20270101-quick"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=2026122901" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js?v=20261225-codes"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261228-newtab"></script>
 <script src="../sync-to-nigri/nigri-name-match.js?v=20261129-match"></script><script src="../sync-to-nigri/nigri-ids-core.js?v=20261206-ids"></script><script src="../sync-to-nigri/nigri-ids-setup.js?v=20261228-newtab"></script>
 <script src="nigri-topic-memory.js?v=20261206-topic"></script><script src="nigri-sync.js?v=20261224-failed"></script>
 <script src="../record_pesukim/weekly-nigri-roster.js?v=20261223-b3names"></script>
-<script src="nigri-quiz-marks.js?v=20261230-b3subject2"></script>
+<script src="nigri-quiz-marks.js?v=20270101-quick"></script>
 <script src="teacher-simple.js?v=20261210-qc1"></script>
 </body>
 </html>

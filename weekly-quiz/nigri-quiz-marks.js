@@ -240,6 +240,11 @@
     });
   }
   window.nigriPendingAnswers = launchId => pendingList(ctxFor(launchId));
+  // Which try counts for every boy of the quiz ('' = no answers in any try). Quick Marking (quick-marking.js) marks exactly these.
+  window.quizCountedTries = launchId => {
+    const c = ctxFor(launchId); if (!c) return null;
+    return { rootId: c.rootId, boys: rosterRowsForLaunch(c.root).map(st => { const info = markInfo(c, st.id); return { studentId: st.id, name: st.name, launchId: info ? info.from : '', attempt: info ? attemptLabel(launchOf(info.from)) : '' }; }) };
+  };
   // The list of those answers. "Mark it" opens that answer in the usual Review answer window; the list stays under it and updates itself.
   let pendingBox = null;
   function closePending() { if (!pendingBox) return; const b = pendingBox; pendingBox = null; document.removeEventListener('keydown', b.onKey, true); b.over.remove(); try { b.back && b.back.focus && b.back.focus(); } catch (e) {} }
