@@ -75,6 +75,7 @@ test('teacher picks either Az Yashir; boys follow; Next goes on to Yishtabach', 
   await teacher.locator('#syncClass').selectOption(CLASS);
   await expect(teacher.locator('#syncNote')).toContainText('Sharing with', { timeout: 30000 });
   await teacher.locator('#autoNext').uncheck(); // pick places without starting the sound
+  await teacher.locator('#partsToggle').click(); // the parts list starts folded away
   await teacher.locator('#selectAllBtn').click();
 
   // The two Az Yashirs sit side by side in the list, the usual one first.
