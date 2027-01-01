@@ -144,7 +144,9 @@ test('the line is always there, and nothing on a boy\'s page moves when the teac
 
     // ---- Other pages and window sizes, while the teacher looks ----
     for (const [w, h] of [[1366, 768], [1024, 768], [390, 740]] as [number, number][]) for (const [p, where] of [[A, `/class-activities/view.html?id=${ids[0]}`], [B, `/class-activities/view.html?id=${ids[1]}`], [A, '/halacha/index.html'], [B, '/']] as [Page, string][]) {
-      await p.setViewportSize({ width: w, height: h }); await p.goto(SITE + where, { waitUntil: 'load' }); await expect(p.locator('#cpMirrorNote')).toHaveText(LINE); await p.waitForTimeout(3000);
+      await p.setViewportSize({ width: w, height: h }); await p.goto(SITE + where, { waitUntil: 'load' }); await expect(p.locator('#cpMirrorNote')).toHaveText(LINE);
+      // The lock check hides the whole page behind its "Loading…" screen first, on a slow run for longer than 3 seconds (1 Jan 2027): look once the page is shown.
+      await expect(p.locator('#cpMirrorNote'), `${where} at ${w}x${h}: the page was shown`).toBeVisible({ timeout: 60000 }); await p.waitForTimeout(3000);
       const name = where.replace(/\?.*/, '').replace(/\W+/g, '-') + (p === A ? 'a' : 'b'); await shot(p, `size-${w}-${name}`); await lineIsClear(p, `${where} at ${w}x${h}`);
     }
 
