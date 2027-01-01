@@ -9,6 +9,7 @@ assertNoProductionFirebaseTarget(admin.apps[0]);
 const {STAGING_ORIGIN,PREVIEW_ORIGIN}=require('./staging-cors.cjs');
 const db=admin.database();
 const {makeService}=require('./yiddish-service/core.cjs');
+const {privateStory}=require('./yiddish-service/private-story.cjs');
 const STAGING_OWNER='owner@funtorahtools-staging.test',SERVICE_OWNER='simcha5770@gmail.com';
 const store={get:async p=>(await db.ref(p).once('value')).val(),set:(p,v)=>db.ref(p).set(v),
  // As on live: read first, so the function is not run against an empty local copy of a record that exists.
@@ -18,9 +19,11 @@ async function verifyTeacher(token){
  const t=await admin.auth().verifyIdToken(token,true),email=String(t.email||'').toLowerCase();
  return {...t,email:email===STAGING_OWNER?SERVICE_OWNER:email===SERVICE_OWNER?'':t.email};
 }
-const service=makeService(store,verifyTeacher);
+// Story 3 is only in this private staging bucket, never in the public repository (issue 1591). The live function has no such source yet.
+const PRIVATE_BUCKET='fun-torah-tools-staging-yiddish-private';
+const service=makeService(store,verifyTeacher,Date.now,privateStory({bucket:admin.storage().bucket(PRIVATE_BUCKET),folder:'story3/v3'}));
 // Staging also had an older yiddishApi (28 Oct 2026, before Story 2). The staging test looks for this version before it trusts the answers.
-const VERSION='story2-teacher-only';
+const VERSION='story3-private';
 exports.yiddishApi=onRequest({region:'us-central1',cors:[STAGING_ORIGIN,PREVIEW_ORIGIN],maxInstances:2},async(req,res)=>{
  res.set('Cache-Control','no-store');res.set('X-Staging-Version',VERSION);
  if(process.env.GCLOUD_PROJECT!==STAGING_PROJECT)return res.status(403).json({error:'Staging only.'});

@@ -34,7 +34,7 @@
           newWords(g, p).forEach(function (id) { add(out, id); });
         }
       });
-      if (typeof story !== "undefined" && story === 2 && stories[1] && stories[1].config) {
+      if (typeof story !== "undefined" && story > 1 && stories[1] && stories[1].config) {
         stories[1].config.sections.forEach(function (s, g) { if (openIn(stories[1].config, g)) s.words.forEach(function (id) { add(review, id); }); });
       }
     } catch (e) { console.warn("Yiddish race: could not read words", e); }

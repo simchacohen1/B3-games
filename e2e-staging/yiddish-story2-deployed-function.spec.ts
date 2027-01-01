@@ -35,7 +35,7 @@ test.afterAll(async () => {
 test('on the deployed staging function: the teacher opens and closes Story 2 and the boys follow', async ({ browser }) => {
   if (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || /^TEST-(ALEF|BEIS)$/.test(CLASS)) throw new Error('needs its own temporary class');
   const probe = await fetch(FN, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"action":"status"}' });
-  test.skip(probe.headers.get('x-staging-version') !== 'story2-teacher-only', 'NOT VERIFIED: this version of yiddishApi is not deployed on staging.');
+  test.skip(!['story2-teacher-only', 'story3-private'].includes(probe.headers.get('x-staging-version') || ''), 'NOT VERIFIED: this version of yiddishApi is not deployed on staging.');
   expect(TOKEN, 'staging database token').not.toBe('');
   const seen: string[] = [];
   const run = await teacherAccessFlow({ browser, site: SITE, classId: CLASS, shots: SHOTS, boys: boys as any, teacher: owner!, backend: {

@@ -1,10 +1,10 @@
 /* Local demonstration state. Only teacherLoad reads the server; demo work stays here.
-   A teacher demonstration has both stories open; Guest Mode has Story 1, Step 1 only. */
+   A teacher demonstration has every story open; Guest Mode has Story 1, Step 1 only. */
 (function () {
   'use strict';
   const api = window.YiddishAPI, liveCall = api.call.bind(api);
-  let state = null, state2 = null;
-  const rounds = {1:null, 2:null};
+  let state = null, state2 = null, state3 = null;
+  const rounds = {1:null, 2:null, 3:null};
   const shuffle = items => items.map(value => ({value, n:Math.random()})).sort((a,b)=>a.n-b.n).map(x=>x.value);
   const snapshot = round => round && ({id:round.id, group:round.group, part:round.part,
     index:round.index, total:round.items.length, finished:round.index===round.items.length,
@@ -39,19 +39,31 @@
     state = {student:{id:'teacher_preview', name:'Teacher demonstration', classId},
       config, progress:{}, noStory:loaded.storyGranted===false, storyTimes:loaded.storyTimes, story1Done:true};
     state2 = story2State(classId);
+    // Story 3 comes from the server (it is private); a server without it leaves it out.
+    if (loaded.story3) {
+      const {config:c3, students, teacherOnly, ...content} = loaded.story3;
+      state3 = {config:{version:0, unlocked:{[classId]:4}, sections:structuredClone(c3.sections)}, progress:{}, content};
+    }
     api.preview = true;
   })();
   api.call = async function (action, data = {}) {
     await api.ready;
     if (!state) return liveCall(action, data);
-    const n = data.story === 2 ? 2 : 1;
+    // As in api.js, but not taken from there: a page may still have an older copy of that file.
+    const n = data.story === undefined ? 1 : data.story;
+    if (n !== 1 && n !== 2 && n !== 3) throw Object.assign(Error('Unknown story.'), {status:400});
+    if (n === 3 && !state3) {
+      if (action === 'status') return {student:state.student, story:3, locked:true, notReady:true};
+      throw Object.assign(Error('Story 3 is not ready yet.'), {status:404});
+    }
+    if (n === 3 && action === 'status') return {student:state.student, story:3, locked:false, story1Done:state.story1Done, config:state3.config, content:state3.content, progress:state3.progress, story1Progress:state.progress, round:snapshot(rounds[3])};
     if (n === 2 && action === 'status') {
       if (!state2) return {student:state.student, story:2, locked:true, story1Done:false, config:state2?.config || null, progress:{}, story1Progress:state.progress, round:null};
       return {student:state.student, story:2, locked:false, story1Done:state.story1Done, config:state2.config, progress:state2.progress, story1Progress:state.progress, round:snapshot(rounds[2])};
     }
     if (n === 2 && !state2) throw Error('Your teacher has not opened Story 2 yet.');
-    const cur = n === 2 ? state2 : state;
-    if (action === 'status') return {...state, round:snapshot(rounds[1])};
+    const cur = n === 3 ? state3 : n === 2 ? state2 : state;
+    if (action === 'status') return {...state, ...(state3 ? {story3Open:true} : {}), round:snapshot(rounds[1])};
     if (action === 'storyAnswer') return {ok:true};
     if (action === 'start') {
       if (state.noStory) throw Error('Your class does not have a Yiddish story yet.');
@@ -63,10 +75,10 @@
       const step = cur.config.sections.slice(0,data.group).reduce((k,s)=>k+Math.ceil(s.words.length/4),0)+part;
       const review = [];
       const add = list => { for (const x of list) if (review.length < 4 && !review.includes(x)) review.push(x); };
-      if (n === 2) add(shuffle(window.YIDDISH_STORY_2_CONTENT.known[step] || []));
+      if (n > 1) add(shuffle((n === 3 ? state3.content : window.YIDDISH_STORY_2_CONTENT).known[step] || []));
       add(shuffle(previous));
-      if (n === 2) add(shuffle(state.config.sections.flatMap(s=>s.words)));
-      const words = [...window.YIDDISH_CONTENT.words, ...(n === 2 ? window.YIDDISH_STORY_2_CONTENT.words : [])];
+      if (n > 1) add(shuffle([...state.config.sections, ...(n === 3 && state2 ? state2.config.sections : [])].flatMap(s=>s.words)));
+      const words = [...window.YIDDISH_CONTENT.words, ...(n > 1 ? window.YIDDISH_STORY_2_CONTENT.words : []), ...(n === 3 ? state3.content.words : [])];
       const yi = id => words.find(w => w.id === id)?.yi;
       const items = shuffle([...fresh,...review]).map(wordId => ({wordId,
         choices:shuffle([wordId,...shuffle(words.filter(w=>w.id!==wordId&&w.yi!==yi(wordId)).map(w=>w.id)).slice(0,3)])}));

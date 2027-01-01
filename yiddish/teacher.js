@@ -1,19 +1,21 @@
 const C=YIDDISH_CONTENT,$=id=>document.getElementById(id);let config,roster={},students={},user=null,dirty=false;
 // Story 2 (Living Dream): its open steps and each boy's Story 2 progress, from teacherLoad.
-let config2=null,students2={},teacherOnly2=false;const STORY2_WORDS=(window.YIDDISH_STORY_2_CONTENT&&window.YIDDISH_STORY_2_CONTENT.words)||[];
+let config2=null,students2={},teacherOnly2=false;
+// Story 3: the same, and its words too: they are private and only come from the server. null = the server does not have it.
+let config3=null,students3={},story3Words=[],story3Title='';const STORY2_WORDS=(window.YIDDISH_STORY_2_CONTENT&&window.YIDDISH_STORY_2_CONTENT.words)||[];
 const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
 async function call(action,data={}){return YiddishAPI.call(action,{...data,classId:new URLSearchParams(location.search).get('class')||'',idToken:await user.getIdToken()})}
 function notice(t){$('notice').textContent=t}
-async function load(){const r=await call('teacherLoad');if(r.storyGranted===false){$('dashboard').hidden=true;notice('The admin has not given this class a Yiddish story yet.');return}config=r.config;roster=r.roster;students=r.students;config2=r.story2?.config||null;students2=r.story2?.students||{};teacherOnly2=r.story2?.teacherOnly===true;dirty=false;editors();story2Editors();table();notice('Progress loaded.');$('dashboard').hidden=false}
+async function load(){const r=await call('teacherLoad');if(r.storyGranted===false){$('dashboard').hidden=true;notice('The admin has not given this class a Yiddish story yet.');return}config=r.config;roster=r.roster;students=r.students;config2=r.story2?.config||null;students2=r.story2?.students||{};teacherOnly2=r.story2?.teacherOnly===true;takeStory3(r.story3);dirty=false;editors();story2Editors();story3Editors();table();notice('Progress loaded.');$('dashboard').hidden=false}
 function storySummary(data){
   const sd=data.storyDetective||{},g=Number(sd.lastGroup),sec=sd.sections?.[g];
   if(!Number.isInteger(g)||!sec||!sec.answers)return 'Not started';
   const pct=Math.round((Number(sec.firstTryCorrect||0)/Number(sec.answers||1))*100);
   return `S${g+1}: ${Number(sec.lastPosition||0)}/${Number(sec.lastTotal||0)||'?'} · ${pct}% first try`;
 }
-function table(){const t=document.createElement('table'),h=document.createElement('tr');['Student','Track','Learned','Practicing','Story Detective','Story 2','Last active'].forEach(s=>h.append(node('th',s)));t.append(h);Object.entries(roster).filter(([,v])=>!!v.classId&&($('track').value==='all'||$('track').value===v.classId)).sort((a,b)=>(a[1].name||a[0]).localeCompare(b[1].name||b[0])).forEach(([id,v])=>{const data=students[id]||{},p=data.words||{},learned=C.words.filter(w=>p[w.id]?.credits>=2).length,practicing=C.words.filter(w=>p[w.id]&&p[w.id].credits<2).length,tr=node('tr',''),name=node('button',v.name||id);name.className='student-name';name.onclick=()=>detail(id,v);const td=node('td','');td.append(name);tr.append(td);[v.classId.toUpperCase(),learned,practicing,storySummary(data),story2Summary(id,data),data.lastActive?new Date(data.lastActive).toLocaleString():'Not started'].forEach(x=>tr.append(node('td',x)));t.append(tr)});$('roster').replaceChildren(t);wordChart()}
+function table(){const t=document.createElement('table'),h=document.createElement('tr');['Student','Track','Learned','Practicing','Story Detective','Story 2',...(config3?['Story 3']:[]),'Last active'].forEach(s=>h.append(node('th',s)));t.append(h);Object.entries(roster).filter(([,v])=>!!v.classId&&($('track').value==='all'||$('track').value===v.classId)).sort((a,b)=>(a[1].name||a[0]).localeCompare(b[1].name||b[0])).forEach(([id,v])=>{const data=students[id]||{},p=data.words||{},learned=C.words.filter(w=>p[w.id]?.credits>=2).length,practicing=C.words.filter(w=>p[w.id]&&p[w.id].credits<2).length,tr=node('tr',''),name=node('button',v.name||id);name.className='student-name';name.onclick=()=>detail(id,v);const td=node('td','');td.append(name);tr.append(td);[v.classId.toUpperCase(),learned,practicing,storySummary(data),story2Summary(id,data),...(config3?[laterSummary(id,config3,students3,story3Words)]:[]),data.lastActive?new Date(data.lastActive).toLocaleString():'Not started'].forEach(x=>tr.append(node('td',x)));t.append(tr)});$('roster').replaceChildren(t);wordChart()}
 // The boy-by-word chart (word-chart.js) draws from what is already loaded here.
-function wordChart(){window.YiddishWordChart?.update({words1:C.words,words2:STORY2_WORDS,config,config2,teacherOnly:teacherOnly2,roster,students,students2,track:$('track').value})}
+function wordChart(){window.YiddishWordChart?.update({words1:C.words,words2:STORY2_WORDS,words3:story3Words,config,config2,config3,teacherOnly:teacherOnly2,roster,students,students2,students3,track:$('track').value})}
 function storyDetail(sd){
   const wrap=node('section','');wrap.className='story-teacher-detail';wrap.append(node('h3','Story Detective'));
   for(let g=0;g<4;g++){
@@ -130,15 +132,15 @@ $('dashboard').addEventListener('change',event=>{
 });
 $('track').onchange=table;$('reload').onclick=async()=>{if(dirty&&!confirm('Reload and discard unsaved lesson edits?'))return;try{clearTimeout(autoTimer);pendingLesson=false;lessonBlocked=false;for(const k of Object.keys(pendingUnlocks))delete pendingUnlocks[k];await load()}catch(e){notice(e.message)}};$('signIn').onclick=()=>B3SiteSettings.signInWithGoogle().catch(e=>notice(e.message));$('signOut').onclick=()=>B3SiteSettings.signOut();
 C.paras.forEach((p,i)=>{if(!p.trim())return;const row=node('p',i+' · '+p);row.dir=i<2?'ltr':'rtl';row.style.fontSize='24px';$('transcript').append(row)});$('audio').src='audio.mp3';
-B3SiteSettings.onAuthStateChanged(async(u,ok)=>{user=ok?u:null;$('signIn').hidden=!!user;$('dashboard').hidden=!user;if(user)try{await load()}catch(e){notice(e.message)}else{roster={};students={};students2={};window.YiddishWordChart?.clear();$('roster').replaceChildren();$('detail').replaceChildren();notice('Sign in with your teacher Google account.')}});
+B3SiteSettings.onAuthStateChanged(async(u,ok)=>{user=ok?u:null;$('signIn').hidden=!!user;$('dashboard').hidden=!user;if(user)try{await load()}catch(e){notice(e.message)}else{roster={};students={};students2={};takeStory3(null);window.YiddishWordChart?.clear();$('roster').replaceChildren();$('detail').replaceChildren();notice('Sign in with your teacher Google account.')}});
 
 // ---- Story 2 (Living Dream) -------------------------------------------------
 // Steps are opened one track at a time with teacherSetUnlock (story: 2), like Story 1.
 // The open steps alone decide who may use Story 2; finishing Story 1 is not needed.
-function story2Summary(id,data){
-  if(!config2)return '—';
-  const p=students2[id]?.words||{},learned=STORY2_WORDS.filter(w=>p[w.id]?.credits>=2).length,practicing=STORY2_WORDS.filter(w=>p[w.id]&&p[w.id].credits<2).length;
-  const open=Number(config2.unlockedSteps?.[roster[id]?.classId])||0;
+function story2Summary(id){return config2?laterSummary(id,config2,students2,STORY2_WORDS):'—'}
+function laterSummary(id,cfg,boys,words){
+  const p=boys[id]?.words||{},learned=words.filter(w=>p[w.id]?.credits>=2).length,practicing=words.filter(w=>p[w.id]&&p[w.id].credits<2).length;
+  const open=Number(cfg.unlockedSteps?.[roster[id]?.classId])||0;
   return (open?'':'🔒 ')+(learned||practicing?learned+' learned · '+practicing+' practicing':open?'Open, not started':'Closed');
 }
 function story2Editors(){
@@ -163,3 +165,30 @@ async function saveStory2(sel){
   }finally{sel.disabled=false;story2Editors();table()}
 }
 $('s2et').onchange=e=>void saveStory2(e.target);$('s2wt').onchange=e=>void saveStory2(e.target);
+
+// ---- Story 3 ----------------------------------------------------------------
+// Opened like Story 2 (story: 3). The section stays hidden until the server has Story 3.
+function takeStory3(s){config3=s?.config||null;students3=s?.students||{};story3Words=s?.words||[];story3Title=s?.title||''}
+function story3Editors(){
+  const box=$('story3Settings');if(!box)return;box.hidden=!config3;if(!config3)return;
+  const generic=isGeneric();$('s3wt').closest('label').hidden=generic;$('s3title').textContent='Story 3'+(story3Title?': '+story3Title:'')+' • Steps open';
+  $('s3et').closest('label').firstChild.textContent=generic?'Class Story 3 steps open ':'B3 ET Story 3 steps open ';
+  for(const sel of ['s3et','s3wt']){
+    const track=trackForSelect(sel.slice(2)),total=(config3.sections||[]).reduce((n,s)=>n+stepsIn(s),0);
+    $(sel).replaceChildren(...Array.from({length:total+1},(_,i)=>{const o=node('option',stepLabel(i));o.value=String(i);return o}));
+    $(sel).value=String(config3.unlockedSteps?.[track]||0);
+  }
+  $('s3read').href='story3/index.html?class='+encodeURIComponent(new URLSearchParams(location.search).get('class')||trackIds()[0]||'');
+}
+async function saveStory3(sel){
+  const track=trackForSelect(sel.id.slice(2)),steps=Number(sel.value),before=config3.unlockedSteps?.[track]||0;
+  sel.disabled=true;notice('Saving Story 3 steps…');
+  try{
+    const r=await call('teacherSetUnlock',{story:3,track,steps,expectedSteps:before});if(r.story!==3)throw Error('The server did not confirm the change. Please try again.');config3=r.config;
+    notice('✓ Saved and confirmed by the server: Story 3, '+trackName(track)+': '+stepLabel(steps)+'.');
+  }catch(e){
+    if(e.status===409){try{takeStory3((await call('teacherLoad')).story3)}catch(_){}}
+    notice('Not saved: Story 3 steps: '+(e.message||'could not be saved.'));
+  }finally{sel.disabled=false;story3Editors();table()}
+}
+for(const id of ['s3et','s3wt'])if($(id))$(id).onchange=e=>void saveStory3(e.target);
