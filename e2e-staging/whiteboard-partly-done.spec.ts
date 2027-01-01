@@ -200,27 +200,42 @@ test('a student saves into the folder the teacher pointed to, and the teacher se
   await expect(wholeRow(student, savedName)).toHaveCount(0);
 });
 
-test('cleanup: remove the test folders and put the previous save-to folder back', async ({ browser }) => {
+// Deletes the folders THIS run made (a folder takes the folders inside it along; the page asks with the browser's own box, answered Yes)
+// and points the students back to the folder from before. Folders of other runs are not touched.
+let tidied = false;
+async function tidyFolders(browser: Browser) {
   const teacher = await newPage(browser);
   await openTeacherClassroom(teacher);
   await whiteboardCard(teacher).click();
   const dialog = await openMyFiles(teacher, 'Class folders');
-  // Delete every test folder of this kind (a folder takes the folders inside it along; the page asks with the browser's own box, answered Yes).
-  for (let i = 0; i < 12; i += 1) {
-    const top = dialog.locator('.ftt-saved-row:not(.sub)').filter({ hasText: /📁 E2E \d{8}/ }).first();
-    if (!(await top.count())) break;
-    await top.getByRole('button', { name: 'Delete' }).click();
-    await teacher.waitForTimeout(2000);
+  // The list is read from the server first. Counting before it is there finds no folders, and they would stay in the class for good.
+  await expect(dialog.getByText('＋ New folder')).toBeVisible({ timeout: 30000 });
+  const mine = dialog.locator('.ftt-saved-row:not(.sub)').filter({ hasText: '📁 E2E ' + stamp });
+  if (await mine.count()) {
+    await mine.first().getByRole('button', { name: 'Delete' }).click();
+    await expect(mine).toHaveCount(0, { timeout: 30000 });
   }
   // Put the folder students were asked to save in before these tests back.
   const before = dialog.locator('.ftt-saved-row:not(.sub)').filter({ hasText: process.env.FTT_WB_RESTORE_TARGET || 'Staging test folder' }).first();
   if (await before.count()) {
     const button = before.getByText('Students save here', { exact: false }).first();
     if (!/✓/.test(await button.innerText())) await button.click();
-    await teacher.waitForTimeout(1500);
+    await expect(before.getByText('✓ Students save here now')).toBeVisible({ timeout: 30000 });
   }
-  await expect(dialog.getByText(/📁 E2E/)).toHaveCount(0);
-});
+  // Really gone, also after the page is opened again.
+  await teacher.reload({ waitUntil: 'domcontentloaded' });
+  await expect(whiteboardCard(teacher)).toBeVisible({ timeout: 60000 });
+  await whiteboardCard(teacher).click();
+  const again = await openMyFiles(teacher, 'Class folders');
+  await expect(again.getByText('＋ New folder')).toBeVisible({ timeout: 30000 });
+  await expect(again.getByText(new RegExp('📁 E2E (sub )?' + stamp))).toHaveCount(0);
+  console.log('Test folders of other runs still in the class: ' + await again.getByText(/📁 E2E \d{8}/).count());
+  tidied = true;
+}
+
+test('cleanup: remove the test folders and put the previous save-to folder back', async ({ browser }) => { await tidyFolders(browser); });
+// A failure above skips the cleanup test: tidy up here then, so a failed run leaves nothing behind either.
+test.afterAll(async ({ browser }) => { if (!tidied) { test.setTimeout(240000); await tidyFolders(browser); } });
 
 });
 
