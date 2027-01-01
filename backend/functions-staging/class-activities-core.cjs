@@ -261,8 +261,9 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       if(!rules)throw no('An act cannot be taken back here.',400,'not_enabled');
       return approval.withdraw({store,classId,id,studentId,entryId:body.entryId,now});
     }
-    if(rules)await campaign.checkOnce({get,record:r,classId,studentId,entryId:body.entry&&body.entry.id});
-    return approval.submit({store,classId,id,studentId,name:r.profile.name,raw:body.entry,now,rules});
+    const save=()=>approval.submit({store,classId,id,studentId,name:r.profile.name,raw:body.entry,now,rules});
+    if(!rules)return save();
+    return campaign.once({store,record:r,classId,studentId,entryId:approval.cleanEntry(body.entry,now(),rules).id,turn:'mark',now,save});
   }
   if(action==='approvals'||action==='approvalDecide'){
     const classId=body?.classId;
@@ -276,7 +277,11 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     // studentId as text, always: leaving it out must not skip the "is he in this class" check.
     await authorize({get,identity,classId,studentId:String(studentId||''),ownerEmail,stagingPassword});
     if(!validAddonId(id)||await get(`${ROOT}byClass/${classId}/${id}`)!==true)throw fail('That activity is no longer in this class, so its record cannot be changed.',404);
-    const answer=await approval.decide({store,classId,id,studentId,entryId:body.entryId,rev:body.rev,decision:body.decision,note:body.note,uid:identity.uid,now});
+    // The mivtza only: an act that already counts in his other class is not approved again.
+    const r=await loadRecord({get,id}),{entryId,decision}=body;
+    const save=unguarded=>approval.decide({store,classId,id,studentId,entryId,rev:body.rev,decision,note:body.note,uid:identity.uid,now,
+      still:unguarded===true?status=>decision==='approve'?status!=='pending':status!=='sent_back':null});
+    const answer=r&&campaign.rulesFor(r.state)?await campaign.decideOnce({store,record:r,classId,studentId,entryId,decision,now,save}):await save();
     campaign.forget(cache,classId,id);
     return answer;
   }

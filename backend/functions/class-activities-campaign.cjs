@@ -5,14 +5,16 @@
 //   teacherAddons/campaignActivity = {id,at,run,uid,schoolId,sha256,sent,done}  the one activity made with it. Its id is reserved before anything is saved and
 //                                                                           is never given up; done is written together with the activity itself
 //   teacherAddons/campaignHistory/<activity>/<class> = time                 every class it was ever given to (never removed)
+//   teacherAddons/campaignClaims/<activity>/<boy>/<act id> = {c,v,runs}       which ONE class has this boy's act of that day (issue #1709)
 //   teacherAddons/campaignReader = {uid,email,activity,schoolId,at,by}         the ONE coordinator who may read the report, and nothing else (issue #1705)
 // The grant opens nothing else: no other activity (also not another one of his own), class, approval, answer or saved work. It cannot approve.
 // The class's own rebbi does that. Locks and points are not touched. The grant is checked again on every call; delete it and it is over.
 // The same file is kept, byte for byte, in backend/functions and backend/functions-staging (a test checks that).
+const crypto=require('node:crypto');
 const approval=require('./class-activities-approval.cjs');
 const {validId}=require('./teacher-student-files-core.cjs');
 const base='b3Games/workspaces/b3-2026/',ROOT='teacherAddons/';
-const GRANT=ROOT+'campaign',MADE=ROOT+'campaignActivity',HISTORY=ROOT+'campaignHistory/',READER=ROOT+'campaignReader';
+const GRANT=ROOT+'campaign',MADE=ROOT+'campaignActivity',HISTORY=ROOT+'campaignHistory/',READER=ROOT+'campaignReader',CLAIMS=ROOT+'campaignClaims/';
 const GRADES=['B2','B3','B4','B5','B6'],MAX=40,CLAIM_MS=5*60000;
 const RANK={approved:3,pending:2,sent_back:1};
 const fail=(message,code)=>Object.assign(new Error(message),{code});
@@ -148,9 +150,58 @@ async function elsewhere({get,record,classId,studentId}){
   const ids=(await classesEver({get,record})).filter(c=>c!==classId);
   return(await Promise.all(ids.map(c=>get(`${approval.ROOT}${c}/${record.id}/students/${studentId}`)))).flatMap(list=>approval.rowsOf(list));
 }
-// Once a day for a boy, also when he is in two classes.
-async function checkOnce({get,record,classId,studentId,entryId}){
-  if((await elsewhere({get,record,classId,studentId})).some(e=>e.id===entryId&&e.status!=='sent_back'))throw Object.assign(fail('You marked this one already in your other class.',409),{reason:'already_marked'});
+// Once a day for a boy, also when he is in two classes, also at the very same moment (issue #1709). His act of that day has ONE record that names
+// the class that has it. Marking, approving, and putting a sent-back act back to waiting must win that record first, in a transaction:
+//   c = the class, v = goes up at every turn, runs = the saves of that class still under way.
+// The other class can take it over only if nothing is under way, what the first class has does not stand in the way, and nobody had a turn since we looked (v).
+//   mark, reopen: an act that waits or is approved in the other class stands in the way. approve: only an approved one, so the first rebbi to approve wins.
+// Acts from before this rule have no record: the other class is looked at, and the record is made at the first turn. Nothing old is changed.
+// Returns done(): call it when the save is over. If it is never called (the server stopped), the other class waits RUN_MS, longer than a call can live.
+const RUN_MS=5*60000,TURNS=8;
+const no=(message,reason)=>Object.assign(fail(message,409),{reason});
+const TAKEN={mark:['You marked this one already in your other class.','already_marked'],
+  approve:['This act was already approved in his other class, so it is not counted again. You can send it back.','already_counted'],
+  reopen:['He has this act in his other class now, so it stays sent back here.','already_counted']};
+async function claim({store,record,classId,studentId,entryId,turn,now}){
+  const get=store.get,path=`${CLAIMS}${record.id}/${studentId}/${entryId}`,run=crypto.randomBytes(8).toString('hex');
+  const blocks=e=>e.id===entryId&&(e.status==='approved'||turn!=='approve'&&e.status==='pending');
+  for(let i=0;i<TURNS;i++){
+    const seen=await get(path),t=now(),busy=Object.values(seen&&seen.runs||{}).some(at=>t-Number(at)<RUN_MS);
+    // The record first, then the acts: whoever changes an act in between has had a turn, and v shows it.
+    if((await elsewhere({get,record,classId,studentId})).some(blocks))throw no(...TAKEN[turn]);
+    if(seen&&seen.c!==classId&&busy)throw no('This act is being saved in his other class right now. Try again in a minute.','busy');
+    let won=false;
+    await store.transaction(path,cur=>{
+      won=false;
+      if(!cur&&seen)return null; // the database asks again when this copy had not loaded yet
+      if(cur&&(!seen||cur.v!==seen.v||cur.c!==seen.c))return cur;
+      won=true;
+      const runs=Object.fromEntries(Object.entries(cur&&cur.runs||{}).filter(([,at])=>t-Number(at)<RUN_MS));
+      return{c:classId,v:(Number(cur&&cur.v)||0)+1,runs:{...runs,[run]:t}};
+    });
+    if(won)return()=>store.transaction(path,cur=>{
+      if(!cur||!cur.runs||!cur.runs[run])return cur;
+      const {[run]:mine,...runs}=cur.runs;
+      return{...cur,runs};
+    }).catch(()=>{});
+  }
+  throw no('This act is being saved right now. Try again in a minute.','busy');
+}
+// save runs only for the class that has the act. A refusal is over at once; after any other error the save may still arrive, so the turn is left to run out.
+async function once({save,...turn}){
+  const done=await claim(turn);
+  let out;
+  try{out=await save()}catch(e){if(Number.isInteger(e&&e.code)&&e.code>=400&&e.code<500)await done();throw e}
+  await done();
+  return out;
+}
+// What a teacher's answer needs. Sending back and taking back an approval only ever lower the count, so they need no turn.
+// An act that is already approved here stays so when the same click comes twice: nothing is saved.
+async function decideOnce({store,record,classId,studentId,entryId,decision,now,save}){
+  if(decision!=='approve'&&decision!=='undo'||!validId(studentId)||typeof entryId!=='string'||!/^[A-Za-z0-9_-]{1,40}$/.test(entryId))return save();
+  const list=approval.rowsOf(await store.get(`${approval.ROOT}${classId}/${record.id}/students/${studentId}`)),mine=list.find(e=>e.id===entryId);
+  if(!mine||decision==='approve'&&mine.status!=='pending'||decision==='undo'&&mine.status!=='sent_back')return save(true);
+  return once({store,record,classId,studentId,entryId,turn:decision==='approve'?'approve':'reopen',now,save});
 }
 // What a boy may know besides his own list: his own approved total and his class's. Never another boy and never another class.
 // Only approved acts count. The class's numbers are kept for a minute, so a whole class looking at once reads them once.
@@ -217,4 +268,4 @@ async function report({store,record,detail,cleanText,only=null}){
   });
   return out;
 }
-module.exports={GRANT,MADE,HISTORY,READER,grantFor,readerFor,readerCard,setReader,isHis,approvedClasses,reserve,sending,retryNow,saved,BUSY,CHECK,ONCE,SENT,actsIn,rulesFor,checkOnce,boyView,forget,report};
+module.exports={GRANT,MADE,HISTORY,READER,CLAIMS,grantFor,readerFor,readerCard,setReader,isHis,approvedClasses,reserve,sending,retryNow,saved,BUSY,CHECK,ONCE,SENT,actsIn,rulesFor,once,decideOnce,boyView,forget,report};

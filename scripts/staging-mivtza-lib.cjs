@@ -35,7 +35,7 @@ async function seed({ db, who, run, html, now = Date.now, oneLock = false }) {
   const ids = idsOf(run), school = `mvz-${run}-school`;
   const old = await db.get(T + 'campaign');
   if (old && RUN.test(old.testRun || '') && now() - Number(old.testAt) > OLD_MS) throw new Error(`An old run was left on staging (${old.testRun}). Run: node scripts/staging-mivtza-check.cjs clean ${old.testRun}`);
-  for (const p of ['campaign', 'campaignActivity', 'campaignHistory', 'campaignReader']) if (await db.get(T + p)) throw new Error(`Staging already has teacherAddons/${p}. It is not touched.`);
+  for (const p of ['campaign', 'campaignActivity', 'campaignHistory', 'campaignReader', 'campaignClaims']) if (await db.get(T + p)) throw new Error(`Staging already has teacherAddons/${p}. It is not touched.`);
   if (!oneLock && await db.get(WS + 'oneLockSwitch/on') === true) throw new Error('NOT VERIFIED: the one lock is switched on for all of staging, so these classes would start closed.');
   const before = await shared(db, who, run), up = { [`${WS}schools/${school}`]: { name: 'Made-up school', mivtzaRun: run } };
   ids.forEach((id, i) => {
@@ -77,10 +77,10 @@ async function clean({ db, who, run, call, before, fileGone, waitMs = 130000 }) 
   up[`${WS}schools/${school}`] = null;
   await db.patch(up);
   // Last of all, so a clean that stopped can always be run again.
-  if (ours) await db.patch({ [T + 'campaignReader']: null, [T + 'campaign']: null, [T + 'campaignActivity']: null, ...(aid ? { [`${T}campaignHistory/${aid}`]: null } : {}) });
+  if (ours) await db.patch({ [T + 'campaignReader']: null, [T + 'campaign']: null, [T + 'campaignActivity']: null, ...(aid ? { [`${T}campaignHistory/${aid}`]: null, [`${T}campaignClaims/${aid}`]: null } : {}) });
   const left = []; // look again: nothing of this run may be left
   for (const p of Object.keys(up)) if (await db.get(p) !== null) left.push(p);
-  if (ours) for (const p of ['campaign', 'campaignActivity', 'campaignReader', ...(aid ? ['campaignHistory', 'owners', 'profile', 'state', 'previews'].map(k => `${k}/${aid}`) : [])]) if (await db.get(T + p) !== null) left.push(T + p);
+  if (ours) for (const p of ['campaign', 'campaignActivity', 'campaignReader', ...(aid ? ['campaignHistory', 'campaignClaims', 'owners', 'profile', 'state', 'previews'].map(k => `${k}/${aid}`) : [])]) if (await db.get(T + p) !== null) left.push(T + p);
   if (before) { const after = await shared(db, who, run); for (const p of Object.keys(before)) if (JSON.stringify(before[p]) !== JSON.stringify(after[p])) left.push(p + ' (differs from before)'); }
   const file = aid && fileGone ? await fileGone(`classActivities/${aid}.html`) : aid ? 'not checked' : 'none made';
   if (file === false) left.push('the stored file');
@@ -111,6 +111,23 @@ async function upload({ call, html }) {
   const two = both.map(r => r.value);
   same(two.map(r => r.status).sort(), [200, 409], 'two presses at once make one activity');
   return two.find(r => r.status === 200).data.id;
+}
+
+/** The same act in both of his classes at the same moment (issue #1709): kept once, approved once. Six tries of each. Leaves no act behind. */
+async function atOnce({ db, call, who, id, one, two, entry, decide }) {
+  const e = entry('act6'), at = c => `classActivityApprovals/${W}/${c}/${id}/students/${who.a1}/${e.id}`, claim = `${T}campaignClaims/${id}/${who.a1}/${e.id}`, has = async () => (await Promise.all([one, two].map(c => db.get(at(c))))).map(v => v && v.status);
+  const both = async (...list) => { const r = await Promise.allSettled(list.map(async ([w, body]) => call(w, body))), bad = r.find(x => x.status === 'rejected'); if (bad) throw bad.reason; same(r.map(x => x.value.status).sort(), [200, 409], 'two at once: one works, one is told'); return r.findIndex(x => x.value.status === 200); };
+  const empty = () => db.patch({ [at(one)]: null, [at(two)]: null, [claim]: null });
+  try {
+    for (let i = 0; i < 6; i++) {
+      const won = await both(['a1', { action: 'approvalSubmit', id, entry: e }], ['a1two', { action: 'approvalSubmit', id, entry: e }]);
+      same((await has()).filter(Boolean), ['pending'], 'sent twice at once: kept once'); same((await db.get(claim)).c, [one, two][won], 'NOT VERIFIED: the staging functions are not this branch\'s');
+      await okay(call, ['a1', 'a1two'][won], { action: 'approvalUndo', id, entryId: e.id }); await empty();
+      // Two copies from before this rule, approved by both at once.
+      const old = { date: e.date, category: '', text: e.text, status: 'pending', note: '', rev: 1, submittedAt: Date.now(), updatedAt: Date.now(), decidedAt: 0 }; await db.patch({ [at(one)]: old, [at(two)]: old });
+      await both(['rebbi', decide(one, who.a1, 'act6', 'approve')], ['rebbi', decide(two, who.a1, 'act6', 'approve')]); same((await has()).sort(), ['approved', 'pending'], 'approved twice at once: counted once'); await empty();
+    }
+  } finally { await empty(); }
 }
 
 /** After the upload: records, opening, locks, approval, privacy, history and the numbers. Ends with 3 approved, 0 waiting, 1 sent back. */
@@ -147,6 +164,7 @@ async function after({ db, call, serve, html, ids, who, id, oneLock = false }) {
     await send('a1', 'act5', ''); await okay(call, 'a1', { action: 'approvalUndo', id, entryId: key('act5') });
     for (const bad of [{ id: 'free' }, { text: 'Not on the list' }, { id: key('act6').replace(/^\d{8}/, '20260101'), date: '2026-01-01', text: acts[5] }]) await refused(call, 'a1', { action: 'approvalSubmit', id, entry: { ...entry('act6'), ...bad } }, [400], 'an act that is not allowed');
   }
+  if (acts) await atOnce({ db, call, who, id, one, two, entry, decide });
   let r = await okay(call, 'camp', { action: 'campaignReport' }); same([r.totals.approved, r.totals.pending], [0, 4], 'nothing counts before a rebbi approves');
   for (const w of ['camp', 'a1', 'a2', 'principal']) await refused(call, w, decide(one, who.a1, 'act1', 'approve'), [403]);
   await refused(call, 'rebbi', decide(far, who.b1, 'act4', 'approve'), [403], 'another class'); await refused(call, 'rebbi', { action: 'approvals', classId: far }, [403], 'another class');
