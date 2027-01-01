@@ -115,6 +115,7 @@ test('more than 200 acts fit: three weeks of every act', async () => {
 
 test('the private file, when it is given: its list is usable and every act on it can be marked and approved', { skip: !process.env.MIVTZA_FILE }, async () => {
   const html = fs.readFileSync(process.env.MIVTZA_FILE, 'utf8'), acts = C.actsIn(html), s = await start(html); assert.equal(acts.length, 20);
+  const ten = JSON.parse(/id="mivtza-ten-minutes">([\s\S]*?)<\/script>/.exec(html)[1]); assert.ok(ten.every(t => t === 'Other' || acts.includes(t)), 'only acts of the list, or Other, can ask about 10 minutes');
   for (const [i, text] of acts.entries()) { await s.mark('a0', 'sec01', i + 1, today, text); await s.answer('sec01', 'a0', s.key(i + 1)); } await s.other('a0', 'sec01', 'Something else'); await s.answer('sec01', 'a0', flat(today) + '-other');
   assert.deepEqual(totals(await s.see('a0', 'sec01')), [21, 21]);
 });

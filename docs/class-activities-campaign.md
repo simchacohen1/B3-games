@@ -29,7 +29,7 @@ Only for a mivtza file that carries its list of acts: `<script type="application
 - **Other:** 5 to 200 characters, once a day.
 - **Undo** (`approvalUndo`, page message `sols-approval-undo {requestId, id}`, answer `sols-approval-result {ok, undone: true}`): his own act, never answered by a teacher, within 24 hours. The page offers it until the end of that day.
 - **Totals:** `sols-approval-state` gets `mivtza: {mine, classTotal, elsewhere, now}`. `mine` = his approved acts in all his classes, each once. `classTotal` = the approved acts of this class, one number. `elsewhere` = his own acts in his other class. Nothing about another boy or class. The class is read at most once a minute per running copy, so its number can be a minute late.
-- 1000 acts a boy, not 200. "At least 10 minutes" is the boy's own word: the page asks, and his teacher sees it beside the act.
+- 1000 acts a boy, not 200. The 10-minute question is off for every act and Other (owner's decision, 31 Dec 2026). To turn it on for an act, put its exact words (or `Other`) in the file's own `<script type="application/json" id="mivtza-ten-minutes">[]</script>`. That makes a new file, so it needs the upload's fingerprint again; the server code stays the same. The answer is the boy's own word, and his teacher sees "10+ minutes" beside the act.
 
 ## How it counts
 - Only an act a rebbi approved counts as approved. Taking an approval back takes it off.

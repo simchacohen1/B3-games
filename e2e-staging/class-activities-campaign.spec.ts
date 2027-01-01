@@ -34,9 +34,9 @@ const shows = async (approved: number, waiting: number) => {
 const counts = async (approved: number, waiting = 0) => { await goto(boy, 'view.html?id=' + x.id); await shows(approved, waiting); };
 const send = async () => {
   if (!ACTS) { await inside().locator('#text').fill(DID); await inside().locator('#send').click(); return; }
-  await inside().getByRole('button', { name: DID, exact: true }).click(); await expect(inside().getByText('Did you spend at least 10 minutes?')).toBeVisible(); await shot(boy, 'ten-minutes'); await inside().getByRole('button', { name: 'Yes, mark it' }).click();
+  await inside().getByRole('button', { name: DID, exact: true }).click(); await expect(inside().locator('#ask')).toBeHidden();
   await expect(inside().locator('#msg')).toContainText('Marked!', { timeout: 60000 }); await inside().getByRole('button', { name: 'Undo ' + DID }).click(); await expect(inside().locator('#msg')).toHaveText('Removed.', { timeout: 60000 });
-  await inside().getByRole('button', { name: DID, exact: true }).click(); await inside().getByRole('button', { name: 'Yes, mark it' }).click();
+  await inside().getByRole('button', { name: DID, exact: true }).click();
 };
 
 test.describe.configure({ mode: 'serial' });
