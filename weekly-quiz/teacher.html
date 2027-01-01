@@ -476,9 +476,9 @@
       <div class="qm-nav"><button type="button" class="secondary" id="quickMarkPrev" onclick="quickStep(-1)" aria-label="Previous question">←</button><select id="quickMarkPick" aria-label="Question" onchange="quickGo(quickQuestions(quickM.lid)[this.value].key)"></select><button type="button" class="secondary" id="quickMarkNext" onclick="quickStep(1)" aria-label="Next question">→</button></div>
       <button type="button" class="secondary qm-close" onclick="closeQuickMark()">Close</button></div>
     <div class="qm-q"><div><b>Question</b><span id="quickMarkQuestion" dir="auto"></span></div><div class="qm-key"><b>Answer key</b><span id="quickMarkKey" dir="auto"></span></div></div>
-    <div class="qm-tools"><span id="quickMarkInfo"></span><label><input type="checkbox" id="quickMarkGroup" onchange="quickSetGroup(this.checked)"><span id="quickMarkGroupText"></span></label><label><input type="checkbox" id="quickMarkAll" onchange="quickSetAll(this.checked)">Show marked answers too</label><span class="qm-keys">Keys: C correct · I incorrect · ↑ ↓ boys · ← → questions</span></div>
+    <div class="qm-tools"><span id="quickMarkInfo"></span><label><input type="checkbox" id="quickMarkGroup" onchange="quickSetGroup(this.checked)"><span id="quickMarkGroupText"></span></label><label><input type="checkbox" id="quickMarkAll" onchange="quickSetAll(this.checked)">Show marked answers too</label></div>
     <div class="qm-list" id="quickMarkList"></div>
-    <div class="qm-foot"><span id="quickMarkStatus" class="qm-status" role="status"></span><button type="button" class="secondary hidden" id="quickMarkGo" onclick="quickNext()"></button></div>
+    <div class="qm-foot"><span id="quickMarkStatus" class="qm-status" role="status"></span><span class="qm-keys">Keys: C correct · I incorrect · ↑ ↓ boys · ← → questions</span><button type="button" class="secondary hidden" id="quickMarkGo" onclick="quickNext()"></button></div>
   </div>
 </div>
 

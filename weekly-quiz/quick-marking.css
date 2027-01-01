@@ -17,7 +17,7 @@
 .qm-tools{font-size:15px;color:#33456a}
 .qm-tools label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600}
 .qm-tools input{width:18px;height:18px;margin:0}
-.qm-keys{margin-left:auto;color:#4a5b7c}
+.qm-keys{font-size:15px;color:#4a5b7c}
 .qm-list{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:10px}
 .qm-row{display:grid;grid-template-columns:190px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);border-left:5px solid transparent}
 .qm-row.current{border-left-color:var(--blue);background:#f1f7ff}
@@ -42,4 +42,4 @@
   .qm-do{flex-wrap:wrap}.qm-note{grid-column:1}
   .qm-keys{display:none}
 }
-@media(max-width:600px){#quickMarkModal{padding:70px 4px 4px}.qm-box{padding:8px 10px}.qm-q{grid-template-columns:minmax(0,1fr)}.qm-q>div{max-height:64px}}
+@media(max-width:600px){#quickMarkModal{padding:116px 4px 4px}.qm-box{padding:8px 10px}.qm-q{grid-template-columns:minmax(0,1fr)}.qm-q>div{max-height:64px}}
