@@ -197,6 +197,16 @@ test('3. Incorrect, points and Correct each jump to the next boy left, until all
   await expect(teacher.locator('#freeTextLeft')).toContainText('5');
 });
 
+test('3b. Quiz Control: the "left to mark" tile opens Quick Marking on the live answers', async () => {
+  await teacher.locator('#freeTextLeft').click();
+  await expect(teacher.locator('#quickMarkModal')).toBeVisible();
+  await expect(teacher.locator('#quickMarkLeft')).toHaveText('5 left');
+  await expect(teacher.locator('#quickMarkList .qm-row')).toHaveCount(5);
+  await shot(teacher, 'quiz-control-Quick-Marking-on-the-live-quiz');
+  await teacher.keyboard.press('Escape');
+  await expect(teacher.locator('#quickMarkModal')).toBeHidden();
+});
+
 test('4. the single-answer window still opens from one box and still marks one answer', async () => {
   await teacher.locator('#liveGrid tbody tr', { hasText: boysData[1].name }).locator('td.cell').first().click();
   const one = teacher.locator('#answerModal');
