@@ -78,9 +78,11 @@
       return Object.keys(daily).filter(R.inDay).reduce((t, k) => { const x = daily[k] || {}; return { right: (t ? t.right : 0) + (Number(x.right) || 0), done: (t ? t.done : 0) + (Number(x.done) || 0) }; }, null);
     };
     const shown = (r, needsWork) => !R || (R.keep(r.sid, r.name) && (!R.filters().problems || needsWork > 0 || !practiced(r)));
+    const open = (what, inside, title) => `<button type="button" class="wlink" data-words="${what}" title="${title}">${inside}</button>`;   // opens his words (teacher-words.js)
     const renderBoys = () => {
       if (R) $('practicedHead').textContent = R.hasRange() ? 'Practiced (' + R.text() + ')' : 'Practiced (all days)';
       $('boysBody').innerHTML = rows.map(r => {
+        if (r.data._err) return shown(r, 0) ? `<tr data-sid="${esc(r.sid)}"><td>${open('all', esc(r.name), 'His words')}</td><td colspan="6" class="noread">Could not read his record. Refresh the page.</td></tr>` : '';   // never shown as 0
         const words = wordsOf(r);
         const prof = E.updateProfile(bank, words, { start: 1 }).profile;
         const sm = E.summary(bank, words, prof);
@@ -89,7 +91,7 @@
         const ago = last ? E.diffDays(day, S.schoolDay(new Date(last))) : null;
         const lastTxt = ago == null ? 'never' : agoText(ago);
         if (!shown(r, sm.needsWork)) return '';
-        return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${weekly ? 'Week ' + weekN : ''}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td></tr>`;
+        return `<tr data-sid="${esc(r.sid)}"><td>${open('all', esc(r.name), 'His words')}</td><td>${open('mastered', sm.mastered, 'His mastered words')}</td><td>${open('learning', sm.learning, 'The words he is learning')}</td><td>${open('needs', sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0, 'The words that need work')}</td><td>${weekly ? 'Week ' + weekN : ''}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td></tr>`;
       }).join('') || '<tr><td colspan="7">' + (R && rows.length ? esc(R.emptyText()) : 'No boys in this class yet.') + '</td></tr>';
     };
     rows.forEach(r => {
@@ -99,6 +101,7 @@
     $('boys').classList.toggle('noweek', !weekly);   // only the old booklet goes by weeks
     renderBoys();
     if (R) R.onChange(renderBoys);
+    window.ShorashimTeacherWords.init({ rows, bank, wordsOf, listName: act.error ? 'Regular path' : act.name, vocab, builtin, custom, perakim });
     const top = Object.entries(missedTotals).filter(([, o]) => o.boys >= 2 || rows.length < 2).sort((a, b) => b[1].boys - a[1].boys || b[1].wrong - a[1].wrong).slice(0, 8);
     $('missed').innerHTML = top.map(([id, o]) => `<li><span class="he" dir="rtl" lang="he">${esc(ent.get(id).he)}</span> <span>${esc(ent.get(id).en)}</span> <small>${o.boys} boys, ${o.wrong} misses</small></li>`).join('');
     $('missedNote').textContent = top.length ? 'Words at least two boys got wrong.' : 'Nothing yet: it fills in as the boys practice.';
