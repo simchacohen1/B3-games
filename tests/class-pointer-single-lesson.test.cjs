@@ -200,3 +200,18 @@ test('the teacher’s lesson record says which connection service he is on (peer
   assert.match(share,/peerOptions\(lesson\?\.peerSide\)/);
   assert.match(share,/window\.ClassPointerPeerUseSide\?\.\(teacherSide\)/);
 });
+
+// Issue 1678: a Student Screens tab may go on with a lesson only when this teacher's own lesson went silent and nobody teaches now.
+test('a silent lesson of this teacher is called abandoned; a live, ended or someone else’s lesson is not, and nothing is written',async()=>{
+  const t=Date.now(),own=(room,extra)=>live(room,600000,{teacherUid:'t1',lastSeenAt:t-5000,...extra});
+  const ask=async rows=>{const f=fixture({});await f.open(mine);for(const k of Object.keys(f.rows))delete f.rows[k];Object.assign(f.rows,rows);f.ops.length=0;
+    const answer=await f.context.window.ClassPointerDashboard.abandonedLesson();assert.deepEqual(f.ops,[],'only reads');return answer};
+  assert.equal(await ask({[older]:own(older,{lastSeenAt:t-181000})}),true,'no sign of life for 3 minutes');
+  assert.equal(await ask({[older]:own(older,{teacherOfflineAt:t-121000})}),true,'offline for 2 minutes');
+  assert.equal(await ask({[older]:own(older)}),false,'alive');
+  assert.equal(await ask({[older]:own(older,{lastSeenAt:t-170000})}),false,'quiet for less than 3 minutes');
+  assert.equal(await ask({[older]:own(older,{teacherOfflineAt:t-60000})}),false,'a short drop');
+  assert.equal(await ask({}),false,'ended: no record is left');
+  assert.equal(await ask({[older]:own(older,{lastSeenAt:t-181000,teacherUid:'t2'})}),false,'another teacher’s lesson');
+  assert.equal(await ask({[older]:own(older,{lastSeenAt:t-181000}),[newer]:live(newer,1000,{lastSeenAt:t-1000})}),false,'somebody teaches this class now');
+});
