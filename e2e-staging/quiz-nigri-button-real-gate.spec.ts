@@ -199,3 +199,35 @@ for (const version of ['old', 'fixed'] as const) test('9. owner, new tab, slow s
     expect(hidden).toEqual(version === 'old' ? FIVE : []);
   } finally { await s.ctx.close(); }
 });
+
+// #1676, 30 Dec 2026: a class with no Nigri class. The staging site normally takes any class name, so this page gets a made-up class list
+// marked `strict`, which makes it check the class like the live site does.
+for (const [who, name] of [[teacher, 'teacher'], [owner, 'owner']] as const) test('10. class not linked to Nigri: the button is there, off, and says what to do first (' + name + ')', async ({ browser }) => {
+  const s = await session(browser, who!);
+  try {
+    await s.ctx.route('**/weekly-nigri-roster.js*', r => r.fulfill({ contentType: 'application/javascript', body: 'window.WEEKLY_NIGRI_ROSTER = { strict: true, rosters: {}, names: {}, classSections: {}, splitClasses: {}, classTitles: {} };' }));
+    const page = await openQuizCenter(s, 'same', 'custom');
+    for (const [w, h] of [[1366, 768], [1000, 768]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await showLive(page);
+      const btn = page.locator('#nigriMarksBtn'), info = page.locator('#nigriLastSent');
+      await expect(btn).toBeVisible({ timeout: 15000 }); await expect(btn).toBeDisabled(); await expect(btn).toHaveText('Send marks to Nigri (link class first)');
+      await expect(info).toBeVisible(); await expect(info).toContainText('is not linked to a Nigri class');
+      await expect(info).toContainText(name === 'owner' ? 'To link it' : 'Ask the owner');
+      if (name === 'teacher') await expect(info).not.toContainText('To link it');
+      const boxes = await Promise.all([btn, info, page.getByRole('button', { name: /End quiz/ })].map(async l => (await l.boundingBox())!));
+      boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => expect(a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1, 'nothing overlaps at ' + w).toBe(true)));
+      await page.screenshot({ path: path.join(SHOTS, `10-not-linked-${name}-control-${w}.png`) });
+      await showResults(page);
+      await expect(page.locator('#resultsNigriTopBtn')).toBeVisible({ timeout: 15000 }); await expect(page.locator('#resultsNigriTopBtn')).toBeDisabled();
+      await expect(page.locator('#resultsNigriBtn')).toBeDisabled(); await expect(page.locator('#resultsNigriInfo')).toContainText('is not linked to a Nigri class');
+      await page.screenshot({ path: path.join(SHOTS, `10-not-linked-${name}-results-${w}.png`) });
+    }
+    // B3 ET, in the same browser, is linked and stays as it was. The owner only: the fictional teacher is not a teacher of B3 ET.
+    if (name === 'owner') {
+      const b3 = await openQuizCenter(s, 'same', 'legacy'); await showLive(b3);
+      await expect(b3.locator('#nigriMarksBtn')).toBeEnabled({ timeout: 15000 }); await expect(b3.locator('#nigriMarksBtn')).not.toContainText('link class first');
+    }
+    expect(s.posts, 'nothing was sent').toEqual([]); expect(s.errors, 'page errors').toEqual([]);
+  } finally { await s.ctx.close(); }
+});

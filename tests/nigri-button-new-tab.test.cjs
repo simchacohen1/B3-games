@@ -30,7 +30,7 @@ const records = (over = {}) => ({
 const tick = (ms = 5) => new Promise(r => setTimeout(r, ms));
 
 // One Quiz Center page. signIn(user) is what Firebase reports; hold() keeps the database from answering until release().
-async function page({ data = records(), host = 'sols.tools', classId = 'testing', label = 'Testing', failReads = 0, failOn = /teacherInvites/ } = {}) {
+async function page({ data = records(), host = 'sols.tools', classId = 'testing', label = 'Testing', failReads = 0, failOn = /teacherInvites/, roster = null } = {}) {
   const els = {}, byId = id => (els[id] = els[id] || { hidden: true, textContent: '', className: '' });
   const calls = [], alerts = [], timers = [];
   let onAuth, held = null, fails = failReads, current = null;
@@ -49,7 +49,7 @@ async function page({ data = records(), host = 'sols.tools', classId = 'testing'
     alert: m => alerts.push(m), confirm: () => true, byId, db, QROOT: 'b3Quiz/classes/' + classId, TS: () => 0, WQMarks: Marks,
     activeLaunchId: 'L1', liveLaunch: root, allLaunches: { L1: root }, resultsLaunchId: 'L1', allResponses: {}, completions: { L1: { fict_a: true } },
     liveResponses: { fict_a: { 0: { points: 1, correct: true }, 1: { points: 1, correct: true } } }, liveQuestions: () => root.quizSnapshot.questions,
-    classLabel: () => label, rosterRowsForLaunch: () => [{ id: 'fict_a', name: 'Alpha Fictional' }]
+    classLabel: id => (typeof label === 'function' ? label(id) : label), WEEKLY_NIGRI_ROSTER: roster, rosterRowsForLaunch: () => [{ id: 'fict_a', name: 'Alpha Fictional' }]
   };
   Object.assign(box, { firebase, B3SchoolScope: Scope, NigriAuth: { BASE: 'https://stand-in.test', getToken: async () => (current ? 'signed-in-token' : null) } });
   box.window = box;
@@ -157,4 +157,48 @@ test('a slow first sign-in: the invitation is linked only after the first 5 trie
   for (let i = 0; i < 4; i++) { await p.runTimers(); assert.deepEqual(p.hidden(), FIVE); }
   await p.runTimers();
   assert.deepEqual(p.hidden(), []);
+});
+
+// #1676, 30 Dec 2026: in a class with no Nigri class the button stays, but it cannot be pressed and says what has to happen first.
+const NAMES = { testing: 'Testing', b7: 'B7 ET 1', other: 'B6 WT', et: 'B3 ET', mix: 'B4 mix' };
+const ROSTER = { rosters: { b4_et_1_morning: ['fict_a'], b4_et_2_morning: [], b7_list: ['fict_a'], b6_list: ['fict_a'] }, names: { fict_a: 'Fictional Alpha' },
+  classSections: { b4_et_1_morning: 'B4 ET 1', b4_et_2_morning: 'B4 ET 2', b7_list: 'B7 ET 1', b6_list: 'B6 WT' }, splitClasses: { mix: { parts: ['b4_et_1_morning', 'b4_et_2_morning'] } } };
+const linkPage = over => page({ label: id => NAMES[id] || id, roster: ROSTER, ...over });
+const look = p => { p.box.refreshNigriMarksButton(); return { off: FIVE.filter(id => p.els[id].disabled), text: FIVE.map(id => p.els[id].textContent), info: [p.els.nigriLastSent, p.els.resultsNigriInfo].map(e => (e.hidden ? '' : e.textContent)) }; };
+
+test('unlinked class: all five buttons stay in view but off, with the reason beside them; only the owner is told how to link', async () => {
+  for (const user of [TEACHER, OWNER]) {
+    const p = await linkPage(); await p.signIn(user);
+    const v = look(p);
+    assert.deepEqual(p.hidden(), []); assert.deepEqual(v.off, FIVE);
+    v.text.forEach(t => assert.equal(t, 'Send marks to Nigri (link class first)'));
+    v.info.forEach(t => { assert.match(t, /“Testing”\) is not linked to a Nigri class/); assert[user === OWNER ? 'match' : 'doesNotMatch'](t, /To link it/); assert[user === OWNER ? 'doesNotMatch' : 'match'](t, /Ask the owner/); });
+    assert.deepEqual(p.writes(), []);
+  }
+});
+
+test('linked, split and B3 classes work as before, and the button follows the class of the quiz on the screen', async () => {
+  for (const id of ['b7', 'other', 'mix', 'et']) { const p = await linkPage({ classId: id }); await p.signIn(TEACHER); const v = look(p); assert.deepEqual(v.off, [], id); v.text.forEach(t => assert.equal(t, 'Send marks to Nigri (1)', id)); v.info.forEach(t => assert.match(t, /Not sent to Nigri yet/)); }
+  // Two classes in one page: the open quiz is linked, the older one in Results is not; then they swap.
+  const p = await linkPage({ classId: 'b7' }); await p.signIn(TEACHER);
+  p.box.allLaunches.L2 = { ...p.box.allLaunches.L1, classId: 'testing' }; p.box.allResponses.L2 = p.box.liveResponses; p.box.resultsLaunchId = 'L2';
+  assert.deepEqual(look(p).off, ['resultsNigriTopBtn', 'resultsNigriMoreBtn', 'resultsNigriBtn']);
+  p.box.allLaunches.L1.classId = 'testing'; p.box.allLaunches.L2.classId = 'other';
+  assert.deepEqual(look(p).off, ['nigriMarksBtn', 'nigriMarksMoreBtn']);
+});
+
+test('the class gets its Nigri name while the page is open: the button turns on; school off stays hidden, with no message', async () => {
+  let name = 'Testing';
+  const p = await linkPage({ label: () => name }); await p.signIn(TEACHER);
+  assert.deepEqual(look(p).off, FIVE);
+  name = 'B7 ET 1'; assert.deepEqual(look(p).off, []);
+  const q = await linkPage({ data: records({ [WS + 'schools/nigri_school']: { name: 'x', syncsToNigri: false } }) }); await q.signIn(TEACHER);
+  assert.deepEqual(q.hidden(), FIVE); assert.deepEqual(look(q).info, ['', '']);
+});
+
+test('typed answers still have to be marked first in a linked class', async () => {
+  const p = await linkPage({ classId: 'b7' }); await p.signIn(TEACHER);
+  p.box.liveResponses.fict_a[1] = { text: 'typed', pending: true };
+  const n = Marks.markOf(2, p.box.liveResponses.fict_a).pending;
+  assert.equal(n, 1); assert.deepEqual(look(p).off, FIVE); assert.match(p.els.nigriMarksBtn.title, /mark them first/);
 });
