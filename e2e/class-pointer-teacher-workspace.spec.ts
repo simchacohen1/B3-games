@@ -1,6 +1,7 @@
 import { test, expect, type Page, type BrowserContext } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { tilesWindow } from '../e2e-staging/tiles-window';
 
 // Real Classroom Pointer teacher page with synthetic, local-only services:
 // no Firebase, no real students, no network. A stand-in PeerJS object opens the
@@ -938,4 +939,245 @@ test('a first-time teacher can open a short guide from the top bar', async ({ br
   expect(await page.evaluate(() => localStorage.getItem('classPointerGuideSeen'))).toBe('1');
   expect(errors).toEqual([]);
   await context.close();
+});
+
+// ---- Hebrew Tiles: Show nekudos and Show trop, both on at first. The trop has the color of the words, or its own ----
+const TROP_TEXT: string[] = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/bereishis-24-1-3-trop.json'), 'utf8')).he;
+const TROP_MARK = /[\u0591-\u05af]/, TROP_BLUE = '#1d4ed8';
+// The pictures go into the test report, for looking at.
+const keep = async (page: Page, name: string) => { await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' }); };
+async function wireTrop(context: BrowserContext) {
+  await wire(context);
+  await context.route('**/trop-test-page', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>' }));
+  await context.route(/sefaria\.org\/api\/texts\//, route => route.fulfill({ json: { he: TROP_TEXT }, headers: { 'access-control-allow-origin': '*' } }));
+}
+// Dots of the blue trop, and dark dots (letters and nekudos), on a canvas.
+const tropInk = (node: Element) => {
+  const c = node as HTMLCanvasElement; if (!c.width || !c.height) return { blue: 0, dark: 0 };
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let blue = 0, dark = 0;
+  for (let i = 0; i < d.length; i += 4) { if (d[i] < 70 && d[i + 2] > 190 && d[i + 1] > 55 && d[i + 1] < 115) blue++; else if (d[i] < 60 && d[i + 1] < 70 && d[i + 2] < 85) dark++; }
+  return { blue, dark };
+};
+const tropStyle = (page: Page) => page.getByRole('group', { name: 'Style', exact: true });
+const tropColor = (page: Page, name: string) => tropStyle(page).getByRole('group', { name: 'Trop color' }).getByRole('button', { name, exact: true });
+
+for (const zoom of [1, 1.25, 2]) test(`trop: all 41 words of 24:1-3 keep every letter and nekuda in place (zoom ${zoom})`, async ({ browser }) => {
+  test.setTimeout(90000);
+  const context = await browser.newContext({ deviceScaleFactor: zoom }); await wireTrop(context);
+  const page = await context.newPage(); await page.goto(BASE + '/class-pointer-prototype/trop-test-page');
+  for (const f of ['chazara-cycle/pesukim-text.js', 'class-pointer-prototype/annotation-toolbar.js', 'class-pointer-prototype/board-tiles-core.js']) await page.addScriptTag({ url: BASE + '/' + f });
+  const got = await page.evaluate(async ({ raw, zoom }) => {
+    const w = window as any, X = w.ChazaraPesukimText, T = w.ClassPointerTiles;
+    if (!await T.loadTrop({ trop: true }) || !await T.loadTrop({ trop: true, tropColor: '#1d4ed8' })) return null;
+    const words = raw.flatMap((h: string, i: number) => T.sourceWords(X.cleanPasukTrop(h, 'Bereishis', 24, i + 1))) as string[];
+    const c = document.createElement('canvas'); c.width = 900; c.height = 260; const x = c.getContext('2d', { willReadFrequently: true })!;
+    const draw = (family: string, word: string, px: number) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 260); x.fillStyle = '#000'; x.direction = 'rtl'; x.textAlign = 'right'; x.font = `400 ${px}px ${family}`; x.fillText(word, 850, 150); return { d: x.getImageData(0, 0, 900, 260).data, wide: x.measureText(word).width }; };
+    const bad: string[] = []; let colored = 0;
+    for (const px of [20 * zoom, 34 * zoom, 72]) for (const word of words) {
+      const off = draw('"FTT Trop"', X.dropTrop(word), px), same = draw('"FTT Trop"', word, px), blue = draw('"FTT Trop Blue"', word, px);
+      let tinted = 0, moved = 0, lost = 0, added = 0;
+      for (let i = 0; i < off.d.length; i += 4) {
+        // Where there is no blue trop, the picture is the one without trop.
+        if (blue.d[i + 2] - blue.d[i] > 25) tinted++; else if (Math.abs(blue.d[i] - off.d[i]) > 60) moved++;
+        if (same.d[i] - off.d[i] > 60) lost++; if (off.d[i] - same.d[i] > 60) added++;
+      }
+      if (Math.abs(off.wide - same.wide) > .01 || Math.abs(off.wide - blue.wide) > .01) bad.push(`width ${word} ${px}`);
+      if (moved || lost) bad.push(`moved ${moved}/${lost} ${word} ${px}`);
+      const sung = /[\u0591-\u05af\u05bd]/.test(word); if (sung !== (tinted > 0) || sung !== (added > 0)) bad.push(`trop ${tinted}/${added} ${word} ${px}`);
+      if (tinted) colored++;
+    }
+    return { words: words.length, bad, colored };
+  }, { raw: TROP_TEXT, zoom });
+  expect(got, 'the fonts load').toBeTruthy(); expect(got!.words).toBe(41); expect(got!.bad).toEqual([]); expect(got!.colored).toBeGreaterThan(80);
+  await context.close();
+});
+
+for (const [width, height] of [[1366, 768], [1024, 768]]) test(`trop: Style has Show trop and its color, off shows plain words, and My Whiteboard gets what the preview showed (${width}x${height})`, async ({ browser }) => {
+  test.setTimeout(150000);
+  const context = await browser.newContext(); await wireTrop(context); const page = await context.newPage();
+  const errors = await openTeacher(page); await page.setViewportSize({ width, height });
+  const W = tilesWindow(page), style = tropStyle(page), toggle = style.getByRole('button', { name: /Show trop/ }), size = width + '-';
+  const start = async (nums: number[]) => { await page.evaluate(() => (window as any).ClassPointerBoards.pickWords()); await W.perek(24); await W.tap(...nums); };
+  const above = () => W.side.locator('.boards-src-text').innerText();
+  const openStyle = async () => { await W.picker.getByRole('button', { name: /^🎨 Style/ }).click(); await expect(style).toBeVisible(); };
+  const use = async () => { await style.getByRole('button', { name: /Use this style/ }).click(); await expect(style).toHaveCount(0); };
+  const clean = async (what: string) => expect(await W.clean(), what).toEqual([]);
+
+  // Off (tilesWindow takes the ✓ away): the plain words.
+  await start([1]); await W.activity('meaning');
+  const plain = await W.words.allInnerTexts(), boxes = await W.boxes.allInnerTexts();
+  expect(await above()).not.toMatch(TROP_MARK); expect(plain.join('')).not.toMatch(TROP_MARK);
+  await clean('off'); await keep(page, size + '1-trop-off');
+  await openStyle();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false'); await expect(style.getByRole('group', { name: 'Trop color' })).toBeHidden();
+  // The box names the real font while trop is on, read-only, and the teacher's own choice is back the moment it is off.
+  const font = style.getByLabel('Font', { exact: true }), says = () => font.evaluate((s: HTMLSelectElement) => s.selectedOptions[0].textContent);
+  await expect(font.locator('option')).toHaveCount(4); await font.selectOption('frank');
+  await toggle.click(); await expect(toggle).toHaveAttribute('aria-pressed', 'true'); expect(await says()).toBe('Noto Serif Hebrew (trop)'); await expect(font).toBeDisabled();
+  await expect(style.getByRole('status')).toHaveText('Trop uses Noto Serif Hebrew to keep nekudos aligned. Red and green are reserved for answer feedback.');
+  await toggle.click(); expect(await says()).toBe('Frank Ruehl'); await expect(font).toBeEnabled(); await expect(font.locator('option')).toHaveCount(4); await expect(style.getByRole('status')).not.toContainText('Trop');
+  await font.selectOption('david'); await toggle.click(); await expect(toggle).toHaveAttribute('aria-pressed', 'true'); expect(await says()).toBe('Noto Serif Hebrew (trop)'); await expect(tropColor(page, 'Same as text')).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(500); await clean('Style, same color'); await keep(page, size + '2-style-same-as-text');
+  await tropColor(page, 'Blue').click(); await expect(tropColor(page, 'Blue')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await style.locator('canvas').last().evaluate(tropInk)).blue).toBeGreaterThan(20);
+  await clean('Style, blue'); await keep(page, size + '3-style-blue'); await use();
+  // The preview: the same words in the same places, now with trop, and each written once.
+  const sung = await W.words.allInnerTexts(), bare = (s: string) => s.normalize('NFD').replace(/[\u0591-\u05af\u05bd\u05c0]/g, '').normalize('NFC');
+  expect(sung.join('')).toMatch(TROP_MARK); expect(sung.map(bare)).toEqual(plain.map(bare)); expect(await W.boxes.allInnerTexts()).toEqual(boxes);
+  expect(await above()).toMatch(TROP_MARK); await clean('preview'); await keep(page, size + '4-preview-blue');
+  await W.tap(1, 2, 3); await W.activity('text'); await clean('Show Text'); await keep(page, size + '5-show-text-preview');
+  await W.to('mine'); await W.next.click(); await expect(W.dialog).toBeHidden({ timeout: 30000 });
+  await expect.poll(() => page.evaluate(() => (window as any).ClassPointerPdf.isOpen())).toBe(true);
+  await page.waitForTimeout(1000); await keep(page, size + '6-my-whiteboard-show-text');
+  await start([2]); await W.activity('meaning'); await openStyle();
+  if (await toggle.getAttribute('aria-pressed') !== 'true') { await toggle.click(); await tropColor(page, 'Blue').click(); }
+  await use(); await W.to('mine'); await W.next.click(); await expect(W.dialog).toBeHidden({ timeout: 30000 });
+  await page.waitForTimeout(1000); await keep(page, size + '7-my-whiteboard-tiles');
+  // Turned off again: the plain words at once.
+  await start([1]); await W.activity('meaning'); await openStyle();
+  if (await toggle.getAttribute('aria-pressed') === 'true') await toggle.click();
+  expect(await says()).toBe('David (usual)');
+  await use(); expect(await above()).not.toMatch(TROP_MARK); expect((await W.words.allInnerTexts()).join('')).not.toMatch(TROP_MARK);
+  expect(errors).toEqual([]); await context.close();
+});
+
+// Only the whiteboards, joined to each other inside a test.
+async function boardsOnly(context: BrowserContext, teacher: boolean) {
+  const page = await context.newPage(); await page.goto(BASE + '/class-pointer-prototype/trop-test-page');
+  for (const f of ['classroom.css', 'student-boards.css', 'teacher-dashboard.css']) await page.addStyleTag({ url: BASE + '/class-pointer-prototype/' + f });
+  await page.evaluate(teacher => {
+    document.body.innerHTML = '<div id="tbStudentsMenu"></div><button id="studentBoards">Student boards</button><button id="openWhiteboard">Whiteboard</button><select id="teacherTool"><option value="pen">Pen</option></select><select id="teacherColor"><option value="#1f2937">Black</option></select><div id="stage" style="width:1240px;height:640px;position:relative"></div>';
+    const w = window as any, members = new Map(); w.__out = [];
+    if (teacher) for (const [id, name] of [['pt1', 'Pointer Test Student One'], ['pt2', 'Pointer Test Student Two']]) members.set(id, { id, studentId: id, name, admitted: true, peerId: id, connection: { id } });
+    w.ClassPointerBridge = { isTeacher: teacher, started: () => true, members: () => members, send: (c: any, message: any) => w.__out.push({ id: c.id, message }), sendTeacher: (message: any) => w.__out.push(message), status: () => {}, fail: () => {} };
+  }, teacher);
+  for (const f of ['classroom-core', 'annotation-toolbar', 'board-clipboard', 'board-pages-core', 'board-tiles-core', ...(teacher ? ['board-source-core', 'board-source-picker', 'board-posuk-core'] : []), 'student-boards']) await page.addScriptTag({ url: BASE + '/class-pointer-prototype/' + f + '.js' });
+  return page;
+}
+
+test('trop: each boy gets his own copy with it, moves words, and it is the same when his saved board is opened again', async ({ browser }) => {
+  test.setTimeout(150000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await wireTrop(context);
+  const boards = (teacher: boolean) => boardsOnly(context, teacher);
+  const teacher = await boards(true), one = await boards(false), two = await boards(false), boys: Record<string, Page> = { pt1: one, pt2: two };
+  const deliver = async () => { const items: any[] = await teacher.evaluate(() => (window as any).__out.splice(0)); for (const { id, message } of items) await boys[id]?.evaluate(m => (window as any).ClassPointerBoards.fromTeacher(m), message); return items; };
+  await teacher.locator('#studentBoards').click(); await teacher.getByRole('button', { name: '📝 Whiteboards', exact: true }).click(); await deliver();
+  const W = tilesWindow(teacher); await teacher.evaluate(() => (window as any).ClassPointerBoards.pickWords()); await W.perek(24); await W.tap(1); await W.activity('meaning');
+  await W.picker.getByRole('button', { name: /^🎨 Style/ }).click(); await tropStyle(teacher).getByRole('button', { name: /Show trop/ }).click(); await tropColor(teacher, 'Blue').click(); await tropStyle(teacher).getByRole('button', { name: /Use this style/ }).click();
+  await W.to('students'); await W.next.click(); await expect(W.dialog).toBeHidden({ timeout: 30000 });
+  const sent = JSON.stringify(await deliver()); expect(sent).toMatch(TROP_MARK); expect(sent, 'no answers go to a boy').not.toContain('"answers"');
+  const canvas = (p: Page) => p.locator('#myBoard .boards-focus canvas').first(), blue = async (p: Page) => (await canvas(p).evaluate(tropInk)).blue;
+  for (const p of [one, two]) await expect.poll(() => blue(p), { timeout: 15000 }).toBeGreaterThan(20);
+  await keep(one, 'boy-1-board'); await keep(teacher, 'teacher-sees-the-boards');
+  const read = (p: Page) => p.evaluate(() => (window as any).ClassPointerBoards.exportBoard()) as Promise<any>;
+  const partOf = (b: any) => b.pages ? { act: b.pages.find((x: any) => x.act)?.act, tiles: b.pages.find((x: any) => x.act)?.tiles } : { act: b.activity, tiles: b.tiles };
+  const { act, tiles } = partOf(await read(one)); expect(act.style).toEqual({ trop: true, tropColor: TROP_BLUE });
+  const box = await one.evaluate(a => { const T = (window as any).ClassPointerTiles, b = T.boxLayout(T.cleanActivity(a))[0]; return { x: b.x, y: b.y }; }, act), r = (await canvas(one).boundingBox())!;
+  await one.mouse.move(r.x + tiles[0].x * r.width, r.y + tiles[0].y * r.height); await one.mouse.down(); await one.mouse.move(r.x + box.x * r.width, r.y + box.y * r.height, { steps: 8 }); await one.mouse.up();
+  await expect.poll(async () => partOf(await read(one)).tiles.filter((x: any) => x.box).length).toBe(1);
+  expect(partOf(await read(two)).tiles.filter((x: any) => x.box), 'the other boy has his own copy').toEqual([]);
+  await keep(one, 'boy-1-moved-a-word');
+  // Saved, and opened on an empty board.
+  const saved = await read(one), again = await boards(false);
+  await again.evaluate(() => (window as any).ClassPointerBoards.fromTeacher({ type: 'board-mode', on: true, mode: 'boards', blocked: false, strokes: [], text: null }));
+  expect(await again.evaluate(data => (window as any).ClassPointerBoards.importBoard(data), JSON.parse(JSON.stringify(saved)))).toBe(true);
+  await expect.poll(() => blue(again), { timeout: 15000 }).toBeGreaterThan(20);
+  const back = partOf(await read(again)); expect(back.act).toEqual(act); expect(back.tiles.filter((x: any) => x.box).length).toBe(1);
+  await keep(again, 'boy-1-board-opened-again'); await context.close();
+});
+
+const bareTrop = (s: string) => s.normalize('NFD').replace(/[\u0591-\u05af\u05bd\u05c0]/g, '').normalize('NFC'), lettersOnly = (s: string) => s.normalize('NFD').replace(/[\u0591-\u05bd\u05bf-\u05c2\u05c7]/g, '');
+const NEKUDA = /[\u05b0-\u05bc\u05c1\u05c2\u05c7]/, WAYS = [[true, true], [true, false], [false, true], [false, false]] as const;
+const setMarks = async (W: ReturnType<typeof tilesWindow>, nekudos: boolean, trop: boolean) => { await W.showNekudos.setChecked(nekudos); await W.showTrop.setChecked(trop); };
+for (const [width, height, phone] of [[1366, 768, false], [1024, 768, false], [412, 780, true], [360, 612, true], [780, 340, true]] as const) test(`marks: nekudos and trop both show at first, and each has its own checkbox (${width}x${height})`, async ({ browser }) => {
+  test.setTimeout(150000);
+  const context = await browser.newContext({ viewport: { width, height }, ...(phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2.6 } : {}) }); await wireTrop(context); const page = await context.newPage(), size = `marks-${width}-`;
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(BASE + '/class-pointer-prototype/classroom.html?dashboard=teacher&class=pointer_test');
+  await expect.poll(() => page.evaluate(() => (document.getElementById('joinLink') as HTMLInputElement | null)?.value || ''), { timeout: 20000 }).toContain('room=');
+  const W = tilesWindow(page, { trop: true }), open = () => page.evaluate(() => (window as any).ClassPointerBoards.pickWords()), text = () => W.side.locator('.boards-src-text').innerText();
+  // The large button is always there: on the screen, whole, and with nothing on it.
+  const nextShows = async (what: string) => expect(await W.next.evaluate(e => { const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && !!hit && e.contains(hit); }), what).toBe(true);
+  await open(); await W.perek(24); await nextShows('Next before a pasuk is picked'); await W.tap(1); await nextShows('Next when a pasuk is picked');
+  await expect(W.showNekudos).toBeChecked(); await expect(W.showTrop).toBeChecked(); await expect.poll(text).toMatch(TROP_MARK); expect(await text()).toMatch(NEKUDA);
+  if (!phone) expect(await W.clean(), 'step 1').toEqual([]); await W.showTrop.scrollIntoViewIfNeeded(); await keep(page, size + '1-both-on');
+  await W.activity('meaning'); await nextShows('Next on step 2');
+  const first = { words: await W.words.allInnerTexts(), boxes: await W.boxes.allInnerTexts() };
+  for (const [nekudos, trop] of WAYS) {
+    const what = `nekudos ${nekudos}, trop ${trop}`; await setMarks(W, nekudos, trop); const words = await W.words.allInnerTexts();
+    for (const shown of [words.join(' '), await text()]) { expect(TROP_MARK.test(shown), what).toBe(trop); expect(NEKUDA.test(shown), what).toBe(nekudos); }
+    // The same words, in the same places, with the same boxes.
+    expect(words.map(lettersOnly), what).toEqual(first.words.map(lettersOnly)); expect(await W.boxes.allInnerTexts(), what).toEqual(first.boxes);
+    if (nekudos) expect(words.map(bareTrop), what).toEqual(first.words.map(bareTrop));
+    if (!phone) expect(await W.clean(), what).toEqual([]); await W.side.evaluate(e => e.scrollIntoView()); await keep(page, size + `2-${nekudos ? 'nekudos' : 'no-nekudos'}-${trop ? 'trop' : 'no-trop'}`);
+  }
+  // The keyboard stays on the checkbox, and the choice stays for the next pesukim and the next time the window opens.
+  await W.showNekudos.focus(); await page.keyboard.press('Space'); await expect(W.showNekudos).toBeChecked(); await expect(W.showNekudos).toBeFocused();
+  await W.tap(2, 3); await expect(W.showTrop).not.toBeChecked(); await expect(W.showNekudos).toBeChecked(); expect(await text()).not.toMatch(TROP_MARK);
+  await W.dialog.getByRole('button', { name: '✕', exact: true }).click(); await open(); await W.perek(24); await W.tap(1); await expect(W.showTrop).not.toBeChecked();
+  await W.showTrop.check(); await expect.poll(text).toMatch(TROP_MARK); await W.activity('text'); await W.to('mine'); await nextShows('the last button');
+  await W.next.click(); await expect(W.dialog).toBeHidden({ timeout: 30000 }); await page.waitForTimeout(800); await keep(page, size + '3-my-whiteboard');
+  expect(errors).toEqual([]); await context.close();
+});
+
+test('marks: when the trop cannot be loaded the words show as always, and a Mishnah has only the nekudos checkbox', async ({ browser }) => {
+  test.setTimeout(90000);
+  const context = await browser.newContext(); await wireTrop(context); let works = false;
+  await context.route(/NotoSerifHebrew/, route => works ? route.fallback() : route.fulfill({ status: 503, body: '' }));
+  const page = await context.newPage(), errors = await openTeacher(page), W = tilesWindow(page, { trop: true });
+  await page.evaluate(() => (window as any).ClassPointerBoards.pickWords()); await W.perek(24); await W.tap(1);
+  await expect(W.side.getByRole('status').getByText('Trop could not be loaded')).toBeVisible({ timeout: 15000 }); await expect(W.showTrop).not.toBeChecked(); await expect(W.showNekudos).toBeChecked();
+  const text = W.side.locator('.boards-src-text'); expect(await text.innerText()).not.toMatch(TROP_MARK); await expect(W.next).toBeEnabled(); expect(await W.clean()).toEqual([]);
+  await W.activity('meaning'); expect((await W.words.allInnerTexts()).join('')).toMatch(NEKUDA); await keep(page, 'marks-trop-not-loaded');
+  await W.dialog.getByRole('button', { name: '1. Pesukim (done)' }).click(); await W.dialog.getByRole('button', { name: 'Mishnah', exact: true }).click();
+  await W.picker.locator('.boards-src-grid.masechtos button').first().click(); await W.picker.getByLabel('Perek 1', { exact: true }).click(); await W.picker.getByLabel('Mishnah 1', { exact: true }).click();
+  await expect(W.showNekudos).toBeChecked(); await expect(W.showTrop).toHaveCount(0); const before = await text.innerText();
+  await W.showNekudos.uncheck(); expect(await text.innerText()).not.toMatch(NEKUDA); expect(lettersOnly(await text.innerText())).toBe(lettersOnly(before)); await keep(page, 'marks-mishnah');
+  expect(errors).toEqual([]); await context.close();
+});
+
+test('marks: all four ways reach two boys as their own copies with every word whole, and look the same when saved and opened again; an older board does not change', async ({ browser }) => {
+  test.setTimeout(240000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await wireTrop(context);
+  const teacher = await boardsOnly(context, true), one = await boardsOnly(context, false), two = await boardsOnly(context, false), boys: Record<string, Page> = { pt1: one, pt2: two };
+  const deliver = async () => { const items: any[] = await teacher.evaluate(() => (window as any).__out.splice(0)); for (const { id, message } of items) await boys[id]?.evaluate(m => (window as any).ClassPointerBoards.fromTeacher(m), message); return items; };
+  teacher.on('dialog', d => d.accept());
+  await teacher.locator('#studentBoards').click(); await teacher.getByRole('button', { name: '📝 Whiteboards', exact: true }).click(); await deliver();
+  const W = tilesWindow(teacher, { trop: true }), canvas = (p: Page) => p.locator('#myBoard .boards-focus canvas').first(), read = (p: Page) => p.evaluate(() => (window as any).ClassPointerBoards.exportBoard()) as Promise<any>;
+  const actOf = (b: any) => b.pages ? b.pages.find((x: any) => x.act)?.act : b.activity;
+  // What is on the board as a picture, drawn by the board's own code in the browser.
+  const picture = (p: Page, act: any) => p.evaluate(async act => { const T = (window as any).ClassPointerTiles, a = T.cleanActivity(act), c = document.createElement('canvas'); c.width = 1200; c.height = 675; await T.loadTrop(a.style); await new Promise<void>(ok => { T.loadFont(ok); setTimeout(ok, 1500); }); T.paint(c.getContext('2d'), 1200, 675, a, T.defaultState(a)); return c.toDataURL(); }, act);
+  const seen: string[] = []; let answers = '';
+  for (const [nekudos, trop] of WAYS) {
+    const what = `${nekudos ? 'nekudos' : 'no-nekudos'}-${trop ? 'trop' : 'no-trop'}`;
+    await teacher.evaluate(() => (window as any).ClassPointerBoards.pickWords()); await W.perek(24); await W.tap(1); await setMarks(W, nekudos, trop); if (trop) await expect.poll(() => W.side.locator('.boards-src-text').innerText()).toMatch(TROP_MARK);
+    await W.activity('meaning'); await W.to('students'); await W.next.click(); await expect(W.dialog).toBeHidden({ timeout: 30000 });
+    expect(JSON.stringify(await deliver()), 'no answers go to a boy').not.toContain('"answers"');
+    const act = actOf(await read(one)); expect(actOf(await read(two)), what).toEqual(act);
+    expect(act.style || {}, what).toEqual({ ...(trop ? { trop: true } : {}), ...(nekudos ? {} : { nekudos: false }) });
+    // The words themselves keep every nekuda, whatever is shown.
+    const words = JSON.stringify([act.tiles.map((t: any) => t.text).sort(), act.boxes.map((b: any) => b.label).sort()]); if (answers) expect(words, what).toBe(answers); answers = words; expect(words).toMatch(NEKUDA);
+    const pic = await picture(one, act); seen.push(pic); await one.waitForTimeout(400); await keep(one, 'marks-boy-' + what); await keep(two, 'marks-boy-2-' + what);
+    const saved = JSON.parse(JSON.stringify(await read(one))), again = await boardsOnly(context, false);
+    await again.evaluate(() => (window as any).ClassPointerBoards.fromTeacher({ type: 'board-mode', on: true, mode: 'boards', blocked: false, strokes: [], text: null }));
+    expect(await again.evaluate(data => (window as any).ClassPointerBoards.importBoard(data), saved)).toBe(true);
+    const back = actOf(await read(again)); expect(back, what).toEqual(act); expect(await picture(again, back)).toBe(pic); await expect(canvas(again)).toBeVisible(); await again.close();
+    // The same words with no style at all, as every board from before: nekudos, no trop.
+    const { style: _style, ...older } = act; const plain = { ...older, tiles: act.tiles.map(({ trop: _t, ...t }: any) => t), source: act.source.map(({ trop: _t, ...t }: any) => t) };
+    expect(await one.evaluate(a => { const T = (window as any).ClassPointerTiles, x = T.cleanActivity(a); return { style: x.style, words: x.tiles.map((t: any) => T.drawnOf(x, t)) }; }, plain)).toEqual({ style: undefined, words: act.tiles.map((t: any) => t.text) });
+  }
+  expect(new Set(seen).size, 'the four look different').toBe(4); await context.close();
+});
+
+// ---- Hebrew Tiles: the owner's pasuk, Bereishis 6:19. Five of its fourteen words were ready; now all of them are ----
+for (const [width, height] of [[1366, 768], [412, 780]] as const) test(`Bereishis 6:19: all fourteen words are ready to match (${width}x${height})`, async ({ browser }) => {
+  const six = 'וּמִכׇּל־הָחַי מִכׇּל־בָּשָׂר שְׁנַיִם מִכֹּל תָּבִיא אֶל־הַתֵּבָה לְהַחֲיֹת אִתָּךְ זָכָר וּנְקֵבָה יִהְיוּ׃';
+  const context = await browser.newContext(); await wire(context);
+  await context.route(/sefaria\.org\/api\/texts\//, route => route.fulfill({ json: { he: Array(22).fill(six) }, headers: { 'access-control-allow-origin': '*' } }));
+  const page = await context.newPage(), errors = await openTeacher(page); await page.setViewportSize({ width, height });
+  const W = tilesWindow(page); await page.evaluate(() => (window as any).ClassPointerBoards.pickWords()); await W.perek(6); await W.tap(19); await W.activity('meaning');
+  await expect(W.words).toHaveCount(14); await expect(W.boxes).toHaveCount(14);
+  for (const english of ['and from all', 'the living', 'two', 'you will bring', 'to keep alive', 'with you', 'they will be']) await expect(W.boxes.filter({ hasText: english }).first()).toBeVisible();
+  await test.info().attach(`six-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  expect(errors).toEqual([]); await context.close();
 });

@@ -13,7 +13,14 @@
             "Posuk Practice: a part a boy finished is kept on his computer until it is saved. If the page loads again or the internet stops, it comes back and saves by itself.",
             "Posuk Practice: your recorded example now has a bar to go back or skip ahead, and a speed: 0.5×, 0.75×, 1×, 1.25× or 1.5×.",
             "Homework: after you press Mark done, the assignment shows one clear Done, with no extra Mark done on its parts. The pages he really sent still show.",
-            "Hebrew tiles: the words of Bereishis פרק כ״ג and כ״ד א׳–ג׳ now have their English, names too, and Find the Shoresh has nouns too. Change or remove any word in Check words."
+            "Hebrew tiles: all of Bereishis פרק כ״ד, and פרק ו׳ פסוק י״ט, now have their English and shoresh or base word, so no word is left out for being missing.",
+            "Hebrew tiles: the words of Bereishis פרק כ״ג and כ״ד א׳–ג׳ now have their English, names too, and Find the Shoresh has nouns too. Change or remove any word in Check words.",
+            "Hebrew tiles: a pasuk now shows its nekudos and its trop. Two checkboxes beside Live preview turn either one off, and under Style the trop can have its own color.",
+            "Principals: your home page now opens on Find a class and Find a student, and his reports are one click away. Changing the class keeps your tool and dates.",
+            "Principals: in Posuk Practice you can go from class to class with the class button. The tab, the dates and the pesukim you chose stay.",
+            "Quiz Center, B3: before the first send to Nigri you see the Nigri subject and can change it. The last question before sending shows the subject and the date.",
+            "Quiz Center: pressing Results on an older quiz now opens that quiz, and it stays open. Before, a quiz from this week could open instead.",
+            "Quiz Center: when typed answers still need marking, a button shows exactly which ones, also when they are in a make-up or a retake."
           ]
         }
       ]
@@ -31,6 +38,8 @@
             "Daily points and Attendance reports: a day with points but no attendance now says it was not recorded, instead of present.",
             "Activity History: work of a boy who is in two classes is now counted once, not twice, and “?” shows when something could not be read.",
             "Hebrew tiles: Match the Meaning and Find the Shoresh now work with several pesukim, and each whole pasuk is written on top. Choose My Whiteboard to move the words in front of the class.",
+            "Shorashim Print cards: no more 80-card limit. Print a whole list, or a range such as cards 81 to 160. A big list can also be printed in parts of 10 sheets.",
+            "Shorashim Print cards: for a perek you can skip the words of any earlier perakim, so only new words print. For Perek כ״ד you can also choose the pesukim, such as א׳ to כ׳.",
             "Hebrew tiles has a new, larger window with three clear steps: choose pesukim, choose an activity, choose where it goes. You see the whole pasuk and the real tiles before you send.",
             "Whiteboard: buttons in a question box, like Open, now always work, also when a word of the board is right under them.",
             "Yiddish Story 2: you decide who can use it. The steps you open are open to every boy in the class, also before he finishes Story 1. All closed means nobody can open it.",
@@ -87,7 +96,8 @@
             "Weekly Marks to Nigri: the mark's name now uses the parsha, like Posuk Practice Vayechi, and the description has the Hebrew dates. You can still type your own name.",
             "Sync to Nigri attendance: the class list is now the same one your other marks use, so a new boy shows up. A boy whose Nigri number is not confirmed yet is marked and not sent.",
             "Games: a teacher can start a game, join the boys' games, or play the computer.",
-            "▶ Play on a tool's teacher page opens it for you: Shorashim, sample Homework, the Quiz Center, the Game Show buzzer and more."
+            "▶ Play on a tool's teacher page opens it for you: Shorashim, sample Homework, the Quiz Center, the Game Show buzzer and more.",
+            "Student Screens: a boy's page no longer moves when you look. One small line, “Your teacher or principal may view your SOLS Tools screen”, is always at the bottom."
           ]
         },
         {
@@ -97,7 +107,8 @@
             "Shorashim and Class Activities now read English aloud in a natural man's voice instead of the robotic one. Press 🔊 to hear it.",
             "Live competitions: open an activity and press 🏆 Competition. The boys all start together, with a live leaderboard. Upload activity has the text for ChatGPT and a sample.",
             "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers.",
-            "The text for ChatGPT now asks for games that wait for Next and fit on one screen. Before a competition, boys see that everyone begins with 0 points."
+            "The text for ChatGPT now asks for games that wait for Next and fit on one screen. Before a competition, boys see that everyone begins with 0 points.",
+            "Teacher approval: in an activity made for it, boys write what they did. You approve it or send it back with a note under Class Activities, ✓ Approvals, and the boy sees your answer."
           ]
         },
         {
