@@ -82,6 +82,8 @@ const EXEMPT_PAGES = {
   "class-pointer-prototype/dashboard.html": "teacher dashboard",
   "comment-log/b3-comment-log.html": "teacher tool",
   "class-activities/approvals.html": "teacher",
+  "class-activities/campaign-report.html": "teacher",
+  "class-activities/mivtza-report.html": "the mivtza coordinator (the server answers only the accounts allowed to read the report)",
   "class-activities/teacher.html": "teacher",
   "labs/manage.html": "teacher (a builder teacher uploads his own lab tools)",
   "labs/guide.html": "teacher guide (plain text, no student data)",
