@@ -42,6 +42,7 @@
             "Hebrew tiles has a new, larger window with three clear steps: choose pesukim, choose an activity, choose where it goes. You see the whole pasuk and the real tiles before you send.",
             "Whiteboard: buttons in a question box, like Open, now always work, also when a word of the board is right under them.",
             "Yiddish Story 2: you decide who can use it. The steps you open are open to every boy in the class, also before he finishes Story 1. All closed means nobody can open it.",
+            "Shorashim: on your page, click a boy's name or his Mastered number to see his own words in Hebrew and English, with search. You can also see all the words he learned on every list.",
             "Shorashim: no more word check before a boy starts. He goes straight into the class's words, review first. He can still check what he knows if he wants to. Starting levels are gone from your page.",
             "Shorashim: a boy who has it open on two computers or in two tabs keeps the stars from both.",
             "Shorashim is simpler: you choose the class's words (regular path, a perek or your list). Boys review first, then learn new words. New: Dictionary, cards to print. Weekly booklet: SOLS Shoroshim.",
@@ -155,6 +156,7 @@
           "title": "Shorashim",
           "icon": "🌱",
           "items": [
+            "Shorashim: you can now give one boy, or a few, other words than the class: a perek, the regular path or your own list. Click his words in the table. He keeps every word and star.",
             "The Booklet now goes by week. Set your class's week on the Shorashim teacher page; it can move up every Sunday. Boys do that week's words first, then all the earlier weeks for Friday's test.",
             "Boys go up faster: levels now have 5 words, and a word is mastered after 3 right answers (or 2, if he gets a new word right the first 2 times).",
             "Nobody goes down, but level numbers are about double: Level 11 is now Level 21.",

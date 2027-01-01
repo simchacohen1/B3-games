@@ -830,7 +830,8 @@ body.teacher .tswitch,body.teacher .tlist{padding:14px 18px}body.teacher .tlist 
 .pk input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .pk:hover{border-color:var(--primary)}.pk.on{border-color:var(--primary);background:var(--primary);color:#fff}.pk:focus-within{outline:3px solid var(--primary2);outline-offset:1px}
 #pickNow{overflow-wrap:anywhere}
-#boys.noweek :is(th,td):nth-child(5){display:none}
+#boys .srcbtn{max-width:170px;text-align:start;overflow-wrap:anywhere}#boys .srcbtn small{display:block;color:var(--muted);font-size:12px}
+.pickboys{border:1px solid var(--line);border-radius:10px;padding:6px 10px}.pickboys summary{cursor:pointer;font-weight:600}.pickboyrows{display:flex;flex-wrap:wrap;gap:4px 14px;max-height:92px;overflow:auto;padding-top:6px}.pickboyrows label{display:inline-flex;gap:6px;align-items:center;font-size:14px}
 /* while one of the teacher windows is open the floating bug button makes way: it sat on the edge of the window */
 body.teacher:has(.modal:not(.hidden)) #b3-report-bug-root{visibility:hidden}
 /* the teacher's left cards never shrink below what is in them: on a small laptop the "Previous booklet" button sat behind the next card. The missed words scroll in the room that is left */
@@ -839,3 +840,18 @@ body.teacher:has(.modal:not(.hidden)) #b3-report-bug-root{visibility:hidden}
 @media (min-width:901px) and (max-width:1340px),(min-width:901px) and (max-height:700px){.tgrid{grid-template-columns:330px minmax(0,1fr);gap:10px 12px}
 body.teacher :is(.tswitch,.tlist,.tmissed){padding:10px 14px}body.teacher .tlinks :is(a,button){font-size:12px;padding:6px 7px}body.teacher .tlist .btn{font-size:13px;padding:8px 10px}
 .tswitch .rule,.tlist .rule{font-size:13px;margin:0}.listname{font-size:18px}.tmissed h2{font-size:16px;margin:0 0 4px}}
+/* the teacher clicks a boy (or one of his numbers): his own words (teacher-words.js) */
+.wlink{background:none;border:0;padding:2px 4px;margin:-2px -4px;font:inherit;color:#1d4ed8;text-align:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px;border-radius:6px}.wlink:hover{background:#eff6ff}
+#boys .noread{color:#b91c1c;font-weight:600}
+#wordsModal{padding-top:80px}
+.mbox.wordsbox{width:min(960px,100%);height:calc(100vh - 96px);grid-template-rows:auto minmax(0,1fr)}
+.wdtop{display:flex;justify-content:space-between;align-items:center;gap:12px}.wdtop h2{overflow-wrap:anywhere}
+#wdBody{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:8px;min-height:0}#wdBody.hidden{display:none}
+.wdbar,#wdFilters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.wdbar{justify-content:space-between}#wdScopes{justify-content:flex-start}
+.wdbar button{font:inherit;font-size:14px;font-weight:600;padding:7px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#334155;cursor:pointer}.wdbar button[aria-pressed="true"]{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+#wdFind{font:inherit;font-size:14px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:10px;width:230px;max-width:100%}
+#wdNote{margin:0}#wdRows{list-style:none;margin:0;padding:2px;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:6px;align-content:start}
+#wdRows li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);column-gap:10px;align-items:center;padding:6px 10px;border:1px solid #e2e8f0;border-left:5px solid #94a3b8;border-radius:10px}
+#wdRows .he{font-size:21px;line-height:1.35;overflow-wrap:anywhere}#wdRows .en{font-size:14px;overflow-wrap:anywhere}#wdRows small{grid-column:1/-1;color:#475569;font-size:12px}
+#wdRows .mastered{border-left-color:#16a34a}#wdRows .learning{border-left-color:#2563eb}#wdRows .needs{border-left-color:#dc2626}#wdRows .none{display:block;border:0;color:#475569;grid-column:1/-1}
+#wdMore{justify-self:center}

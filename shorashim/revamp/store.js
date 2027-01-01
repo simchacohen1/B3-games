@@ -107,6 +107,11 @@
      Only the class changes: nothing of any boy is touched. */
   const switchSource = (db, ws, classId, o) => { const P = paths(ws, classId), log = P.lists + '/' + o.logId; if (!LIST_ID.test(o.logId)) throw new Error('bad list');
     return db.ref().update({ [P.settings + '/listKey']: o.key, [P.settings + '/listName']: o.name, [P.settings + '/updatedAt']: o.at, [log + '/name']: 'Source log', [log + '/updatedAt']: o.at, [log + '/words/' + o.entry.id]: o.entry.word }); };
+  /* Other words for one boy, or for a few (source.js boyEntry). Only new lines are added, all in one step; nothing of any boy and nothing of the class's own choice is touched. */
+  const writeBoySources = (db, ws, classId, o) => { const at = paths(ws, classId).lists + '/' + o.listId; if (!LIST_ID.test(o.listId) || !o.entries.length) throw new Error('bad list');
+    return db.ref().update(o.entries.reduce((m, e) => { m[at + '/words/' + e.id] = e.word; return m; }, { [at + '/name']: 'Boys on other words', [at + '/updatedAt']: o.at })); };
+  /* what the teacher chose for ONE boy: only his own lines are read */
+  const readBoySource = async (db, ws, classId, listId, tag) => ({ words: (await db.ref(paths(ws, classId).lists + '/' + listId + '/words').orderByKey().startAt(tag).endAt(tag + '~').once('value')).val() || {} });
   const LIST_ID = /^c-[a-z0-9]{3,38}$/;
   const listRef = (db, ws, classId, id) => { if (!LIST_ID.test(String(id || ''))) throw new Error('bad list'); return db.ref(paths(ws, classId).lists + '/' + id); };
   const readList = async (db, ws, classId, id) => (await listRef(db, ws, classId, id).once('value')).val();
@@ -129,5 +134,5 @@
   /* approve a picture straight from the owner page (a suggestion or one he picked): approved = { url, at }, and any proposal for it is cleared */
   const approveUrl = async (db, id, url) => { if (!/^https:\/\/[^ "'<>]{4,290}$/.test(String(url || ''))) throw new Error('bad picture'); await picRef(db, 'approved', id).set({ url: String(url), at: Date.now() }); await picRef(db, 'proposed', id).remove(); };
 
-  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, forDemo, starsOf, starsAfter, unsaved, newMark, markAge, readSettings, writeSettings, updateSettings, switchSource, readList, readAllLists, writeList, deleteList, writeTeacherNote };
+  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, forDemo, starsOf, starsAfter, unsaved, newMark, markAge, readSettings, writeSettings, updateSettings, switchSource, writeBoySources, readBoySource, readList, readAllLists, writeList, deleteList, writeTeacherNote };
 })(typeof window !== 'undefined' ? window : globalThis);

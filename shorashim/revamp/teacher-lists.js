@@ -11,16 +11,21 @@
     const { db, ws, classId, S, L } = ctx, Src = window.ShorashimSource;
     let weekRec = ctx.week || null;   // the saved week of the previous booklet (lists.js weekNow)
     let chosen = ctx.settings.listKey || 'vocab1';
+    let who = null;              // null = the window is for the class; else the boys it is for (their student numbers), the first one is the boy he clicked
     let editing = null;          // { id|null, name, entries: [] }
     let sources = null;          // [{ key, label, entries }]
     let ticked = new Set();
     const show = (id, on) => $(id).classList.toggle('hidden', !on);
     const current = () => ctx.settings.listKey || 'vocab1';
+    /* one boy's words (issue 1631): what the teacher chose for him, or Src.CLASS = the class's list */
+    const rowOf = sid => ctx.rows.find(r => r.sid === sid), choiceOf = sid => { const r = rowOf(sid); return r && r.own ? r.key : Src.CLASS; };
+    const pickedNow = () => { if (!who) return current(); const all = new Set(who.map(choiceOf)); return all.size === 1 ? Array.from(all)[0] : ''; };   // '' = the ticked boys are not all on the same
+    const usedBy = id => ctx.rows.filter(r => r.own && r.key === id).map(r => r.name), ownBoys = () => ctx.rows.filter(r => r.own).length;
 
     const builtinMeta = () => [{ key: 'vocab1', name: 'Regular path', note: 'Vocab 1, then 2, then 3', count: ctx.vocab.entries.length }].concat(ctx.builtin.filter(l => l.key !== 'vocab1').map(l => ({ key: l.key, name: l.name, note: l.key === 'booklet' ? 'The 180 roots of the booklet. It goes by week: no word check and no levels' : l.note, count: l.count })));
     const perekCount = {}; Object.keys(ctx.perakim.perakim).forEach(n => { perekCount[n] = L.activeFor({ settings: { listKey: Src.perekKey(n) }, vocabBank: ctx.vocab, perakim: ctx.perakim }).count; });
-    const nameOf = key => { if (Src.perekOf(key)) return 'Perek ' + Src.perekOf(key); const b = builtinMeta().find(x => x.key === key); if (b) return b.name; const c = ctx.custom[key]; return c ? c.name : 'My list'; };
-    const countOf = key => { if (Src.perekOf(key)) return perekCount[Src.perekOf(key)]; const b = builtinMeta().find(x => x.key === key); if (b) return b.count; const c = ctx.custom[key]; return c ? Object.keys(c.words || {}).length : 0; };
+    const nameOf = key => { if (key === Src.CLASS) return 'the class list (' + nameOf(current()) + ')'; if (Src.perekOf(key)) return 'Perek ' + Src.perekOf(key); const b = builtinMeta().find(x => x.key === key); if (b) return b.name; const c = ctx.custom[key]; return c ? c.name : 'My list'; };
+    const countOf = key => { if (key === Src.CLASS) return countOf(current()); if (Src.perekOf(key)) return perekCount[Src.perekOf(key)]; const b = builtinMeta().find(x => x.key === key); if (b) return b.count; const c = ctx.custom[key]; return c ? Object.keys(c.words || {}).length : 0; };
 
     /* ----- the card on the page ----- */
     function paintCard() {
@@ -60,17 +65,23 @@
     function paintPick() {
       const row = (key, name, sub, own) => `<label class="rowitem${chosen === key ? ' on' : ''}" data-key="${esc(key)}"><input type="radio" name="listpick" value="${esc(key)}"${chosen === key ? ' checked' : ''}><span><b>${esc(name)}</b><small>${esc(sub)}</small></span>${own ? `<span class="row"><button type="button" class="btn ghost small ed" data-id="${esc(key)}">Edit</button><button type="button" class="btn ghost small del" data-id="${esc(key)}">Delete</button></span>` : '<span></span>'}</label>`;
       // the older built-in lists (Perek 18, Perek 19, the booklet) are offered only to a class that uses one or has used it: every perek is below now, and the booklet is in SOLS Shoroshim
-      const used = new Set([current()]); Src.readLog(ctx.srcLog, ctx.settings).forEach(e => { used.add(e.from); used.add(e.to); });
-      $('builtinRows').innerHTML = builtinMeta().filter(l => l.key === 'vocab1' || used.has(l.key)).map(l => row(l.key, l.key === 'vocab1' ? l.name : l.name + ' (older list)', l.count + ' words. ' + (l.key === 'vocab1' ? l.note : ''), false)).join('');
+      const now = pickedNow(), used = new Set([current()]); Src.readLog(ctx.srcLog, ctx.settings).forEach(e => { used.add(e.from); used.add(e.to); });
+      $('pickTitle').textContent = who ? 'Choose words for ' + (who.length === 1 ? rowOf(who[0]).name : who.length + ' boys') : 'Choose the words for this class';
+      $('pickHow').textContent = who ? 'Only for him: the rest of the class stays as it is.' : 'Choose one. The boys go straight into it and cannot change it.'; if (who && who.length > 1) $('pickHow').textContent = 'Only for these boys: the rest of the class stays as it is.';
+      $('pickBoys').classList.toggle('hidden', !who); if (who) { $('pickBoysSum').textContent = who.length === 1 ? 'Give the same words to more boys' : 'For ' + who.map(s => rowOf(s).name).join(', '); $('pickBoyRows').innerHTML = ctx.rows.map(r => `<label><input type="checkbox" data-boy="${esc(r.sid)}"${who.includes(r.sid) ? ' checked' : ''}${r.sid === who[0] ? ' disabled' : ''}> ${esc(r.name)}</label>`).join(''); }
+      $('builtinRows').innerHTML = (who ? row(Src.CLASS, 'Use the class list', nameOf(current()) + ', ' + countOf(current()) + ' words. It changes when the class changes.', false) : '') + builtinMeta().filter(l => l.key === 'vocab1' || !who && used.has(l.key)).map(l => row(l.key, l.key === 'vocab1' ? l.name : l.name + ' (older list)', l.count + ' words. ' + (l.key === 'vocab1' ? l.note : ''), false)).join('');
       $('perekGrid').innerHTML = Object.keys(perekCount).map(n => { const k = Src.perekKey(n); return `<label class="pk${chosen === k ? ' on' : ''}" data-key="${k}" title="${perekCount[n]} words"><input type="radio" name="listpick" value="${k}" aria-label="Perek ${n}, ${perekCount[n]} words"${chosen === k ? ' checked' : ''}><b>${n}</b></label>`; }).join('');
       const mine = Object.keys(ctx.custom).sort((a, b) => (ctx.custom[b].updatedAt || 0) - (ctx.custom[a].updatedAt || 0));
       $('mineRows').innerHTML = mine.map(id => row(id, ctx.custom[id].name, countOf(id) + ' words', true)).join('') || '<p class="rule">You have no lists of your own yet.</p>';
-      $('pickNow').textContent = 'Now: ' + nameOf(current()) + (chosen === current() ? '' : '.  New: ' + nameOf(chosen) + ' (' + countOf(chosen) + ' words)');
-      $('pickUse').disabled = chosen === current();
-      $('pickWarn').textContent = chosen === current() ? '' : chosen === 'booklet' ? 'The boys keep everything they learned. The booklet goes by week. The weekly booklet of the school is in SOLS Shoroshim.' : 'The boys keep every word, level and point, and nobody takes a word check again. A boy who is playing now changes after his round.';
+      $('pickNow').textContent = 'Now: ' + (now ? nameOf(now) : 'not all the same') + (!chosen || chosen === now ? '' : '.  New: ' + nameOf(chosen) + ' (' + countOf(chosen) + ' words)');
+      $('pickUse').disabled = !chosen || chosen === now;
+      const own = ownBoys(), stay = own === 1 ? ' One boy has his own words and stays on them.' : own ? ' ' + own + ' boys have their own words and stay on them.' : '';
+      $('pickWarn').textContent = !chosen || chosen === now ? '' : who ? 'Every word, star and point is kept. A boy who is playing now changes after his round.' : chosen === 'booklet' ? 'The boys keep everything they learned. The booklet goes by week. The weekly booklet of the school is in SOLS Shoroshim.' : 'The boys keep every word, level and point, and nobody takes a word check again. A boy who is playing now changes after his round.' + stay;
     }
-    function openPick(key) { chosen = key || current(); paintPick(); show('pickModal', true); }
+    function openPick(key, boys) { who = boys || null; chosen = key || pickedNow(); $('pickBoys').open = false; paintPick(); show('pickModal', true); }
     $('changeList').onclick = () => openPick();
+    $('boysBody').addEventListener('click', ev => { const b = ev.target.closest('[data-source]'); if (b) openPick('', [b.closest('tr').dataset.sid]); });
+    $('pickBoyRows').onchange = ev => { const c = ev.target.closest('[data-boy]'); if (!c || !who) return; const was = pickedNow(), sid = c.dataset.boy; who = c.checked ? who.concat(sid) : who.filter(x => x !== sid); if (chosen === was) chosen = pickedNow(); paintPick(); };
     $('pickCancel').onclick = () => show('pickModal', false);
     $('pickModal').onchange = ev => { const r = ev.target.closest('input[name=listpick]'); if (r) { chosen = r.value; paintPick(); } };
     $('pickModal').onclick = ev => {
@@ -80,7 +91,7 @@
     };
     $('newList').onclick = () => openEdit(null);
     $('pickUse').onclick = async () => {
-      const key = chosen; if (key === current()) return;
+      const key = chosen; if (!key || key === pickedNow()) return; if (who) return saveBoys(key);
       $('pickUse').disabled = true;
       try {
         // only the class's setting changes, together with its line in the log (source.js). No boy's record is written: no word check, no level, no point.
@@ -91,10 +102,20 @@
         ctx.status('Saved'); show('pickModal', false); paintCard(); ctx.reload();
       } catch (e) { console.error(e); ctx.status('Could not save. The class stays on ' + nameOf(current()) + '.', true); $('pickUse').disabled = false; }
     };
+    /* the boys' own choice: only new lines beside the class's lists. The class's words and the boys' records are not touched. */
+    async function saveBoys(key) {
+      const boys = who.filter(sid => choiceOf(sid) !== key), names = boys.map(sid => rowOf(sid).name).join(', '); $('pickUse').disabled = true;
+      try {
+        const last = boys.reduce((t, sid) => Src.readBoy(ctx.boySrc, sid).reduce((m, e) => Math.max(m, e.at), t), 0), at = Math.max(Date.now(), last + 1);
+        await S.writeBoySources(db, ws, classId, { listId: Src.BOYS_ID, at, entries: boys.map(sid => Src.boyEntry(sid, key, at)) });
+        ctx.status('Saved for ' + names); show('pickModal', false); ctx.reload();
+      } catch (e) { console.error(e); ctx.status('Could not save. ' + names + (boys.length === 1 ? ' stays' : ' stay') + ' on the same words.', true); $('pickUse').disabled = false; }
+    }
     async function removeList(id) {
+      const by = usedBy(id); if (by.length) { $('pickWarn').textContent = 'This list is in use for ' + by.join(', ') + '. Choose other words for ' + (by.length === 1 ? 'him' : 'them') + ' first.'; return; }
       if (id === current()) { $('pickWarn').textContent = 'This list is in use by the class. Choose another list first.'; return; }
       if (!window.confirm('Delete "' + nameOf(id) + '"? The boys keep their progress on its words.')) return;
-      try { await S.deleteList(db, ws, classId, id); delete ctx.custom[id]; if (chosen === id) chosen = current(); paintPick(); ctx.status('Deleted'); }
+      try { await S.deleteList(db, ws, classId, id); delete ctx.custom[id]; if (chosen === id) chosen = pickedNow(); paintPick(); ctx.status('Deleted'); }
       catch (e) { ctx.status('Could not delete.', true); }
     }
 
@@ -154,7 +175,7 @@
     };
     $('inRows').onclick = ev => { const b = ev.target.closest('[data-rm]'); if (!b) return; editing.entries = editing.entries.filter(e => e.id !== b.dataset.rm); paintIn(); paintSource(); };
     $('listTitle').oninput = paintIn;
-    $('editCancel').onclick = () => { show('editModal', false); openPick(); };
+    $('editCancel').onclick = () => { show('editModal', false); openPick('', who); };
     $('editSave').onclick = async () => {
       const v = L.validate(editing.entries); if (!v.ok) return;
       const id = editing.id || L.newListId(), stored = L.toStored($('listTitle').value, editing.entries);
@@ -164,7 +185,7 @@
         ctx.custom[id] = stored; chosen = id;
         ctx.status('Saved'); show('editModal', false);
         // a list that is already the class's list: its new words reach the boys the next time they open the page
-        if (id === current()) { await S.updateSettings(db, ws, classId, { listName: stored.name, updatedAt: Date.now() }).catch(() => null); ctx.reload(); return; }
+        if (id === current() || usedBy(id).length) { if (id === current()) await S.updateSettings(db, ws, classId, { listName: stored.name, updatedAt: Date.now() }).catch(() => null); ctx.reload(); return; }
         paintPick(); show('pickModal', true);
       } catch (e) { console.error(e); ctx.status('Could not save the list.', true); $('editSave').disabled = false; }
     };

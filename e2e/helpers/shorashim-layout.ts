@@ -22,7 +22,9 @@ export const problems = (page: Page) => page.evaluate(() => {
   for (const e of els) {
     const r = seen(e);
     if (r.left < -1 || r.top < -1 || r.right > iw + 1 || r.bottom > ih + 1) out.push('OUTSIDE WINDOW ' + name(e) + ` (${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)})`);
-    for (let p = e.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+    // a fixed thing (Report a bug, in the strip under the boy's page) is cut off by the window only, not by the boxes around it: that is checked above
+    let fixed = getComputedStyle(e).position === 'fixed';
+    for (let p = e.parentElement; p && p !== document.documentElement && !fixed; fixed = getComputedStyle(p).position === 'fixed', p = p.parentElement) {
       const cs = getComputedStyle(p); if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
       const q = p.getBoundingClientRect();
       if (r.left < q.left - 1 || r.right > q.right + 1 || r.top < q.top - 1 || r.bottom > q.bottom + 1) { out.push('CUT OFF ' + name(e) + ' by ' + name(p)); break; }

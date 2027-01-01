@@ -1418,16 +1418,18 @@
       const info = st.demo ? demoClass(account) : await window.FunTorahStudentClass.resolve(db, studentId);
       if (!info.classId) return block(st.demo ? 'Choose a class first: open Shorashim from your Teacher Home.' : 'Ask your teacher to add you to a class.');
       // No separate on/off switch (owner, 2026-12-14): the usual Shorashim open/close for the class (game-gate.js) decides.
-      const settings = await S.readSettings(db, info.workspaceId, info.classId);
-      // the list the teacher chose for this class: every question, the placement test and the games use only its words
-      const key = String(settings.listKey || Src.PATH), perek = Src.perekOf(key);
+      // his words: the ones the teacher chose for him alone, or else the class's (source.js). When this cannot be read the page says so; it never guesses.
+      const boysOf = async () => (st.demo ? [] : Src.readBoy(await S.readBoySource(db, info.workspaceId, info.classId, Src.BOYS_ID, Src.boyTag(studentId)), studentId));
+      const [settings, srcLog, mine] = await Promise.all([S.readSettings(db, info.workspaceId, info.classId), S.readList(db, info.workspaceId, info.classId, Src.LOG_ID), boysOf()]);   // srcLog: the class's earlier switches
+      const his = Src.forBoy({ settings, log: srcLog, mine });
+      // every question, the placement test and the games use only the words of this list
+      const key = his.key, perek = Src.perekOf(key);
       const builtin = key === Src.PATH || /^c-/.test(key) ? [] : await loadBuiltin();
       const custom = /^c-/.test(key) && !perek ? await S.readList(db, info.workspaceId, info.classId, key) : null;
-      const srcLog = await S.readList(db, info.workspaceId, info.classId, Src.LOG_ID);   // the class's earlier switches (source.js)
-      const chosen = L.activeFor({ settings, vocabBank: vocab, builtin, custom, perakim: perek ? await loadPerakim() : null });
+      const chosen = L.activeFor({ settings: { listKey: key }, vocabBank: vocab, builtin, custom, perakim: perek ? await loadPerakim() : null });
       if (chosen.error) return block(chosen.error + ' Ask your teacher.');
       const act = perek ? L.activeFor({ settings: {}, vocabBank: vocab, builtin, custom }) : chosen;   // a perek is opened next to the regular path (useTab)
-      st.readKey = async () => String((await S.readSettings(db, info.workspaceId, info.classId)).listKey || Src.PATH);
+      st.readKey = async () => { const [s, m] = await Promise.all([S.readSettings(db, info.workspaceId, info.classId), boysOf()]); return Src.forBoy({ settings: s, mine: m }).key; };
       st.readWeek = () => S.readList(db, info.workspaceId, info.classId, L.WEEK_ID);
       const weekly = key === 'booklet';   // the class's own list is the Booklet: it goes by week too, with no word check and no levels
       st.list = act; st.listKey = key; tagRoots(act.bank); const bank = st.bank = weekly ? await bookletBank() : act.bank;
@@ -1437,7 +1439,7 @@
       st.pictures = await S.readPictures(db).catch(() => ({}));
       st.allWords = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n) st.allWords[id] = n; });
       st.words = wordsOf(bank);
-      const v = Src.view({ data, settings, log: srcLog, key }), kept = weekly || v.keep;   // which list his saved level belongs to
+      const v = Src.view({ data, settings, log: srcLog, key, events: his.events }), kept = weekly || v.keep;   // which list his saved level belongs to
       const res = E.resolvePlacement(v.profile, v.teacher, act.bank, v.unlocked);
       if (kept) res.changed = false;
       st.profile = E.updateProfile(bank, st.words, weekly ? { start: 1, theme: res.profile.theme, totalActiveSeconds: res.profile.totalActiveSeconds } : res.profile).profile;
