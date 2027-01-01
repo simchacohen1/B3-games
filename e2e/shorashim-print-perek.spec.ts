@@ -63,6 +63,9 @@ for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, 
     // another perek: skipping works, its pesukim are not offered yet
     await page.locator('#prWhat').selectOption('p23'); await expect(page.locator('#prPesukim')).toBeDisabled(); await expect(page.locator('#prSkip')).toBeEnabled(); await look('5-other-perek');
     await page.locator('#prSkip').click(); await expect(page.locator('#prRoots')).toBeHidden(); await page.locator('#prChips [data-n="22"]').click(); await page.locator('#prDone').click(); await expect(page.locator('#prSumText')).toContainText('only the same cards; roots not compared');
+    // Perek 25 has its pesukim too: 19 to 34 without the words of perakim 18 to 24
+    await page.locator('#prWhat').selectOption('p25'); await expect(page.locator('#prPesukim')).toContainText('all 34'); await page.locator('#prPesukim').click(); await page.locator('#prA').selectOption('19'); await page.locator('#prB').selectOption('34'); await page.locator('#prAB').click();
+    await page.locator('#prSkip').click(); await page.locator('#prA').selectOption('18'); await page.locator('#prB').selectOption('24'); await page.locator('#prAB').click(); await page.locator('#prDone').click(); await expect(page.locator('#prSumText')).toContainText('10 existing vocabulary cards'); await expect(page.locator('#prNoCard')).toHaveText('14 without a card'); await look('8-perek-25');
     expect(await memory(), 'printing saves nothing').toBe(before); expect(errors).toEqual([]);
   });
 }

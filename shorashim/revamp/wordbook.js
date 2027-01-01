@@ -90,8 +90,8 @@
         const id = c.ids.find(k => x.at[k]), all = (id && x.at[id]) || []; if (!all.length) throw new Error('No pasuk for ' + c.id);
         const mine = o.pesukim ? all.filter(p => o.pesukim.has(Math.floor(p / 100))) : all; if (!mine.length) return; at = mine[0];
         if (x.roots[id]) roots[c.id] = x.roots[id].split('').join('־');
-        const why = x.notes[id] || {}, rel = x.related[id], other = rel && cardOf(rel[0]);
-        const say = (mine.every(p => why[p]) ? [why[at]] : []).concat(other && other.perakim.some(p => skip.has(p)) ? [rel[1]] : []); if (say.length) notes[c.id] = say.join(' ');
+        const why = x.notes[id] || {}, rel = x.related[id] || [], rels = (Array.isArray(rel[0]) ? rel : [rel]).filter(r => { const o2 = r.length && cardOf(r[0]); return o2 && o2.perakim.some(p => skip.has(p)); });
+        const say = (mine.every(p => why[p]) ? [why[at]] : []).concat(rels.map(r => r[1])); if (say.length) notes[c.id] = say.join(' ');
       }
       const from = c.perakim.filter(p => skip.has(p));
       if (x && !from.length && !o.cardsOnly) same = (x.family[c.ids.find(k => x.at[k])] || []).map(cardOf).filter(w => w && w.perakim.some(p => skip.has(p)));   // another word, but its root was in a perek the boys had
