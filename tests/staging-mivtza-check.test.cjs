@@ -51,7 +51,7 @@ test('it also cleans up exactly after stopping anywhere: at every single call, o
   await lib.clean({ ...s, run: 'unit03', before: made.before }); assert.equal(all(s.w), was); assert.equal(s.w.files.size, 0);
 });
 test('it refuses to start over somebody else\'s records, and never removes them', async () => {
-  for (const p of ['campaign', 'campaignActivity', 'campaignHistory', 'campaignReader']) { const s = await staging(); await s.w.set('teacherAddons/' + p, { id: 'x', uid: 'other' }); const was = all(s.w); await assert.rejects(lib.seed({ ...s, run: 'unit04', html }), /not touched/); await lib.clean({ ...s, run: 'unit04' }); assert.equal(all(s.w), was); }
+  for (const p of ['campaign', 'campaignActivity', 'campaignHistory', 'campaignReader', 'campaignClaims']) { const s = await staging(); await s.w.set('teacherAddons/' + p, { id: 'x', uid: 'other' }); const was = all(s.w); await assert.rejects(lib.seed({ ...s, run: 'unit04', html }), /not touched/); await lib.clean({ ...s, run: 'unit04' }); assert.equal(all(s.w), was); }
   const s = await staging(), id = lib.idsOf('unit05')[3]; await s.w.set(WS + 'classes/' + id, { name: 'B2', active: true }); await assert.rejects(lib.clean({ ...s, run: 'unit05' }), /not from this run/); assert.ok(await s.w.get(WS + 'classes/' + id));
   const t = await staging(); await t.w.set(WS + 'oneLockSwitch', { on: true }); await assert.rejects(lib.seed({ ...t, run: 'unit06', html }), /NOT VERIFIED/); assert.throws(() => lib.idsOf('../x'));
 });

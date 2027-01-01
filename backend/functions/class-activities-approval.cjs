@@ -102,7 +102,8 @@ async function withdraw({store,classId,id,studentId,entryId,now}){
 
 // approve / sendBack need the version the teacher was looking at (rev), so words changed meanwhile are never approved unseen.
 // The same click twice changes nothing. undo puts an answered act back to pending. Every answer is kept in the act's history.
-async function decide({store,classId,id,studentId,entryId,rev,decision,note,uid,now}){
+// still: what the act was when the mivtza's once-a-day check looked; if it changed since, the teacher has to look again.
+async function decide({store,classId,id,studentId,entryId,rev,decision,note,uid,now,still}){
   if(!['approve','sendBack','undo'].includes(decision))throw fail('Choose Approve or Send back.',400,'bad_entry');
   if(!validId(studentId)||typeof entryId!=='string'||!ENTRY_ID.test(entryId))throw fail('Choose a valid entry.',400,'bad_entry');
   const words=decision==='undo'?'':text(note,LIMITS.note,'note'),want={approve:'approved',sendBack:'sent_back',undo:'pending'}[decision];
@@ -113,6 +114,7 @@ async function decide({store,classId,id,studentId,entryId,rev,decision,note,uid,
     const at=num(cur.rev)||1;
     if(at!==rev){error=fail('The boy changed this entry. Read the new words, then choose again.',409,'changed');return cur}
     if(cur.status===want){result=shown(entryId,cur);return cur}
+    if(still&&!still(cur.status)){error=fail('This entry was just answered by someone else. Look again.',409,'answered');return cur}
     if(decision!=='undo'&&cur.status!=='pending'){error=fail('This entry was already answered. Undo that first.',409,'answered');return cur}
     const history=past(cur),t=now();
     history.push({what:decision,at:t,by:uid,rev:at,...(words?{note:words}:{})});

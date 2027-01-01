@@ -25,6 +25,12 @@ It is separate from `CLASS_ACTIVITIES_OWNER_EMAIL`, which is much wider and stay
 ## The boys' side: each act once a day, and two totals
 Only for a mivtza file that carries its list of acts: `<script type="application/json" id="mivtza-acts">["Helped a neighbor", ...]</script>` (1 to 40 acts, 60 characters each). The list is read from the approved file at the upload, so the fingerprint covers it. A broken list is refused. Without a list nothing in this part applies, and no other activity has it.
 - **Once a day, checked by the server:** an act's id is its day and its place in the list (`20270104-07`, or `20270104-other`). The same boy, act and day is always one record, whatever the page does. Id, day and words must fit each other, and a boy in two classes cannot send the same act in the second one.
+- **Also at the same moment (issue #1709):** `teacherAddons/campaignClaims/<activity>/<boy>/<act id> = {c, v, runs}`, server-only, names the one class that has this act.
+  - Marking, approving, and putting a sent-back act back to waiting each win it first in a transaction, so two classes at once give one act and one approval. The other is told.
+  - The other class can have it only when the first has nothing that waits or is approved (taken back, or sent back). Of two old copies, the first rebbi to approve wins; the other can send his back.
+  - If the server stops in the middle, the same class can go on at once and the other class after 5 minutes.
+  - Older acts have no such record. It is made at the next turn. Nothing old is read in bulk, changed or removed. Two that were both approved before stay as they are until a rebbi takes one back; the school's and the boy's totals count them once.
+  - To undo: revert the code. The records can stay; older code does not look at them.
 - **Days:** a boy's own day where he lives. Accepted: today and two days back, anywhere on earth, so the server allows up to a day more than the page shows. A sent-back act can be corrected later.
 - **Other:** 5 to 200 characters, once a day.
 - **Undo** (`approvalUndo`, page message `sols-approval-undo {requestId, id}`, answer `sols-approval-result {ok, undone: true}`): his own act, never answered by a teacher, within 24 hours. The page offers it until the end of that day.

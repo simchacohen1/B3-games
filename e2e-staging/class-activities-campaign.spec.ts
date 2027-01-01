@@ -62,7 +62,7 @@ test.afterAll(async () => {
 
 test('1. everything that must be refused before the upload is refused, and browsers cannot reach the records', async () => {
   await lib.before(x);
-  for (const who of ['camp', 'rebbi', 'a1']) for (const p of ['campaign', 'campaignActivity', 'campaignHistory', 'campaignReader']) expect([401, 403]).toContain(await s.direct(who, 'teacherAddons/' + p));
+  for (const who of ['camp', 'rebbi', 'a1']) for (const p of ['campaign', 'campaignActivity', 'campaignHistory', 'campaignReader', 'campaignClaims']) expect([401, 403]).toContain(await s.direct(who, 'teacherAddons/' + p));
   await goto(rebbi, 'campaign-report.html'); await expect(rebbi.locator('#msg')).toContainText('not available', { timeout: 45000 });
 });
 test('2. one press uploads the approved file to all 23 sections', async () => {

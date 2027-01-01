@@ -102,10 +102,10 @@ test('kept numbers: the class is read once a minute, an approval shows at once h
   await s.answer('sec01', 'b0', s.key(1)); assert.deepEqual(await see('a0'), [1, 1], 'answered in another copy: up to a minute late'); assert.deepEqual(await see('b0'), [1, 2], 'never behind his own');
 });
 
-test('no points and no rewards: only the act\'s own record is written', async () => {
+test('no points and no rewards: only the act\'s own record, and which class has it, are written', async () => {
   const s = await start(), writes = []; for (const k of ['update', 'set', 'transaction']) { const real = s.w.store[k]; s.w.store[k] = (...a) => { writes.push(...(typeof a[0] === 'string' ? [a[0]] : Object.keys(a[0]))); return real(...a); }; }
   await s.mark('a0', 'sec01', 1); await s.answer('sec01', 'a0', s.key(1)); await s.see('a0', 'sec01'); await s.mark('a0', 'sec01', 2); await s.run('a0', 'sec01', { action: 'approvalUndo', entryId: s.key(2) });
-  assert.ok(writes.length && writes.every(p => p.startsWith(`classActivityApprovals/b3-2026/sec01/${s.id}/`)), writes.join());
+  assert.ok(writes.length && writes.every(p => p.startsWith(`classActivityApprovals/b3-2026/sec01/${s.id}/`) || p.startsWith(`teacherAddons/campaignClaims/${s.id}/a0/`)), writes.join());
 });
 
 test('more than 200 acts fit: three weeks of every act', async () => {
