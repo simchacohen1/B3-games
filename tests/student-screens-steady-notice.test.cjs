@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=f=>fs.readFileSync(path.join(__dirname,'..','class-pointer-prototype',f),'utf8');
 const share=read('activity-share.js'),mirror=read('live-mirror-student.js');
-const block=share.slice(share.indexOf('  const NOTICE_H=26;'),share.indexOf('  const endpoint='));
+const block=share.slice(share.indexOf('  const NOTICE_H=18;'),share.indexOf('  const endpoint='));
 
 function page({signedIn=true,share=false,view=false,framed=false}={}){
   const store=new Map(signedIn?[['b3Games_studentId','boy1']]:[]),ticks=[],kids=[];let changes=0;
@@ -35,14 +35,23 @@ test('not on the sharing window, the class view or inside a frame',()=>{
 });
 test('it has its own strip, not in print, and Class Pointer\'s full-window layers end above it',()=>{
   const css=page().css();
-  assert.match(css,/@media screen\{[^@]*body\{height:calc\(100% - 26px\)!important;min-height:0!important/);
+  assert.match(css,/@media screen\{[^@]*body\{height:calc\(100% - 18px\)!important;min-height:0!important/);
   assert.match(css,/@media print\{#cpMirrorNote\{display:none!important\}\}/);
   for(const id of ['fttEmbeddedPointerStage','fttPresentOverlay','cpIaView','fttTeacherLessonOverlay'])assert.ok(css.includes('#'+id));
-  assert.match(read('student-present.js'),/RESERVE_H=26;/,'the same height as "You are showing the class", so that does not move the page either');
+  assert.match(read('student-present.js'),/RESERVE_H=18;/,'the same height as "You are showing the class", so that does not move the page either');
   assert.match(read('student-present.js'),/:not\(#fttPresentOverlay\):not\(#cpMirrorNote\)/);
 });
 test('starting, stopping or enlarging the picture cannot add, remove or move the line',()=>{
   assert.doesNotMatch(mirror,/createElement\('div'\)[^\n]*cpMirrorNote|cpMirrorReserve|showNote|height:calc/);
   assert.doesNotMatch(block,/mirror-ctl|liveMirror|level/);
   assert.match(mirror,/if\(next==='off'\)\{off\(\);return\}\r?\n\s+ensureNotice\(\);/);
+});
+test('#1693: the strip is slim, both labels fit inside it, and the words stay readable',()=>{
+  const css=page().note().style.cssText,present=read('student-present.js').match(/PILL_FIXED='([^']+)'/)[1];
+  for(const [who,s] of [['the line',css],['You are showing the class',present]]){
+    const px=k=>Number(s.match(new RegExp('(?:^|;)'+k+':(\\d+)px'))[1]);
+    assert.ok(px('height')+px('bottom')<=18,who+' is inside the 18px strip');
+  }
+  assert.match(css,/font:600 clamp\(9px,2\.65vw,12px\)\/16px/,'12px on a laptop, and on a phone the same size as before');
+  assert.match(css,/white-space:nowrap/);
 });

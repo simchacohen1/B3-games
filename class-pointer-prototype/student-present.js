@@ -8,7 +8,7 @@
 (function(){
   if(window.ClassPointerPresentStudent)return;
   const here=document.currentScript?.src||'';
-  const STALE_MS=20000,BAR_H=44,RESERVE_H=26;
+  const STALE_MS=20000,BAR_H=44,RESERVE_H=18;
   const KEY={studentId:'present'};
   const stopped=new Set();   // showings the teacher already stopped: a late message never opens one again
   let send=null,cur=null,staleTimer=0,pill=null,reserve=null,overlay=null,title=null,stage=null,libPromise=null,hideOwn=null,placeTimer=0;
@@ -30,14 +30,14 @@
     if(!on){if(reserve){reserve.remove();reserve=null}return}
     if(reserve)return;
     // The tag gets its own strip along the bottom edge (like the "your teacher can see your screen" note): the page is made a little shorter
-    // so nothing sits under it. "html body" beats the note's own rule, which is 20px, so this strip always fits both.
+    // so nothing sits under it. The strip is as high as the note's own (NOTICE_H in activity-share.js), so the page does not move.
     reserve=document.createElement('style');reserve.id='fttPresentReserve';
     reserve.textContent='html{overflow:hidden!important;height:100%!important}html body{height:calc(100% - '+RESERVE_H+'px)!important;overflow:auto!important;box-sizing:border-box!important}';
     (document.head||document.documentElement).appendChild(reserve);
   }
   // Where the tag lives. On a normal page: its own strip along the bottom edge. While the boy's whiteboard is open (a full-screen layer
   // above the page), inside the whiteboard's own top bar, as one more item in the row, so it is seen and never sits on the board's tools.
-  const PILL_FIXED='position:fixed;left:8px;bottom:2px;z-index:2147483000;box-sizing:border-box;height:22px;padding:0 10px;border-radius:999px;border:1px solid #dc2626;background:#fee2e2;color:#7f1d1d;font:700 12px/20px system-ui,sans-serif;max-width:max(90px,calc(50vw - 140px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+  const PILL_FIXED='position:fixed;left:8px;bottom:1px;z-index:2147483000;box-sizing:border-box;height:16px;padding:0 8px;border-radius:999px;border:1px solid #dc2626;background:#fee2e2;color:#7f1d1d;font:700 11.5px/14px system-ui,sans-serif;max-width:max(90px,calc(50vw - 140px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
   const PILL_IN_BAR='position:static;flex:0 1 auto;min-width:0;box-sizing:border-box;height:32px;padding:0 12px;border-radius:999px;border:2px solid #dc2626;background:#fee2e2;color:#7f1d1d;font:800 13px/28px system-ui,sans-serif;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
   function boardBar(){
     try{

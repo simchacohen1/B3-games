@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pages, wire, BASE } from './helpers/synthetic-site';
 import { look, withoutLine, lineProblems } from './helpers/steady-line';
 
-// The permanent "may view your SOLS Tools screen" line (activity-share.js) keeps 26px at the bottom of every boys' page and makes <body>
+// The permanent "may view your SOLS Tools screen" line (activity-share.js) keeps 18px at the bottom of every boys' page and makes <body>
 // the part that scrolls. A page that sizes itself from the window (100vh, innerHeight, scrollY, body.offsetHeight) does not know that:
 // Chazara's lists shrank to their smallest size (fixed in PR 1638). This opens every boys' page twice, with and without the line, at a laptop
 // and a short window, and also opens the screens that need a click. The line may take only its own height:

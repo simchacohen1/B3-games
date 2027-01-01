@@ -77,7 +77,9 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
 
   // ---- no lesson yet ----
   await pr.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-  await expect(pr.locator('a#phWatch')).toBeVisible({ timeout: 60000 });
+  // Since #1665 it is a tab at the top of the principal's page (the old tile is still in the page, but hidden): the link he can really see.
+  const live = pr.getByRole('link', { name: /Live classes/ }).first();
+  await expect(live).toBeVisible({ timeout: 60000 }); await expect(live).toHaveAttribute('href', 'principal-watch/index.html');
   await expect(pr.getByText('Loading your school').first()).toBeHidden({ timeout: 60000 });
   await shot(pr, 'principal-home-has-Live-classes');
   await pr.goto(SITE + '/principal-watch/index.html', { waitUntil: 'domcontentloaded' });

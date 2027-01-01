@@ -18,7 +18,7 @@
   // One small line in its own strip along the bottom of every signed-in boy's page, from the moment the page opens. It says "may", and it is the
   // same whether or not anybody is looking: it used to come and go with Student Screens, and each time the page changed height and jumped to its
   // top in the middle of a game. Nothing here depends on the teacher. The live picture (live-mirror-student.js) starts only with this line on the page.
-  const NOTICE_H=26;   // the same strip as "You are showing the class" (student-present.js), so that tag does not move the page either
+  const NOTICE_H=18;   // was 26: it took too much of a boy's page (#1693, 30 Dec 2026). The same strip as "You are showing the class" (student-present.js), so that tag does not move the page either
   const screenNotice=(()=>{
     const TEXT='Your teacher or principal may view your SOLS Tools screen.',own={};
     let note=null,style=null;
@@ -44,7 +44,7 @@
       const html=document.documentElement;if(!html||typeof html.appendChild!=='function')return;
       const at=document.scrollingElement?.scrollTop||0;
       note=document.createElement('div');note.id='cpMirrorNote';note.className='rr-block ftt-mirror-hide';note.setAttribute('role','note');note.textContent=TEXT;
-      note.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:2147483642;box-sizing:border-box;height:22px;max-width:calc(100vw - 12px);white-space:nowrap;padding:0 min(10px,1.5vw);border-radius:999px;background:#1e293b;color:#fff;font:600 clamp(9px,2.65vw,12.5px)/22px system-ui,sans-serif;pointer-events:none';
+      note.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:1px;z-index:2147483642;box-sizing:border-box;height:16px;max-width:calc(100vw - 12px);white-space:nowrap;padding:0 min(8px,1.5vw);border-radius:999px;background:#1e293b;color:#fff;font:600 clamp(9px,2.65vw,12px)/16px system-ui,sans-serif;pointer-events:none';
       if(!style){
         style=document.createElement('style');style.id='cpMirrorReserve';
         style.textContent='@media screen{html{overflow:hidden!important;height:100%!important}body{height:calc(100% - '+NOTICE_H+'px)!important;min-height:0!important;max-height:calc(100% - '+NOTICE_H+'px)!important;overflow:auto!important;box-sizing:border-box!important}'+
@@ -1384,7 +1384,7 @@
       // (The Class Pointer page shows it too: a boy who tapped “join” lands there. It only never offers to show itself.)
       if(persistentShareWindow||(presentationView&&!message)||!conn)return;
       try{
-        if(!window.ClassPointerPresentStudent)await loadRetry(new URL('class-pointer-prototype/student-present.js?v=20261227-steady1',root).href);
+        if(!window.ClassPointerPresentStudent)await loadRetry(new URL('class-pointer-prototype/student-present.js?v=20261230-slim1',root).href);
         const api=window.ClassPointerPresentStudent;if(!api||presenceConn!==conn)return;
         const sendFn=m=>{if(presenceConn===conn&&conn.open){conn.send(m);return true}return false};
         if(message)api.message(message,sendFn);else api.connect(sendFn);
