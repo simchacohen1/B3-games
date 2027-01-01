@@ -11,11 +11,13 @@ const lib = require('../scripts/staging-mivtza-lib.cjs');
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="class-activities-campaign.spec.ts"
 // Needs staging classActivities + classActivityServe from this branch. It makes its own sections (the mivtza refuses test classes, so not the run's
 // TEST- class) and removes them afterwards, also when a test fails. One run at a time: there can only be one mivtza. Only the public sample file
-// is used here; the private file is checked from the owner's computer with scripts/staging-mivtza-check.cjs.
+// is used on GitHub. The private file is checked from the owner's computer: scripts/staging-mivtza-check.cjs, and this test with MIVTZA_FILE=<path>.
 const SITE = String(process.env.FTT_MIVTZA_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_MIVTZA_PREVIEW must be a fun-torah-tools-staging address.');
 const SHOTS = process.env.FTT_MIVTZA_SHOTS || path.join('staging-results', 'mivtza-shots'); fs.mkdirSync(SHOTS, { recursive: true });
-const credentials = loadCredentials(), token = process.env.ACCESS_TOKEN || '', FILE = path.join(__dirname, 'fixtures', 'class-activity-approval.html'), html = fs.readFileSync(FILE, 'utf8');
+const credentials = loadCredentials(), token = process.env.ACCESS_TOKEN || '', FILE = (!process.env.CI && process.env.MIVTZA_FILE) || path.join(__dirname, 'fixtures', 'class-activity-approval.html'), html = fs.readFileSync(FILE, 'utf8');
+// The 770 Acts file has buttons and totals; the sample has a text box and one line of counts.
+const ACTS = html.includes('id="mivtza-acts"'), DID = ACTS ? 'Helped a neighbor' : 'I set the table';
 const contexts: BrowserContext[] = [], run = 'g' + Date.now().toString(36);
 let s: any, x: any, seeded = false, n = 0, camp: Page, rebbi: Page, boy: Page;
 const shot = async (page: Page, name: string) => { n += 1; await page.waitForTimeout(300); await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
@@ -24,7 +26,18 @@ const newPage = async (browser: Browser) => { const c = await browser.newContext
 const bugFree = (page: Page) => expect.poll(async () => { const b = (await page.locator('#b3-report-bug-root').boundingBox())!, x = (await page.locator('#box').boundingBox())!; return b.y >= x.y + x.height || b.x >= x.x + x.width || b.x + b.width <= x.x; }, { timeout: 10000 }).toBe(true);
 const fits = async (page: Page) => { expect(await overlapsAtEverySize(page)).toEqual([]); await page.setViewportSize({ width: 1366, height: 768 }); expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true); };
 const goto = (page: Page, p: string) => page.goto(SITE + '/class-activities/' + p, { waitUntil: 'domcontentloaded' });
-const counts = async (text: string) => { await goto(boy, 'view.html?id=' + x.id); await expect(boy.frameLocator('iframe[sandbox]').locator('#counts')).toHaveText(text, { timeout: 60000 }); };
+const inside = () => boy.frameLocator('iframe[sandbox]');
+const shows = async (approved: number, waiting: number) => {
+  if (!ACTS) return expect(inside().locator('#counts')).toHaveText(`${approved} approved, ${waiting} waiting, 0 sent back`, { timeout: 60000 });
+  await expect(inside().locator('#mineNum')).toHaveText(String(approved), { timeout: 60000 }); await expect(inside().locator('#waiting')).toHaveText((waiting ? waiting + ' act is waiting for your rebbi. ' : '') + 'An act counts when your rebbi approves it.', { timeout: 60000 });
+};
+const counts = async (approved: number, waiting = 0) => { await goto(boy, 'view.html?id=' + x.id); await shows(approved, waiting); };
+const send = async () => {
+  if (!ACTS) { await inside().locator('#text').fill(DID); await inside().locator('#send').click(); return; }
+  await inside().getByRole('button', { name: DID, exact: true }).click(); await expect(inside().getByText('Did you spend at least 10 minutes?')).toBeVisible(); await shot(boy, 'ten-minutes'); await inside().getByRole('button', { name: 'Yes, mark it' }).click();
+  await expect(inside().locator('#msg')).toContainText('Marked!', { timeout: 60000 }); await inside().getByRole('button', { name: 'Undo ' + DID }).click(); await expect(inside().locator('#msg')).toHaveText('Removed.', { timeout: 60000 });
+  await inside().getByRole('button', { name: DID, exact: true }).click(); await inside().getByRole('button', { name: 'Yes, mark it' }).click();
+};
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(4 * 60 * 1000);
@@ -61,17 +74,17 @@ test('2. one press uploads the approved file to all 23 sections', async () => {
 });
 test('3. opening, locks, approval, privacy, class history and the numbers', async () => { expect(await lib.after(x)).toEqual({ approved: 3, pending: 0, sentBack: 1 }); });
 test('4. a boy sends an act, his rebbi approves it, and only then the report counts it', async () => {
-  await counts('1 approved, 0 waiting, 0 sent back');
-  const inside = boy.frameLocator('iframe[sandbox]'); await inside.locator('#text').fill('I set the table'); await inside.locator('#send').click(); await expect(inside.locator('#counts')).toHaveText('1 approved, 1 waiting, 0 sent back', { timeout: 60000 }); await shot(boy, 'boy-sent-waiting');
+  await counts(1);
+  await send(); await shows(1, 1); await shot(boy, 'boy-sent-waiting');
   await goto(camp, 'campaign-report.html'); await expect(camp.locator('#totals')).toContainText('3approved acts', { timeout: 60000 }); await expect(camp.locator('#totals')).toContainText('1waiting');
-  await goto(rebbi, 'approvals.html?class=' + x.ids[lib.SECOND]); const row = rebbi.locator('.item', { hasText: 'I set the table' }); await expect(row).toBeVisible({ timeout: 60000 }); await shot(rebbi, 'rebbi-waiting');
+  await goto(rebbi, 'approvals.html?class=' + x.ids[lib.SECOND]); const row = rebbi.locator('.item', { hasText: DID }); await expect(row).toBeVisible({ timeout: 60000 }); await shot(rebbi, 'rebbi-waiting');
   await row.getByRole('button', { name: '✓ Approve' }).click(); await expect(rebbi.locator('[data-tab=approved]')).toContainText('(', { timeout: 60000 }); await expect(row).toHaveCount(0, { timeout: 60000 });
-  await counts('2 approved, 0 waiting, 0 sent back'); await shot(boy, 'boy-approved');
+  await counts(2); await shot(boy, 'boy-approved');
   await camp.getByRole('button', { name: 'Refresh' }).click(); await expect(camp.locator('#totals')).toContainText('4approved acts', { timeout: 60000 }); await expect(camp.locator(`[data-class=${x.ids[lib.OFF]}]`)).toContainText('Class Activities is off');
-  await bugFree(camp); await fits(camp); await bugFree(camp); await shot(camp, 'report-all-classes'); await camp.locator(`[data-class=${x.ids[lib.SECOND]}]`).click(); await expect(camp.locator('.item', { hasText: 'I set the table' })).toBeVisible({ timeout: 60000 }); await bugFree(camp); await shot(camp, 'report-one-class'); await fits(camp); await bugFree(camp);
+  await bugFree(camp); await fits(camp); await bugFree(camp); await shot(camp, 'report-all-classes'); await camp.locator(`[data-class=${x.ids[lib.SECOND]}]`).click(); await expect(camp.locator('.item', { hasText: DID })).toBeVisible({ timeout: 60000 }); await bugFree(camp); await shot(camp, 'report-one-class'); await fits(camp); await bugFree(camp);
 });
 test('5. locking the class closes the open activity, and opening it brings it back with its act', async () => {
-  await counts('2 approved, 0 waiting, 0 sent back'); const lock = (open: boolean) => s.db.patch(lib.openWrites(x.ids[lib.SECOND], open, Date.now(), false));
+  await counts(2); const lock = (open: boolean) => s.db.patch(lib.openWrites(x.ids[lib.SECOND], open, Date.now(), false));
   await lock(false); await expect(boy.locator('iframe')).toHaveCount(0, { timeout: 90000 }); await shot(boy, 'class-locked');
-  await lock(true); await boy.waitForTimeout(3000); await counts('2 approved, 0 waiting, 0 sent back');
+  await lock(true); await boy.waitForTimeout(3000); await counts(2);
 });
