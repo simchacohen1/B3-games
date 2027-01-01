@@ -89,7 +89,7 @@
       if (x) {
         const id = c.ids.find(k => x.at[k]), all = (id && x.at[id]) || []; if (!all.length) throw new Error('No pasuk for ' + c.id);
         const mine = o.pesukim ? all.filter(p => o.pesukim.has(Math.floor(p / 100))) : all; if (!mine.length) return; at = mine[0];
-        if (x.roots[id]) roots[c.id] = x.roots[id].split('').join('־');
+        if (x.roots[id]) roots[c.id] = plain(x.roots[id]).split('').join('־');   // letters only: the bank marks a few roots with a shin or sin dot to tell them apart
         const why = x.notes[id] || {}, rel = x.related[id], other = rel && cardOf(rel[0]);
         const say = (mine.every(p => why[p]) ? [why[at]] : []).concat(other && other.perakim.some(p => skip.has(p)) ? [rel[1]] : []); if (say.length) notes[c.id] = say.join(' ');
       }
@@ -101,5 +101,10 @@
     return { all: rows.map(r => r.c), cards: rows.filter(r => !r.from.length).map(r => r.c), left: rows.filter(r => r.from.length).map(r => ({ c: r.c, from: r.from, same: r.same })), notes, roots,
       missing: x ? x.missing.map(([root, at]) => ({ root, at: at.filter(p => !o.pesukim || o.pesukim.has(p[0])) })).filter(m => m.at.length) : [] };
   }
-  return { heNum, heList, perekCards, PER_PAGE, COLS, PART_SHEETS, range, parts, plain, letters, book, find, sheets };
+  /* The root to print under the Hebrew of a card (issue 1692): only one that stands in the perek's checked list (roots = that perek's roots in pesukim.json), with dots: א.מ.ר.
+     '' = nothing to print: no root is listed, or the card itself already is the root written with dots. Nothing is guessed. */
+  function cardRoot(c, roots) {
+    const id = roots && c.ids.find(k => roots[k]); return !id || /[א-ת][\u0591-\u05C7]*\./.test(c.he) ? '' : plain(roots[id]).split('').join('.');
+  }
+  return { heNum, heList, perekCards, cardRoot, PER_PAGE, COLS, PART_SHEETS, range, parts, plain, letters, book, find, sheets };
 });
