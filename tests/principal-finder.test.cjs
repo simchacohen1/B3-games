@@ -104,6 +104,8 @@ test('Principal Home reads only his own classes, one by one, and never writes', 
   assert.doesNotMatch(js, /\/classes'\s*\)/, 'never the whole list of classes');
   assert.doesNotMatch(js + read('principal-dashboard/class-picker.js'), /\)\.(set|update|remove|push|transaction)\(/);
   assert.match(js, /return readOnly \? null : window\.B3ClassGate/, 'view-as never changes the owner\'s own class');
+  assert.match(js, /function remember\(x\) \{\s*if \(readOnly\) return;/, 'view-as keeps nothing');
+  assert.match(js, /v\.uid === uid/, 'what another account opened in this tab is not shown'); assert.doesNotMatch(js, /localStorage/);
 });
 
 test('the toolbar\'s grade-by-grade class list is only for principals; teachers keep theirs', () => {
@@ -132,5 +134,6 @@ test('report shortcuts: only tools Class Reports has, and each link names one cl
   const F = require('../principal-dashboard/finder-core.js'), ids = [...require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-reports', 'core.js'), 'utf8').matchAll(/\{ id: '([a-z]+)', title/g)].map(m => m[1]);
   assert.deepEqual(F.QUICK.map(q => q.id), ['posuk', 'chazara', 'shorashim', 'homework']);
   F.QUICK.forEach(q => { assert.ok(ids.includes(q.id), q.id); assert.match(F.reportHref('k1', q.id, ''), new RegExp('\\?class=k1&tool=' + q.id + '&boy=all$')); });
+  assert.equal(F.openHref('k1', 'posuk', 's2'), 'record_pesukim/teacher.html?class=k1&student=s2', 'Posuk Practice has one door'); assert.equal(F.openHref('k1', 'chazara', 's2'), F.reportHref('k1', 'chazara', 's2'));
   assert.equal(F.quick('all'), null); assert.equal(F.quick(null), null);
 });

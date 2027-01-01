@@ -97,11 +97,12 @@ test('principal: his classes only, nothing left after a switch, a recording play
   const name1 = String((await read(`${WS}/classes/${CLASS}/name`))), name2 = String((await read(`${WS}/classes/${CLASS2}/name`))), nameNot = String((await read(`${WS}/classes/${notHis}/name`)));
   await pp.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
   await expect(pp.locator('.pf h1')).toHaveText('Principal Home', { timeout: 60000 });
-  await expect(pp.locator(`[data-class="${CLASS}"]`)).toBeVisible({ timeout: 60000 }); await expect(pp.locator(`[data-class="${CLASS2}"]`)).toBeAttached();
+  for (const [id, n] of [[CLASS, name1], [CLASS2, name2]]) { await pp.fill('#pfQ', n); await expect(pp.locator(`#pfClasses [data-class="${id}"]`)).toBeVisible({ timeout: 60000 }); }
+  await pp.fill('#pfQ', nameNot); await expect(pp.locator('#pfBoys')).toBeVisible();
   await expect(pp.locator(`[data-class="${notHis}"]`)).toHaveCount(0); expect(await seen(pp)).not.toContain(nameNot);
-  await pp.fill('#pfBoyQ', 'Test Hidden'); await expect(pp.locator('#pfBoys')).toContainText('No boy in your classes', { timeout: 30000 });
-  await pp.fill('#pfBoyQ', mine.name); await expect(pp.locator('#pfBoys .pf-boy')).toHaveCount(1); await shot(pp, 'pswitch-1-home-finds-only-his-boys');
-  await pp.locator('[data-quick=homework]').click(); await expect(pp.locator('#pfLead')).toHaveText('Homework: choose a class or find a student'); await shot(pp, 'pswitch-2-report-shortcut');
+  await pp.fill('#pfQ', 'Test Hidden'); await expect(pp.locator('#pfBoys')).toContainText('No boy in your classes', { timeout: 30000 });
+  await pp.fill('#pfQ', mine.name); await expect(pp.locator('#pfBoys .pf-boy')).toHaveCount(1); await shot(pp, 'pswitch-1-home-finds-only-his-boys');
+  await pp.fill('#pfQ', ''); await pp.locator('[data-quick=homework]').click(); await expect(pp.locator('#pfLead')).toHaveText('Homework: choose a class or find a student.'); await shot(pp, 'pswitch-2-report-shortcut');
   await pp.goto(`${SITE}/teacher-home.html?pc=${notHis}`, { waitUntil: 'domcontentloaded' }); await expect(pp.locator('[role=alert]')).toContainText('not one of your classes', { timeout: 60000 }); await shot(pp, 'pswitch-3-other-class-refused');
   // the server itself, not only the page
   expect(await readClassRecord(pp, CLASS)).toMatchObject({ allowed: true, exists: true }); expect(await readClassRecord(pp, notHis)).toMatchObject({ allowed: false });

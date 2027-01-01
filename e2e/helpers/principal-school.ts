@@ -3,9 +3,9 @@ import { wire } from './synthetic-site';
 
 // A made-up principal with 12 classes in 6 grades, and one class ("Not Mine") he does not supervise: reading it is refused, like the real rules do.
 // Every database read and write is listed in window.__reads / window.__writes. No network, no Firebase, no real class or boy.
-export async function principal(context: BrowserContext, type: 'principal' | 'teacher' = 'principal') {
+export async function principal(context: BrowserContext, type: 'principal' | 'teacher' = 'principal', large = false) {
   await wire(context, 'teacher');
-  await context.addInitScript((type) => {
+  await context.addInitScript(({ type, large }) => {
     const w = window as any, W = 'b3Games/workspaces/b3-2026';
     const FIRST = ['Avi', 'Berel', 'Chaim', 'Dovid', 'Eli', 'Fishel', 'Gershon', 'Hillel', 'Itche', 'Levi', 'Mendel', 'Moshe', 'Nochum', 'Pinny', 'Shmuel', 'Tzvi', 'Velvel', 'Yossi', 'Zalman', 'Sholom'];
     const LAST = ['Example', 'Sample', 'Demo', 'Pretend', 'Fiction'];
@@ -18,6 +18,18 @@ export async function principal(context: BrowserContext, type: 'principal' | 'te
       db[`${W}/classes/${id}`] = { name, active: true, members, toolGrants: grants };
       const t = 't' + (i % 7); sup[t] = sup[t] || { name: 'Rabbi ' + ['Aleph', 'Beis', 'Gimmel', 'Dalet', 'Hey', 'Vov', 'Zayin'][i % 7], classIds: {} }; sup[t].classIds[id] = true;
     });
+    // A large school: 28 classes in 7 grades (two tracks, morning and afternoon). Avi of B3 East Track is also in B3 East Afternoon: one boy, two classes.
+    if (large) {
+      ids.forEach(id => delete db[`${W}/classes/${id}`]); ids.length = 0; Object.keys(sup).forEach(t => delete sup[t]);
+      for (let g = 2; g < 9; g++) ['East Track', 'East Afternoon', 'West Track', 'West Afternoon'].forEach((part, n) => {
+        const i = (g - 2) * 4 + n, id = 'g' + g + n, members: any = {}, t = 't' + i % 14; ids.push(id);
+        for (let k = 0; k < 16 + (i * 5) % 9; k++) members['b' + id + '_' + k] = { name: FIRST[(k + i) % 20] + ' ' + LAST[(k * 3 + i) % 5] + (k > 19 ? ' ' + k : '') };
+        if (g === 3 && n < 2) members.both = { name: 'Avrohom Twoclasses' };
+        const grants: any = { 'quiz-center': true, shorashim: true, homework: true, chazara: true, 'class-activities': true, 'posuk-practice-scroll': true }; if (n === 3) { delete grants.chazara; delete grants['posuk-practice-scroll']; }
+        db[`${W}/classes/${id}`] = { name: 'B' + g + ' ' + part, active: true, members, toolGrants: grants };
+        sup[t] = sup[t] || { name: 'Rabbi ' + ['Aleph', 'Beis', 'Gimmel', 'Dalet', 'Hey', 'Vov', 'Zayin', 'Ches', 'Tes', 'Yud', 'Chof', 'Lamed', 'Mem', 'Nun'][i % 14], classIds: {} }; sup[t].classIds[id] = true;
+      });
+    }
     // Posuk Practice recordings: most boys recorded 45:1-5 last week or this week; every fifth boy is missing some.
     const now = Date.now(), SUBS = 'posukPractice/submissions';
     ids.forEach((id, i) => Object.keys(db[`${W}/classes/${id}`].members).forEach((sid, n) => {
@@ -41,5 +53,5 @@ export async function principal(context: BrowserContext, type: 'principal' | 'te
     const user = { uid: 'uPrincipal', email: 'principal@example.test', displayName: 'Rabbi Principal', getIdToken: async () => 'x', getIdTokenResult: async () => ({ claims: {} }) };
     const access = { authorized: true, role: 'teacher', accountType: type, classIds: ids, supervisedTeachers: type === 'principal' ? sup : undefined, email: user.email };
     const S = w.B3SiteSettings; S.getAccess = () => access; S.onAuthStateChanged = (cb: Function) => { setTimeout(() => cb(user, true, access), 0); return noop; };
-  }, type);
+  }, { type, large });
 }
