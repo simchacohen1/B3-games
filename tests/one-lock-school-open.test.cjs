@@ -58,6 +58,9 @@ test('the Arcade page never opens because of it; it still opens when a teacher o
   assert.equal((await ask(school().store, 'multiplayer-center', at(9, 30))).open, false);
   const a = { now: { n1: { who: 'class', items: { [ID]: true }, at: 1, until: at(10, 0) } } };
   assert.equal((await ask(school({ a }).store, 'multiplayer-center', at(9, 30))).open, true);
+  // Free time, a boy in two classes: one teacher opened it, the other chose nothing. The Arcade page opens with it, with or without the list.
+  const free = { free: { every: { s1: { start: '15:00', end: '20:00', items: { [ID]: yes() } } } } };
+  for (const open of [null, SCHOOL]) assert.equal((await ask(school({ a: free, open }).store, 'multiplayer-center', at(16, 0))).open, true);
 });
 
 test('a teacher closes it for his class: closed at once, and open again by itself when that ends', async () => {

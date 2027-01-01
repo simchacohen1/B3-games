@@ -205,8 +205,9 @@
     var v = look(o, ms);
     if (!v.readable) return be(false, 'unknown');
     var said = v.ids.map(function (c) { return { classId: c, say: says(o, v, c, id) }; }), result = null;
-    if (startsOpen(o, id) && !said.some(function (s) { return s.say && !s.say.on; }) && said.some(function (s) { return !s.say; })) {
-      // Open for the whole school: nobody who decides now closed it, and at least one of them chose nothing.
+    var silent = said.filter(function (s) { return !s.say; }).length, closed = said.some(function (s) { return s.say && !s.say.on; });
+    if (startsOpen(o, id) && !closed && (v.kind === 'class' ? silent > 0 : silent === said.length)) {
+      // Open for the whole school: nobody who decides now closed it, and a class that had to say chose nothing.
       result = be(true, 'school-open');
     } else if (v.kind === 'class') {
       // Every class that meets now must open it.
