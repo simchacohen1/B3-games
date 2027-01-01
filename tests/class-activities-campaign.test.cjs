@@ -44,16 +44,25 @@ test('the answer is lost after the save arrived: it is found, and there is still
   await code(b.give(), 409); await later(b.w); await code(b.give(), 409); await b.w.set('teacherAddons/campaignActivity/at', made(b.w).at + 6 * 60000); assert.equal(snap(b.w.data), before, 'the saved activity and its acts are untouched');
 });
 
-test('the save did not arrive, or is still on its way: same id, and never a second activity', async () => {
-  const { w, ids, give, report } = await school(), real = w.store.update; let late;
-  w.store.update = async u => { late = u; throw new Error('connection lost'); };
+test('a save that may still arrive is never sent a second time, so a late one cannot undo Hidden or a class taken off', async () => {
+  const { w, ids, give, report } = await school(), real = w.store.update; let late, sends = 0;
+  w.store.update = async u => { sends++; late = u; throw new Error('connection lost'); };
   await code(give(), 503); const id = made(w).id; assert.ok(id); assert.notEqual(made(w).done, true); assert.equal((await report()).created, false);
-  w.store.update = real; await code(give(), 409); // it may still arrive
-  await later(w); assert.equal(await give(), id, 'the next try uses the same id'); one(w, ids, id);
-  await real(late); one(w, ids, id); // the first save arrives after all
-  // It arrives while nobody is looking, before any second try.
-  const b = await school(), save = b.w.store.update; let slow; b.w.store.update = async u => { slow = u; throw new Error('connection lost'); };
-  await code(b.give(), 503); b.w.store.update = save; await save(slow); await later(b.w); await code(b.give(), 409); one(b.w, b.ids, made(b.w).id);
+  w.store.update = async u => { sends++; return real(u); };
+  for (let i = 0; i < 3; i++) { await code(give(), 409); await later(w); } assert.equal(sends, 1, 'only the first save was ever sent'); assert.equal(w.data.teacherAddons.owners, undefined);
+  w.store.update = real; await real(late); one(w, ids, id); assert.equal((await report()).created, true); // it arrives after all: this is the one activity
+  await w.run(me, { action: 'update', id, hidden: true }); await w.run(me, { action: 'assign', id, remove: ['sec04'] }); const before = snap(w.data);
+  await later(w); w.store.update = async u => { sends++; return real(u); }; await code(give(), 409); await w.set('teacherAddons/campaignActivity/at', made(w).at + 6 * 60000);
+  assert.equal(sends, 1); assert.equal(snap(w.data), before, 'still hidden, and sec04 still off');
+});
+
+test('a save is taken for done only when it is exactly the granted classes, school, file and account', async () => {
+  const C = require('../backend/functions/class-activities-campaign.cjs'), { w, grant, give } = await school(), id = await give(), g = { ...grant, classes: Object.keys(grant.classes) }, look = (x = g) => C.saved({ get: w.get, grant: x, id });
+  assert.equal(await look(), 'whole');
+  assert.equal(await look({ ...g, classes: g.classes.slice(1) }), 'other', 'one class more than granted'); assert.equal(await look({ ...g, classes: [...g.classes, 'sec99'] }), 'other', 'one class fewer');
+  for (const k of ['schoolId', 'sha256', 'uid']) assert.equal(await look({ ...g, [k]: 'x' }).catch(() => 'other') , 'other', k);
+  for (const p of ['profile/' + id + '/classIds/sec05', 'byClass/sec05/' + id, 'campaignHistory/' + id + '/sec05', 'campaignActivity/schoolId']) { const was = await w.get('teacherAddons/' + p); await w.set('teacherAddons/' + p, null); assert.equal(await look(), 'other', p); await w.set('teacherAddons/' + p, was); }
+  assert.equal(await look(), 'whole');
 });
 
 test('the file did not save, or a slow try wakes up after another one: nothing half made', async () => {

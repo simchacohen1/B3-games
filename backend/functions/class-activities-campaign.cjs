@@ -2,7 +2,7 @@
 // Class Activities: ONE approved activity for ONE approved list of classes, and one read-only report of it (issue #1683, docs/class-activities-campaign.md).
 // Server-only records (no browser can read or write them):
 //   teacherAddons/campaign = {uid,schoolId,classes:{<class>:true},sha256}   the owner's grant: who, which school, exactly which classes, exactly which file
-//   teacherAddons/campaignActivity = {id,at,run,uid,schoolId,sha256,done}  the one activity made with it. Its id is reserved before anything is saved and
+//   teacherAddons/campaignActivity = {id,at,run,uid,schoolId,sha256,sent,done}  the one activity made with it. Its id is reserved before anything is saved and
 //                                                                           is never given up; done is written together with the activity itself
 //   teacherAddons/campaignHistory/<activity>/<class> = time                 every class it was ever given to (never removed)
 // The grant opens nothing else: no other activity (also not another one of his own), class, approval, answer or saved work. It cannot approve.
@@ -41,9 +41,10 @@ async function approvedClasses({get,grant,classCard}){
 }
 
 // Only once, also when it is not known whether a save arrived. The id is reserved first and every later try uses the SAME id, so a save that
-// arrives late writes the same activity again and never a second one. Nothing here ever gives the id up: only the site owner can, by hand.
+// arrives late is the same activity and never a second one. That save is sent AT MOST ONCE (sending): a second one, arriving after the mivtza was hidden
+// or a class was taken off it, would undo that. Nothing here ever gives the id up: only the site owner can, by hand.
 // While one try may still be running (CLAIM_MS, longer than a request can live) no other try starts.
-const ONCE='The mivtza was already uploaded. There can only be one.',BUSY='An upload is still running, or did not finish. Wait 5 minutes, then refresh this page and look before you try again.',CHECK='An earlier upload does not match. Nothing was changed. The site owner has to check it.';
+const ONCE='The mivtza was already uploaded. There can only be one.',BUSY='An upload is still running, or did not finish. Wait 5 minutes, then refresh this page and look before you try again.',SENT='The upload was sent, but it is not confirmed yet. Wait 5 minutes, then refresh this page: if it worked, the report is here. It is never sent twice. If the report does not come, the site owner has to check it.',CHECK='An earlier upload does not match. Nothing was changed. The site owner has to check it.';
 async function reserve({store,grant,id,run,now}){
   let out;
   await store.transaction(MADE,cur=>{
@@ -51,6 +52,7 @@ async function reserve({store,grant,id,run,now}){
     if(cur===null||cur===undefined){out.id=id;return{id,at:now(),run,uid:grant.uid,schoolId:grant.schoolId,sha256:grant.sha256}}
     if(cur.done===true)out.stop=ONCE;
     else if(typeof cur.id!=='string'||cur.uid!==grant.uid||cur.schoolId!==grant.schoolId||cur.sha256!==grant.sha256)out.stop=CHECK;
+    else if(cur.sent===true)out.stop=SENT;
     else if(now()-(Number(cur.at)||0)<CLAIM_MS)out.stop=BUSY;
     else{out.id=cur.id;return{...cur,at:now(),run}}
     return undefined;
@@ -58,18 +60,86 @@ async function reserve({store,grant,id,run,now}){
   if(out.stop)throw fail(out.stop,409);
   return out.id;
 }
-// Asked right before the save: is this still the try that holds the id?
-async function holds({get,id,run}){const m=await get(MADE);return!!m&&m.id===id&&m.run===run&&m.done!==true}
+// Right before the save: only the try that still holds the id may send it, and only one ever does.
+async function sending({store,id,run}){
+  let mine=false;
+  await store.transaction(MADE,cur=>{
+    mine=false;
+    if(!cur)return null; // the database asks again when this copy had not loaded yet
+    if(cur.id!==id||cur.run!==run||cur.done===true||cur.sent===true)return undefined;
+    mine=true;return{...cur,sent:true};
+  });
+  return mine;
+}
 // Only when the save was surely never sent: the next try need not wait. The id stays reserved.
-const retryNow=({store,run})=>store.transaction(MADE,cur=>cur&&cur.run===run&&cur.done!==true?{...cur,at:0}:cur===null?null:undefined);
-// What is really there under the reserved id. 'none' = nothing, 'whole' = exactly this upload, 'other' = anything else (never touched).
+const retryNow=({store,run})=>store.transaction(MADE,cur=>cur&&cur.run===run&&cur.done!==true&&cur.sent!==true?{...cur,at:0}:cur===null?null:undefined);
+// What is really there under the reserved id. 'none' = nothing, 'whole' = exactly this upload, in exactly the granted classes, 'other' = anything else (never touched).
 async function saved({get,grant,id}){
-  const [owner,mine,profile,state,history]=await Promise.all([get(ROOT+'owners/'+id),get(`${ROOT}byOwner/${grant.uid}/${id}`),get(ROOT+'profile/'+id),get(ROOT+'state/'+id),get(HISTORY+id)]);
+  const [made,owner,mine,profile,state,history]=await Promise.all([get(MADE),get(ROOT+'owners/'+id),get(`${ROOT}byOwner/${grant.uid}/${id}`),get(ROOT+'profile/'+id),get(ROOT+'state/'+id),get(HISTORY+id)]);
   if(!owner&&!mine&&!profile&&!state&&!history)return'none';
-  const classes=Object.keys(profile&&profile.classIds||{});
-  if(owner!==grant.uid||mine!==true||!classes.length||!state||state.campaign!==true||state.approval!==true||state.hash!==grant.sha256||state.uploadedBy!==grant.uid||classes.some(c=>!history||!history[c]))return'other';
+  const classes=Object.keys(profile&&profile.classIds||{}).sort(),same=list=>JSON.stringify(list)===JSON.stringify([...grant.classes].sort());
+  if(!made||made.id!==id||made.uid!==grant.uid||made.schoolId!==grant.schoolId||made.sha256!==grant.sha256||!same(classes)||!same(Object.keys(history||{}).sort()))return'other';
+  if(owner!==grant.uid||mine!==true||!state||state.campaign!==true||state.approval!==true||state.hash!==grant.sha256||state.uploadedBy!==grant.uid||classes.some(c=>profile.classIds[c]!==true))return'other';
   return(await Promise.all(classes.map(c=>get(`${ROOT}byClass/${c}/${id}`)))).every(v=>v===true)?'whole':'other';
 }
+
+// ---- The boys' side: the same act once a day, and two totals ----
+// The approved file carries its own list of acts, so the list is covered by the file's fingerprint:
+//   <script type="application/json" id="mivtza-acts">["Helped a neighbor", ...]</script>
+// null = the file has no list (an ordinary approval activity: nothing below applies).
+const ACTS=/<script type="application\/json" id="mivtza-acts">([\s\S]*?)<\/script>/;
+function actsIn(html){
+  const m=ACTS.exec(html);
+  if(!m)return null;
+  let list;try{list=JSON.parse(m[1])}catch(_){list=null}
+  if(!Array.isArray(list)||!list.length||list.length>40||new Set(list).size!==list.length||list.some(t=>typeof t!=='string'||!t||t.length>60||t!==t.trim()||/[\u0000-\u001f\u007f<>]/.test(t)||/\s\s/.test(t)))throw fail('The list of acts in this file is not usable.',400);
+  return list;
+}
+// An act's id is its day and its place in the list (20270104-07, or 20270104-other), so the same act on the same day is always the same record:
+// a second tap, tab or device can never make two. What he may send is checked against that id.
+//   Days: a boy's day is the day where he lives, so the newest day is the newest anywhere on earth, and a new act is at most two days back.
+const isoDay=ms=>new Date(ms).toISOString().slice(0,10),HOUR=3600000,OTHER={min:5,max:200};
+function rulesFor(state){
+  const acts=state&&state.campaign===true&&state.acts;
+  if(!acts)return null;
+  const list=Object.values(acts);
+  return{entries:1000,newest:t=>isoDay(t+14*HOUR),oldest:t=>isoDay(t-12*HOUR-2*86400000),
+    check:e=>{
+      const m=/^(\d{8})-(\d\d|other)$/.exec(e.id);
+      if(!m||m[1]!==e.date.replace(/-/g,''))return'This act has no valid id.';
+      if(m[2]==='other')return e.text.length<OTHER.min?'Write what you did (at least '+OTHER.min+' letters).':e.text.length>OTHER.max?'That is too long ('+OTHER.max+' letters at most).':'';
+      const label=list[Number(m[2])-1];
+      // Sent back, and he adds a few words: "Helped a neighbor: I carried the bags".
+      return label&&(e.text===label||e.text.startsWith(label+': ')&&e.text.length<=label.length+2+OTHER.max)?'':'This act is not in the list.';
+    }};
+}
+const classesEver=async({get,record})=>[...new Set([...Object.keys(record.profile.classIds||{}),...Object.keys(await get(HISTORY+record.id)||{})])].filter(validId);
+// His own acts in his other classes of the mivtza (a boy can be in two). Nobody else's.
+async function elsewhere({get,record,classId,studentId}){
+  const ids=(await classesEver({get,record})).filter(c=>c!==classId);
+  return(await Promise.all(ids.map(c=>get(`${approval.ROOT}${c}/${record.id}/students/${studentId}`)))).flatMap(list=>approval.rowsOf(list));
+}
+// Once a day for a boy, also when he is in two classes.
+async function checkOnce({get,record,classId,studentId,entryId}){
+  if((await elsewhere({get,record,classId,studentId})).some(e=>e.id===entryId&&e.status!=='sent_back'))throw Object.assign(fail('You marked this one already in your other class.',409),{reason:'already_marked'});
+}
+// What a boy may know besides his own list: his own approved total and his class's. Never another boy and never another class.
+// Only approved acts count. The class's numbers are kept for a minute, so a whole class looking at once reads them once.
+const KEEP_MS=60000;
+async function boyView({get,record,classId,studentId,entries,cache,now}){
+  const key=classId+'/'+record.id,hit=cache&&cache.get(key),t=now();
+  let counts=hit&&t>=hit.at&&t-hit.at<KEEP_MS?hit.counts:null;
+  if(!counts){
+    counts={};
+    for(const [b,list] of Object.entries(await get(`${approval.ROOT}${key}/students`)||{}))counts[b]=approval.rowsOf(list).filter(e=>e.status==='approved').length;
+    if(cache)cache.set(key,{at:t,counts});
+  }
+  const own=entries.filter(e=>e.status==='approved'),others=await elsewhere({get,record,classId,studentId});
+  return{mine:new Set([...own,...others.filter(e=>e.status==='approved')].map(e=>e.id)).size,
+    classTotal:Object.entries({...counts,[studentId]:own.length}).reduce((n,[,v])=>n+v,0),
+    elsewhere:others.filter(e=>e.status!=='sent_back').map(e=>({id:e.id,text:e.text,status:e.status})),now:t};
+}
+const forget=(cache,classId,id)=>{if(cache)cache.delete(classId+'/'+id)};
 
 const plain=t=>String(t||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const tally=statuses=>({approved:statuses.filter(s=>s==='approved').length,pending:statuses.filter(s=>s==='pending').length,sentBack:statuses.filter(s=>s==='sent_back').length});
@@ -116,4 +186,4 @@ async function report({store,record,detail,cleanText}){
   });
   return out;
 }
-module.exports={GRANT,MADE,HISTORY,grantFor,isHis,approvedClasses,reserve,holds,retryNow,saved,BUSY,CHECK,ONCE,report};
+module.exports={GRANT,MADE,HISTORY,grantFor,isHis,approvedClasses,reserve,sending,retryNow,saved,BUSY,CHECK,ONCE,SENT,actsIn,rulesFor,checkOnce,boyView,forget,report};

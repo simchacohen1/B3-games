@@ -133,19 +133,29 @@ async function after({ db, call, serve, html, ids, who, id, oneLock = false }) {
   } finally { await db.patch(openWrites(one, true, Date.now() + 1, oneLock)); }
   same((await okay(call, 'a1', { action: 'check', id })).open, true);
 
-  const send = (boy, entryId, text, rev) => okay(call, boy, { action: 'approvalSubmit', id, entry: { id: entryId, date: day(), category: 'Helping', text }, ...(rev ? { rev } : {}) });
-  const decide = (classId, studentId, entryId, decision, rev = 1, note) => ({ action: 'approvalDecide', classId, id, studentId, entryId, rev, decision, ...(note ? { note } : {}) });
-  await send('a1', 'act1', 'I helped my brother'); await send('a1', 'act2', 'I shared my snack'); await send('a1two', 'act1', 'I helped my brother'); await send('a2', 'act3', 'I visited a friend'); await send('b1', 'act4', 'I called my Zaidy');
-  same((await okay(call, 'a2', { action: 'approvalState', id })).entries.map(e => e.id), ['act3'], 'a boy sees only his own acts');
+  // A file with its own list of acts (the 770 Acts) takes only those, each once a day under a fixed id. The sample file takes any words.
+  const list = /id="mivtza-acts">([\s\S]*?)<\/script>/.exec(html), acts = list && JSON.parse(list[1]), today = day(), num = e => Number(e.slice(3)), key = e => acts ? `${today.replace(/-/g, '')}-${String(num(e)).padStart(2, '0')}` : e;
+  const entry = (e, text) => ({ id: key(e), date: today, category: 'Helping', text: acts ? acts[num(e) - 1] + (/ with Ben$/.test(text) ? ': with Ben' : '') : text });
+  const send = (boy, e, text) => okay(call, boy, { action: 'approvalSubmit', id, entry: entry(e, text) });
+  const decide = (classId, studentId, e, decision, rev = 1, note) => ({ action: 'approvalDecide', classId, id, studentId, entryId: key(e), rev, decision, ...(note ? { note } : {}) });
+  await send('a1', 'act1', 'I helped my brother'); await send('a1', 'act2', 'I shared my snack'); if (acts) await refused(call, 'a1two', { action: 'approvalSubmit', id, entry: entry('act1') }, [409], 'the same act in his other class'); else await send('a1two', 'act1', 'I helped my brother');
+  await send('a2', 'act3', 'I visited a friend'); await send('b1', 'act4', 'I called my Zaidy');
+  same((await okay(call, 'a2', { action: 'approvalState', id })).entries.map(e => e.id), [key('act3')], 'a boy sees only his own acts');
+  const numbers = async boy => { const m = (await okay(call, boy, { action: 'approvalState', id })).mivtza; return m && [m.mine, m.classTotal]; };
+  if (acts) {
+    same(await numbers('a1'), [0, 0], 'his totals, before a rebbi approves'); await send('a1', 'act1', ''); same((await okay(call, 'a1', { action: 'approvalState', id })).entries.length, 2, 'the same act twice on one day');
+    await send('a1', 'act5', ''); await okay(call, 'a1', { action: 'approvalUndo', id, entryId: key('act5') });
+    for (const bad of [{ id: 'free' }, { text: 'Not on the list' }, { id: key('act6').replace(/^\d{8}/, '20260101'), date: '2026-01-01', text: acts[5] }]) await refused(call, 'a1', { action: 'approvalSubmit', id, entry: { ...entry('act6'), ...bad } }, [400], 'an act that is not allowed');
+  }
   let r = await okay(call, 'camp', { action: 'campaignReport' }); same([r.totals.approved, r.totals.pending], [0, 4], 'nothing counts before a rebbi approves');
   for (const w of ['camp', 'a1', 'a2', 'principal']) await refused(call, w, decide(one, who.a1, 'act1', 'approve'), [403]);
   await refused(call, 'rebbi', decide(far, who.b1, 'act4', 'approve'), [403], 'another class'); await refused(call, 'rebbi', { action: 'approvals', classId: far }, [403], 'another class');
   for (const [c, b, e] of [[one, who.a1, 'act1'], [two, who.a2, 'act3']]) await okay(call, 'rebbi', decide(c, b, e, 'approve'));
   await okay(call, 'rebbi', decide(one, who.a1, 'act2', 'sendBack', 1, 'With whom?'));
-  const back = (await okay(call, 'a1', { action: 'approvalState', id })).entries.find(e => e.id === 'act2'); same([back.status, back.note], ['sent_back', 'With whom?']);
+  const back = (await okay(call, 'a1', { action: 'approvalState', id })).entries.find(e => e.id === key('act2')); same([back.status, back.note], ['sent_back', 'With whom?']);
   await send('a1', 'act2', 'I shared my snack with Ben'); await refused(call, 'rebbi', decide(one, who.a1, 'act2', 'approve', 1), [409], 'an answer to the old words');
   await okay(call, 'rebbi', decide(one, who.a1, 'act2', 'approve', 2)); await okay(call, 'rebbi', decide(two, who.a2, 'act3', 'undo'));
-  r = await okay(call, 'camp', { action: 'campaignReport' }); same([r.totals.approved, r.totals.pending, r.totals.sentBack, r.totals.inTwoClasses], [2, 2, 0, 1], 'an approval taken back does not count; one act in two classes is one');
+  r = await okay(call, 'camp', { action: 'campaignReport' }); same([r.totals.approved, r.totals.pending, r.totals.sentBack, r.totals.inTwoClasses], [2, 2, 0, acts ? 0 : 1], 'an approval taken back does not count; one act in two classes is one');
   await okay(call, 'rebbi', decide(two, who.a2, 'act3', 'approve'));
   // Class 23 belongs to no rebbi here: the school's records are set for a moment so that its act can be approved the ordinary way.
   await db.patch({ [`${WS}teachers/${who.rebbi}/classIds/${far}`]: true, [`${WS}classes/${far}/teacherIds/${who.rebbi}`]: true });
@@ -158,7 +168,9 @@ async function after({ db, call, serve, html, ids, who, id, oneLock = false }) {
   await okay(call, 'camp', { action: 'assign', id, add: [far] }); await okay(call, 'b1', { action: 'open', id });
   for (const w of ['camp', 'owner']) for (const b of [{ action: 'delete' }, { action: 'resetProgress', classId: one }, { action: 'update', classIds: [one] }]) await refused(call, w, { ...b, id }, [409], b.action + ' of the mivtza');
 
-  r = await okay(call, 'camp', { action: 'campaignReport', detail: 'all' }); same([r.totals.approved, r.totals.pending, r.totals.sentBack, r.entries.length], [3, 0, 1, 5], 'the final numbers');
+  r = await okay(call, 'camp', { action: 'campaignReport', detail: 'all' }); same([r.totals.approved, r.totals.pending, r.totals.sentBack, r.entries.length], [3, 0, 1, acts ? 4 : 5], 'the final numbers');
+  // Another copy of the function may keep the class's number for a minute, so only the boy's own total and the least his class can have are checked.
+  if (acts) { const [mine, all] = await numbers('a1'); assert.ok(mine === 2 && all >= 2, 'his approved totals: ' + [mine, all]); await refused(call, 'a1', { action: 'approvalUndo', id, entryId: key('act1') }, [409], 'taking back an approved act'); } else same(await numbers('a1'), undefined, 'no totals for a file without a list');
   same(r.classes.filter(c => c.counts.approved).map(c => [c.id, c.counts.approved]).sort(), [[one, 2], [two, 1]]); same((await okay(call, 'camp', { action: 'campaignReport', detail: one })).entries.every(e => e.classId === one), true);
   for (const w of ['rebbi', 'principal', 'owner', 'a1']) await refused(call, w, { action: 'campaignReport', detail: 'all' }, [403, 404]);
   return { approved: 3, pending: 0, sentBack: 1 };

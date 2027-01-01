@@ -32,6 +32,12 @@ test('the same steps pass with the one lock on, as on the live site', async () =
   await s.w.set(WS + 'oneLock/' + made.ids[lib.FAR], null); assert.equal((await s.call('b1', { action: 'open', id: x.id })).status, 403, 'nobody opened it: closed, also with the class switch on');
   await lib.clean({ ...s, run: 'unit08', before: made.before }); assert.equal(all(s.w), was);
 });
+// The same steps with a file that has its own list of acts (also the private one: MIVTZA_FILE=<path>).
+const ACTS = '<script type="application/json" id="mivtza-acts">' + JSON.stringify(Array.from({ length: 20 }, (_, i) => 'Kind act number ' + (i + 1))) + '</script>';
+for (const [what, own] of [['a made-up list of acts', html.replace('</body>', () => ACTS + '</body>')], ...(process.env.MIVTZA_FILE ? [['the private file', fs.readFileSync(process.env.MIVTZA_FILE, 'utf8')]] : [])]) test('every step passes with ' + what, async () => {
+  assert.ok(own.includes('id="mivtza-acts"')); const s = await staging(), was = all(s.w), made = await lib.seed({ ...s, run: 'unit09', html: own }); s.boys(made.ids); const x = { ...s, html: own, ...made };
+  await lib.before(x); x.id = await lib.upload(x); assert.deepEqual(await lib.after(x), { approved: 3, pending: 0, sentBack: 1 }); await lib.clean({ ...s, run: 'unit09', before: made.before }); assert.equal(all(s.w), was);
+});
 test('it also cleans up exactly after stopping anywhere: at every single call, or with only the file saved', async () => {
   for (let stop = 1, finished = false; !finished; stop += 1) {
     const s = await staging(), was = all(s.w), made = await lib.seed({ ...s, run: 'unit02', html }); s.boys(made.ids); let n = 0;
