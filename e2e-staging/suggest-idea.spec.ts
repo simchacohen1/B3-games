@@ -5,8 +5,8 @@ import path from 'node:path';
 import { loadCredentials } from './staging-common';
 
 // "Suggest an idea" on the real staging site (fictional accounts only, the run's own temporary class):
-//   two boys send ideas, one with a picture -> their teacher and the owner read them, with working filters and new/read ->
-//   a teacher of another class and the boys themselves cannot -> a browser cannot read them straight from the database.
+//   two boys send ideas, one with a picture -> only the owner reads them, with working filters and new/read ->
+//   their own teacher, a teacher of another class and the boys themselves cannot (#1588) -> a browser cannot read them straight from the database.
 // Runs against a preview channel of fun-torah-tools-staging built from current main plus this branch: FTT_IDEA_PREVIEW.
 const SITE = String(process.env.FTT_IDEA_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_IDEA_PREVIEW must be a fun-torah-tools-staging address.');
@@ -78,9 +78,14 @@ async function openIdeas(page: Page) {
   await page.goto(SITE + '/student-ideas/index.html', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#app')).toBeVisible({ timeout: 60000 });
 }
+async function refused(page: Page) {
+  await page.goto(SITE + '/student-ideas/index.html', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#gate')).toContainText('Only the SOLS Tools owner can read ideas.', { timeout: 60000 });
+  await expect(page.locator('#app')).toBeHidden();
+}
 const row = (page: Page, text: string) => page.locator('button.row', { hasText: text });
 
-test('boys send ideas; their teacher and the owner read them; nobody else can', async ({ browser }) => {
+test('boys send ideas; only the owner reads them; not even their own teacher can', async ({ browser }) => {
   if (test.info().retry) await new Promise(r => setTimeout(r, 31000)); // the same boy may send again only after 30 seconds
   const boy1 = await newPage(browser), boy2 = await newPage(browser);
   await signInStudentToClass(boy1, students.find(s => s.name === 'Test Student A1')!);
@@ -110,20 +115,15 @@ test('boys send ideas; their teacher and the owner read them; nobody else can', 
   await expect(ideaButton(teacher)).toBeHidden(); // boys only
   await teacher.goto(SITE + '/bug-reports/index.html', { waitUntil: 'domcontentloaded' });
   await expect(teacher.locator('#app')).toBeVisible({ timeout: 60000 });
-  await teacher.getByRole('link', { name: 'Student ideas' }).click();
-  await expect(row(teacher, FIRST)).toBeVisible({ timeout: 60000 });
-  await expect(row(teacher, SECOND)).toBeVisible();
-  await shot(teacher, 'teacher-sees-his-boys-ideas');
-  await row(teacher, FIRST).click();
-  await expect(teacher.locator('#detail img.shot')).toBeVisible({ timeout: 30000 });
-  await expect(teacher.locator('#detail')).toContainText('Test Student A1');
-  await expect(row(teacher, FIRST).locator('.pill')).toHaveCount(0, { timeout: 30000 });
+  await expect(teacher.locator('#ideasLink')).toBeHidden();
+  await refused(teacher);
+  await shot(teacher, 'their-own-teacher-cannot-open-the-ideas');
 
   const owner = await newPage(browser);
   await signInAdult(owner, ownerAccount!);
   await openIdeas(owner);
   await owner.locator('#classPick').selectOption(CLASS);
-  await expect(owner.locator('button.row')).toHaveCount(2); // the teacher read one, but it is still new for the owner
+  await expect(owner.locator('button.row')).toHaveCount(2);
   await expect(owner.locator('#tabs button[data-k="new"]')).toHaveText('New (2)');
   await shot(owner, 'owner-new-ideas-filtered-to-one-class');
   await row(owner, FIRST).click();
@@ -155,8 +155,6 @@ test('boys send ideas; their teacher and the owner read them; nobody else can', 
 
   const stranger = await newPage(browser);
   await signInAdult(stranger, otherTeacher!);
-  await openIdeas(stranger);
-  await stranger.locator('#tabs button[data-k="all"]').click();
-  await expect(row(stranger, stamp)).toHaveCount(0);
-  await shot(stranger, 'teacher-of-another-class-sees-none-of-them');
+  await refused(stranger);
+  await shot(stranger, 'teacher-of-another-class-cannot-either');
 });

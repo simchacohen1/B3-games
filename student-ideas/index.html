@@ -42,7 +42,7 @@ button.row[aria-current=true]{background:#e0f2fe}
 @media(max-width:760px){.split{grid-template-columns:1fr;grid-template-rows:45% 1fr}}
 </style>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head><body>
-<header><h1>💡 Student ideas</h1><div class="sub">Ideas boys sent with the Suggest an idea button. Boys cannot see this page.</div></header>
+<header><h1>💡 Student ideas</h1><div class="sub">Ideas boys sent with the Suggest an idea button. Only the owner can open this page.</div></header>
 <div id="gate" class="gate">Checking your account…</div>
 <main id="app" style="display:none">
  <div class="filters">
@@ -138,7 +138,7 @@ async function start(u){
   try{await load();$('gate').style.display='none';$('app').style.display=''}
   catch(e){gate(esc(e.message||'Could not open the ideas.'))}
 }
-/* The server decides who may read ideas (the owner, or a teacher for his own classes); this page only asks. */
+/* The server decides who may read ideas (only accounts on the owner's readers list); this page only asks. */
 if(window.firebase&&firebase.auth){if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);firebase.auth().onAuthStateChanged(start)}
 else $('gate').textContent='Sign-in could not start. Please refresh the page.';
 })();
