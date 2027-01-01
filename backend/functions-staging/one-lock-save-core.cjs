@@ -18,7 +18,7 @@
  */
 const oneLock = require('./one-lock.cjs');
 const policy = require('./arcade-open-policy.cjs');
-const { classTimes } = require('./one-lock-server.cjs');
+const { classTimes, schoolOpenPath } = require('./one-lock-server.cjs');
 
 const W = 'b3-2026';
 // Open to every teacher for his own classes (owner, 20 Dec 2026: the new lock goes on for every class).
@@ -223,7 +223,7 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
   options = Object.assign({ ownerOnly: OWNER_ONLY }, options);
   body = isObject(body) ? body : {};
   const classId = String(body.classId || ''), action = body.action;
-  if (!['slots', 'openNow', 'endNow', 'switch'].includes(action)) fail(400, 'Unknown action.');
+  if (!['slots', 'openNow', 'endNow', 'switch', 'schoolOpen'].includes(action)) fail(400, 'Unknown action.');
 
   // The owner's switch for the whole site (owner, 20 Dec 2026): on = the new lock is in charge everywhere; off = one tap back to the
   // old locks. Only the owner, never an admin or a teacher. testClasses (staging tests) are kept as they are.
@@ -235,6 +235,19 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
     const on = body.on;
     await store.change(`b3Games/workspaces/${W}/oneLockSwitch`, current => ({ record: Object.assign({}, isObject(current) ? current : {}, { on, at: now, by: 'Owner' }) }));
     return { ok: true, on };
+  }
+
+  // A tool the owner makes open for the whole school (issue 1711), or takes off that list. Only the owner. It changes no class's record:
+  // what a teacher closed stays closed, and taking it off gives every class exactly what its teacher set.
+  if (action === 'schoolOpen') {
+    const ownerEmail = String(options.ownerEmail || '').toLowerCase();
+    const isOwner = !!identity && !identity.b3StudentId && !!ownerEmail && String(identity.email || '').toLowerCase() === ownerEmail && identity.email_verified === true;
+    if (!isOwner) fail(403, 'Only the owner can open a tool for the whole school.');
+    if (typeof body.on !== 'boolean') fail(400, 'Choose on or off.');
+    const item = String(body.item || ''), on = body.on;
+    if (!oneLock.canStartOpen(item)) fail(400, 'This tool cannot be opened for the whole school.');
+    await store.change(`${schoolOpenPath(W)}/${item}`, () => ({ record: on ? { on: true, at: now, by: 'Owner' } : null }));
+    return { ok: true, item, on };
   }
 
   const { name } = await who(store, identity, classId, options);

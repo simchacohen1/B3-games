@@ -38,17 +38,19 @@ function world(now: number) {
   const set = (p: string, v: any) => { const k = p.split('/'), last = k.pop()!; const o = k.reduce((x: any, y) => (x[y] = x[y] || {}), data); if (v == null) delete o[last]; else o[last] = v; };
   const store = { get: async (p: string) => get(p), change: async (p: string, m: any) => { const out = m(get(p)) || {}; if (out.record !== undefined) set(p, out.record); return out; } };
   const clock = { now };
-  const flags = { on: true, emergency: false };   // the owner's switch, and his emergency lock
+  const flags = { on: true, emergency: false, owner: false };   // the owner's switch, and his emergency lock
   const timesOf = (id: string) => D.isB3(id) ? D.timesOf(id, { settings: { classAccess: { [id]: get(`b3Games/siteSettings/classAccess/${id}`) } } }) : (get(SCHED) || {}).days || {};
   const status = (id = 'testing') => {
-    const o = { emergency: flags.emergency, classes: { [id]: L.withTimes(get(`${W}/oneLock/${id}`), timesOf(id)) } };
+    const schoolOpen = Object.fromEntries(Object.keys(get(`${W}/oneLockSchoolOpen`) || {}).map(i => [i, true]));
+    const o = { emergency: flags.emergency, schoolOpen, classes: { [id]: L.withTimes(get(`${W}/oneLock/${id}`), timesOf(id)) } };
     const open = L.openItems(o, clock.now);
-    const answer = { on: true, emergency: flags.emergency, open, closes: Object.fromEntries(open.map((i: string) => [i, i === 'class-pointer' ? 0 : L.closesAt(o, i, clock.now)])), next: 0, now: clock.now };
+    const answer = { on: true, emergency: flags.emergency, open, closes: Object.fromEntries(open.map((i: string) => [i, i === 'class-pointer' ? 0 : L.closesAt(o, i, clock.now)])), next: 0, now: clock.now, schoolOpen: Object.keys(schoolOpen), ...(flags.owner ? { owner: true, switch: { on: flags.on } } : {}) };
     return flags.on ? answer : { on: false, preview: answer, now: clock.now };
   };
   return { get, set, store, clock, status, flags };
 }
 type World = ReturnType<typeof world>;
+const OWNER = /OWNER_EMAIL = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'one-lock-editor.js'), 'utf8'))![1];
 
 // A stand-in for the Firebase browser code: reads and listens through the test's memory.
 const FIREBASE = `(function(){
@@ -70,12 +72,13 @@ async function open(page: Page, w: World, query = '', file = 'one-lock.html', cl
     if (req.method() === 'OPTIONS') return json({});
     if (url.pathname.endsWith('/oneLockStatus')) return json(w.status((req.postDataJSON() || {}).classId));
     if (url.pathname.endsWith('/oneLockSave')) {
-      try { return json(await saveOneLock(w.store, { uid: 't1', email: 't1@example.test', email_verified: true }, req.postDataJSON(), ++w.clock.now, { ownerOnly: false, ownerEmail: 'owner@example.test' })); }
+      try { return json(await saveOneLock(w.store, { uid: 't1', email: w.flags.owner ? 'owner@example.test' : 't1@example.test', email_verified: true }, req.postDataJSON(), ++w.clock.now, { ownerOnly: false, ownerEmail: 'owner@example.test' })); }
       catch (e: any) { return json({ error: e.message }, e.code || 500); }
     }
+    if (w.flags.owner && url.pathname.endsWith('/classes.json')) return json({ testing: true });
     if (url.origin !== BASE) return route.abort();
     if (url.pathname.startsWith('/__db/')) { const p = decodeURIComponent(url.pathname.slice(6)); if (req.method() === 'PUT') w.set(p, req.postDataJSON()); return json(w.get(p)); }
-    if (url.pathname.includes('/vendor/firebase/')) return route.fulfill({ contentType: 'text/javascript', body: url.pathname.includes('app-compat') ? FIREBASE : '' });
+    if (url.pathname.includes('/vendor/firebase/')) return route.fulfill({ contentType: 'text/javascript', body: url.pathname.includes('app-compat') ? (w.flags.owner ? FIREBASE.replace('t1@example.test', OWNER) : FIREBASE) : '' });
     const file = path.join(ROOT, decodeURIComponent(url.pathname));
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: '' });
     return route.fulfill({ contentType: TYPES[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
@@ -393,4 +396,58 @@ test('Class times page: with the new lock on it sets times only and links to the
   await expect(page.locator('#explain')).toContainText('Keep to schedule', { timeout: 20000 });
   await expect(page.locator('#lockPageLine')).toBeHidden();
   await shot(page, '17-class-times-old-lock');
+});
+
+// Issue 1711: a tool the owner opened for the whole school. Made-up class only.
+test('open for the whole school: the owner adds and removes a tool; a teacher sees it open and can still close it, now and in the schedule', async ({ page }) => {
+  const ID = 'sols-shoroshim', w = world(at('13:30'));
+  w.flags.owner = true;
+  page.on('dialog', d => d.accept());
+  await open(page, w);
+  await expect(item(page, ID)).toHaveAttribute('data-state', 'closed');
+  await page.locator('#schoolBtn').click();
+  await expect(page.locator('#schoolList')).toContainText('None.');
+  await expect(page.locator('#schoolPick option[value=checkers]')).toHaveCount(0);
+  await page.locator('#schoolPick').selectOption(ID);
+  await page.locator('#schoolAdd').click();
+  await expect(page.locator('#schoolSay')).toContainText('is open for the whole school');
+  await shot(page, 'school-open-owner');
+  expect(w.get(`${W}/oneLockSchoolOpen/${ID}`).on).toBe(true);
+  await page.locator('#schoolClose').click();
+  await expect(item(page, ID)).toHaveAttribute('data-state', 'open');
+  await expect(item(page, ID)).toContainText('whole school');
+  await expect(item(page, 'shorashim')).toHaveAttribute('data-state', 'closed');
+  await shot(page, 'school-open-right-now');
+  expect(await overlapsAtEverySize(page)).toEqual([]);
+  // Closed for this class by hand: it wins, and End now brings the school's choice back.
+  await item(page, ID).getByRole('button', { name: /^Close / }).click();
+  await expect(item(page, ID)).toHaveAttribute('data-state', 'closed');
+  await page.locator('#active').getByRole('button', { name: /^End now/ }).click();
+  await expect(item(page, ID)).toHaveAttribute('data-state', 'open');
+  await page.locator('#schoolBtn').click();
+  await page.locator('#schoolList').getByRole('button', { name: /^Take off/ }).click();
+  await expect(page.locator('#schoolList')).toContainText('None.');
+  expect(w.get(`${W}/oneLockSchoolOpen/${ID}`)).toBeNull();
+});
+
+test('open for the whole school, a teacher: no button for the list; the schedule says it is open, and one tap in a time closes it there', async ({ page }) => {
+  const ID = 'sols-shoroshim', w = world(at('13:30'));
+  w.set(`${W}/oneLockSchoolOpen/${ID}`, { on: true, at: 1, by: 'Owner' });
+  await open(page, w, '&page=plan');
+  const p1 = page.locator('#pane [data-sec=every] .block[data-id=p1]');
+  await expect(p1.locator('.says.open')).toContainText('Shoroshim');
+  await expect(page.locator('#pane [data-sec=every] .rest')).toContainText('open for the whole school');
+  await expect(page.locator('#schoolBtn')).toBeHidden();
+  await p1.getByRole('button', { name: /^Edit/ }).click();
+  const chip = page.locator(`#ex .chip[data-item="${ID}"]`);
+  await expect(chip).toHaveAttribute('data-state', 'on');
+  await expect(chip).toContainText('whole school');
+  await chip.click();
+  await expect(chip).toHaveAttribute('data-state', 'off');
+  await shot(page, 'school-open-schedule-closed');
+  await page.locator('#exDone').click();
+  await page.locator('#save').click();
+  await expect(page.locator('#status')).toContainText('Saved');
+  expect(w.get(`${REC}/class/every/p1/items/${ID}`).on).toBe(false);
+  expect(w.status().open).not.toContain(ID);
 });
